@@ -1,6 +1,7 @@
 # Graph literacy trainer
 
-[[MVP Graph Literacy Trainer]((https://drive.google.com/file/d/1h5Myf7Yvx1znjyYwY9_ZJUmhKFpdFD6y/view?usp=sharing))]
+[[MVP Graph Literacy Trainer](https://drive.google.com/file/d/1h5Myf7Yvx1znjyYwY9_ZJUmhKFpdFD6y/view?usp=sharing)]
+
 
 ## Короткий опис
 
