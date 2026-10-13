@@ -13,6 +13,6 @@
 | 5 | **Acceptance criteria** | Критерії прийнятності для ключових функцій | В роботі |
 
 ## Посилання на промпти
-* [3.1. User Journey](../prompts/01_user_journey.md)
-* [3.2. User Story Mapping](../prompts/02_user_story_mapping.md)
-* [3.3. Scope Boxing](../prompts/03_scope_boxing.md)
+* [01. User Journey](../prompts/3.1_user_journey.md)
+* [02. User Story Mapping](../prompts/3.2_user_story_mapping.md)
+* [03. Scope Boxing](../prompts/3.3_scope_boxing.md)
