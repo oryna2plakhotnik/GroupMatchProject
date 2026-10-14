@@ -16,3 +16,5 @@
 * [01. User Journey](../prompts/3.1_user_journey.md)
 * [02. User Story Mapping](../prompts/3.2_user_story_mapping.md)
 * [03. Scope Boxing](../prompts/3.3_scope_boxing.md)
+* [04. Decomposition of MVP](../prompts/3.4_decomposition_of_MVP.md)
+* [05. Acceptance criteria](../prompts/3.5_acceptance_criteria.md)
