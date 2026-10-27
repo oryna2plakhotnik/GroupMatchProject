@@ -1,0 +1,1916 @@
+# REST API GroupMatch
+
+## 1. Загальні домовленості
+
+Базовий префікс: `/api/v1`.
+Шляхи: lowercase-kebab-case.
+JSON-поля: camelCase.
+Enum: UPPER_SNAKE_CASE.
+
+Формати:
+
+- UUID v4;
+- timestamps: RFC 3339, UTC;
+- час заняття: HH:mm, локальний час навчального розкладу;
+- day: 1..7, понеділок = 1;
+- weeks: явний відсортований масив номерів тижнів;
+- semester: AUTUMN, SPRING або SUMMER.
+
+Розклад не переводиться в UTC.
+
+Content-Type:
+
+- application/json;
+- multipart/form-data для файлів.
+
+`Cache-Control: no-store`.
+
+Для сесійних операцій:
+
+`X-Session-ID: <UUID>`.
+
+Для змін входу, підтверджень та запуску:
+
+`If-Match: "input-<revision>"`.
+
+Успішні відповіді:
+
+`ETag: "input-<revision>"`.
+
+### Поля
+
+- відсутнє поле PATCH — не змінювати;
+- null — явне невідоме значення тільки для nullable-поля;
+- [] — порожня колекція, якщо дозволена;
+- "" не є невідомим часом або назвою;
+- false відрізняється від відсутнього поля.
+
+Невідомі JSON-поля відхиляються.
+PATCH застосовується цілком або не застосовується.
+
+Нижче наведено типові структури контрактів.
+Позначення UUID, Time, Week і timestamp не є рядковими значеннями прикладів.
+
+### Успішна відповідь
+
+```
+{
+  data: DTO,
+  meta: {
+    inputRevision: integer,
+    expiresAt: timestamp
+  }
+}
+```
+
+Усі показані поля обов’язкові, якщо прямо не зазначено інше.
+
+Секрет сесії повертається тільки при створенні.
+У звичайних DTO і помилках його немає.
+
+### Версія результату
+
+AnalysisDetails використовує `schemaVersion: 2`.
+
+Публічні поля:
+
+- currentSelection;
+- exampleKind;
+- resultingSelection
+
+у цій версії відсутні.
+
+Внутрішній опорний набір не повертається як план користувача.
+Умови окремих і пов’язаних замін передаються явно.
+
+## 2. Сесія
+
+### POST /sessions
+
+Не потребує X-Session-ID або If-Match.
+
+Body:
+
+```
+{
+  academicYearStart: integer,
+  semester: "AUTUMN" | "SPRING" | "SUMMER",
+  weekCount: integer
+}
+```
+
+Валідація:
+
+- academicYearStart: 2000..2100;
+- weekCount: 1..30.
+
+201:
+
+```
+{
+  data: {
+    sessionId: UUID,
+    period: {
+      academicYearStart: integer,
+      semester: "AUTUMN" | "SPRING" | "SUMMER",
+      weekCount: integer
+    }
+  },
+  meta: {
+    inputRevision: 0,
+    expiresAt: timestamp
+  }
+}
+```
+
+Створення sessions і workspaces атомарне.
+
+Повторний POST створює іншу сесію.
+Автоматичного retry немає.
+
+### GET /session
+
+200 data:
+
+```
+{
+  period: PeriodDTO,
+  planListConfirmed: boolean,
+  readiness: "EMPTY" | "FULL" | "PARTIAL",
+  analysisState:
+    "NOT_STARTED" |
+    "NOT_CALCULATED" |
+    "RUNNING" |
+    "COMPLETED" |
+    "TIMED_OUT" |
+    "FAILED"
+}
+```
+
+NOT_STARTED означає відсутність рядка analysis_results.
+
+### Доступ
+
+| Випадок | HTTP / code |
+| --- | --- |
+| Немає заголовка | 400 SESSION_REQUIRED |
+| Некоректний UUID | 400 INVALID_SESSION_ID |
+| Невідомий UUID | 404 SESSION_NOT_FOUND |
+| Наявна прострочена сесія | 410 SESSION_EXPIRED |
+| Чужий або невідомий ресурс | 404 RESOURCE_NOT_FOUND |
+
+Після фізичного видалення простроченої сесії повертається SESSION_NOT_FOUND, оскільки запису вже немає.
+
+Frontend обробляє SESSION_EXPIRED і SESSION_NOT_FOUND як неможливість відновити цей робочий простір.
+
+### Продовження строку
+
+Успішний користувацький 2xx-запит:
+
+- фіксує активність;
+- встановлює expiresAt = час активності + 7 днів.
+
+Бізнес-результати без рішення й таймаут обчислення при HTTP 200 також є успішним зверненням.
+
+4xx/5xx та health-check строк не продовжують.
+
+Автоматичного polling для утримання сесії немає.
+
+Перед доступом і перед commit перевіряється expiresAt.
+
+### Захист
+
+- HTTPS у розгорнутому сервісі;
+- X-Session-ID вилучається з логів;
+- ресурс перевіряється в межах поточної сесії;
+- CORS дозволяє погоджені frontend-origin і потрібні заголовки;
+- чужі ресурси не розкриваються.
+
+## 3. Спільні DTO
+
+Типи даних із `data-model.md` використовуються без зміни enum.
+
+### PeriodDTO
+
+```
+{
+  academicYearStart: integer,
+  semester: "AUTUMN" | "SPRING" | "SUMMER",
+  weekCount: integer
+}
+```
+
+### FileDTO
+
+```
+{
+  id: UUID,
+  filename: string,
+  sourceType: "INP" | "SCHEDULE",
+  format: "PDF" | "XLSX" | "DOCX" | "OTHER",
+  generation: integer,
+  status: "PROCESSING" | "PROCESSED" | "PROCESSED_WITH_WARNINGS" | "FAILED",
+  periodConfirmed: boolean,
+  warnings: Warning[],
+  error: ErrorObject | null
+}
+```
+
+### ProvenanceDTO
+
+```
+{
+  sources: [
+    {
+      fileId: UUID,
+      generation: integer,
+      sourceRecordId: UUID,
+      location: string
+    }
+  ],
+  addedManually: boolean,
+  manuallyEditedFields: string[]
+}
+```
+
+### DisciplineDTO
+
+```
+{
+  id: UUID,
+  name: string,
+  type: "MANDATORY" | "ELECTIVE_PROFESSIONAL" | "ELECTIVE_FREE_CHOICE" | null,
+  status:
+    "NEEDS_MATCHING_CONFIRMATION" |
+    "NOT_FOUND_IN_SCHEDULE" |
+    "NO_SCHEDULED_CLASSES" |
+    "CONFIRMED",
+  dataComplete: boolean,
+  provenance: ProvenanceDTO
+}
+```
+
+### GroupDTO
+
+```
+{
+  id: UUID,
+  disciplineId: UUID,
+  name: string,
+  status: "COMPLETE" | "UNCHECKED_MISSING_DATA",
+  lessonIds: UUID[],
+  provenance: ProvenanceDTO
+}
+```
+
+### CalendarPlacementDTO
+
+```
+{
+  status: "PLACEABLE" | "UNPLACED",
+  reasons: (
+    "MAPPING_UNCONFIRMED" |
+    "PERIOD_UNCONFIRMED" |
+    "UNRESOLVED_MEMBERSHIP" |
+    "UNRESOLVED_DUPLICATE" |
+    "UNSUPPORTED_LESSON_MODEL" |
+    "MISSING_DAY" |
+    "MISSING_TIME" |
+    "INVALID_TIME" |
+    "MISSING_WEEKS" |
+    "AMBIGUOUS_DATA"
+  )[]
+}
+```
+
+PLACEABLE:
+
+- reasons = [];
+- належність і період підтверджені;
+- day, startTime, endTime і weeks відомі та коректні;
+- weeks непорожній;
+- немає невирішеної неоднозначності, яка перешкоджає розміщенню.
+
+UNPLACED:
+
+- reasons непорожній;
+- заняття доступне в переліку уточнень;
+- frontend не вигадує для нього координати або тижні.
+
+Статус групи UNCHECKED_MISSING_DATA сам по собі не забороняє PLACEABLE для конкретного заняття з підтвердженими координатами.
+
+calendarPlacement визначає backend.
+Це не висновок про сумісність усієї групи.
+
+### LessonDTO
+
+```
+{
+  id: UUID,
+  disciplineId: UUID,
+  type: "LECTURE" | "PRACTICE" | null,
+  groupIds: UUID[],
+  day: integer | null,
+  startTime: Time | null,
+  endTime: Time | null,
+  weeks: Week[] | null,
+  room: string | null,
+  teacher: string | null,
+  calendarPlacement: CalendarPlacementDTO,
+  provenance: ProvenanceDTO
+}
+```
+
+LECTURE має один ID і groupIds усіх відповідних груп.
+
+Одне заняття не дублюється як окрема подія для кожної групи.
+
+### InputIssue
+
+```
+{
+  code:
+    "MISSING_SCHEDULE" |
+    "MAPPING_UNCONFIRMED" |
+    "INCOMPLETE_GROUP" |
+    "PERIOD_UNCONFIRMED" |
+    "UNRESOLVED_DUPLICATE" |
+    "UNSUPPORTED_LESSON_MODEL" |
+    "UNRESOLVED_MEMBERSHIP",
+  disciplineId: UUID | null,
+  groupId: UUID | null,
+  recordId: UUID | null,
+  message: string
+}
+```
+
+### InputDTO
+
+```
+{
+  period: PeriodDTO,
+  planListConfirmed: boolean,
+  readiness: "EMPTY" | "FULL" | "PARTIAL",
+  files: FileDTO[],
+  disciplines: DisciplineDTO[],
+  groups: GroupDTO[],
+  lessons: LessonDTO[],
+  mappings: Mapping[],
+  mappingCandidates: [
+    {
+      disciplineId: UUID,
+      courseRecordIds: UUID[],
+      matchKind: "EXACT" | "APPROXIMATE"
+    }
+  ],
+  unresolvedRecords: UnresolvedRecordDTO[],
+  issues: InputIssue[]
+}
+```
+
+UnresolvedRecordDTO:
+
+```
+{
+  id: UUID,
+  fileId: UUID,
+  disciplineId: UUID | null,
+  groupIds: UUID[],
+  location: string,
+  code: InputIssue.code,
+  message: string
+}
+```
+
+Пропозиція зіставлення не є підтвердженням.
+
+InputDTO містить ефективні дані обраного семестру.
+Групи не відфільтровуються за допустимістю або участю у внутрішньому опорному наборі.
+
+Записи, які ще неможливо включити до канонічних занять, залишаються в unresolvedRecords та issues.
+
+### MutationDTO
+
+```
+{
+  changed: boolean,
+  affectedEntityIds: UUID[],
+  resultReset: boolean
+}
+```
+
+При changed = true:
+
+- inputRevision збільшується;
+- resultReset = true, якщо поточний запис результату існував;
+- його стан стає NOT_CALCULATED.
+
+При no-op ревізія й результат не змінюються.
+
+## 4. Каталог операцій
+
+Усі операції, крім створення та health-check, потребують чинної сесії.
+
+| Операція | Метод і шлях | Джерело | Успіх |
+| --- | --- | --- | --- |
+| Створення сесії | POST /sessions | US-02, ADR-0005 | 201 |
+| Відновлення роботи | GET /session | ADR-0005 | 200 |
+| Перевірка API | GET /health | Walking Skeleton | 200 |
+| Додавання файлів | POST /files | US-04, US-05.1, US-09.1 | 200 |
+| Наслідки заміни | GET /files/{id}/replacement-impact | US-05.2 | 200 |
+| Заміна файлу | PUT /files/{id} | US-05.2 | 200 |
+| Отримання входу й даних календаря | GET /input | US-06, US-18 | 200 |
+| Підтвердження зіставлення | PUT /disciplines/{id}/mapping | US-06, US-08 | 200 |
+| Тип дисципліни | PATCH /disciplines/{id} | US-08 | 200 |
+| Відновлення пункту ІНП | POST /disciplines | US-09.2 | 201 |
+| Відсутність планових занять | PUT /disciplines/{id}/attendance | US-06 | 200 |
+| Додавання групи | POST /disciplines/{id}/groups | US-09.2 | 201 |
+| Виправлення групи | PATCH /groups/{id} | US-08 | 200 |
+| Видалення помилкової групи | DELETE /groups/{id} | US-08 | 200 |
+| Додавання заняття | POST /disciplines/{id}/lessons | US-09.2 | 201 |
+| Виправлення заняття | PATCH /lessons/{id} | US-08 | 200 |
+| Видалення помилкового заняття | DELETE /lessons/{id} | US-08 | 200 |
+| Рішення щодо дубля | PUT /input/duplicate-resolution | US-04, US-09.1 | 200 |
+| Підтвердження групи | PUT /groups/{id}/confirmation | US-06 | 200 |
+| Підтвердження переліку і періоду | POST /input/confirm | US-06 | 200 |
+| Запуск або повторний запуск | POST /analysis | US-10, US-17, US-21–24 | 200 |
+| Поточний запис аналізу | GET /analysis | ADR-0005 | 200 |
+| HTML-експорт | Клієнтська операція | US-25 | — |
+
+Окремого endpoint для перемикання тижня, фокуса на групі або отримання прикладу плану немає.
+
+Типові помилки:
+
+- усі сесійні операції: 400, 404, 410, 500;
+- усі мутації та запуск: також 412 і 428;
+- валідація полів: 422;
+- конфлікт стану: 409;
+- файли: додатково 413 і 415.
+
+Відповідні машинні коди визначено в розділі 11.
+
+## 5. Файли
+
+### POST /files
+
+Multipart:
+
+- manifest: JSON-масив;
+- file_<clientFileId>: бінарна частина.
+
+manifest:
+
+```
+[
+  {
+    clientFileId: UUID,
+    sourceType: "INP" | "SCHEDULE"
+  }
+]
+```
+
+If-Match обов’язковий.
+
+Дозволено один ІНП та кілька розкладів у спільному запиті.
+Ліміти визначено в `overview.md`.
+
+Backend перевіряє:
+
+- формат і контейнер;
+- наявність текстового шару PDF;
+- підтримуваний табличний шаблон;
+- розмір і межі розпакування;
+- кількість записів;
+- відповідність періоду.
+
+Сама назва або MIME не доводять підтримки.
+
+200 data:
+
+```
+{
+  items: [
+    {
+      clientFileId: UUID,
+      outcome: "CREATED",
+      file: FileDTO
+    }
+    |
+    {
+      clientFileId: UUID,
+      outcome: "ALREADY_PRESENT",
+      existingFileId: UUID,
+      warning: {
+        code: "DUPLICATE_FILE",
+        message: string
+      }
+    }
+  ],
+  inputChanged: boolean
+}
+```
+
+Помилка окремого файлу міститься в FileDTO.error.
+Вона не змінює успіх усього обробленого пакета на HTTP-помилку.
+
+FAILED-файл не має частково активного payload.
+
+Оригінали очищуються при успіху, попередженнях і помилках.
+
+### Атомарність
+
+Парсинг виконується поза транзакцією.
+
+У короткій транзакції:
+
+1. Повторно перевіряються сесія, If-Match, слоти й дублікати.
+2. Зберігаються завершені результати файлів.
+3. Якщо активні дані змінилися, ревізія збільшується один раз.
+4. Скидається поточний результат.
+
+Помилка транзакції не зберігає частину пакета.
+
+Якщо всі нові файли FAILED або вже присутні:
+
+- вхід не змінюється;
+- результат не скидається.
+
+Слот FAILED можна виправити заміною.
+
+Повторний імпорт того самого активного файлу не дублює заняття.
+
+### GET /files/{id}/replacement-impact
+
+200 data:
+
+```
+{
+  fileId: UUID,
+  generation: integer,
+  affectedEditCount: integer,
+  affectedManualEntityIds: UUID[],
+  affectedMappingDisciplineIds: UUID[],
+  affectedDuplicateDecisionCount: integer
+}
+```
+
+Операція нічого не змінює.
+
+### PUT /files/{id}
+
+Multipart:
+
+- file: один файл;
+- expectedGeneration: integer;
+- acceptDependentChangesLoss: "true" або "false".
+
+If-Match обов’язковий.
+
+sourceType слота не змінюється.
+
+За залежних правок і false:
+
+409 REPLACEMENT_CONFIRMATION_REQUIRED.
+
+За іншого generation:
+
+409 FILE_GENERATION_CONFLICT.
+
+Невдалий кандидат:
+
+- повертає ErrorObject;
+- не змінює чинний файл, generation, правки або результат.
+
+Успіх атомарно застосовує правила `data-model.md`.
+
+200 data:
+
+```
+{
+  file: FileDTO,
+  removedDependentChanges: {
+    editCount: integer,
+    manualEntityIds: UUID[],
+    mappingDisciplineIds: UUID[],
+    duplicateDecisionCount: integer
+  },
+  mutation: MutationDTO
+}
+```
+
+Автоматичного повторення завантаження або заміни після втрати відповіді немає.
+Frontend спочатку отримує /input.
+
+## 6. Зіставлення, редагування й підтвердження
+
+Усі операції зміни розділу:
+
+- потребують If-Match;
+- перевіряють належність усіх ID сесії;
+- атомарні;
+- при фактичній зміні входу збільшують ревізію й скидають результат;
+- при невдалій валідації нічого не змінюють.
+
+### GET /input
+
+Повертає InputDTO з узгодженою поточною inputRevision.
+
+Операція не потребує If-Match.
+
+Календар формується з усіх lessons, а не з одного вибору груп:
+
+- PLACEABLE фільтруються тільки за обраним навчальним тижнем;
+- UNPLACED показуються окремо з причинами;
+- unresolvedRecords та issues залишаються доступними;
+- групи не зникають через NOT_FEASIBLE або UNCHECKED.
+
+До завершеного аналізу або після його очищення цей DTO дозволяє показувати загальний розклад, але не старі категорії й докази неминучості.
+
+### PUT /disciplines/{id}/mapping
+
+Body:
+
+```
+{
+  courseRecordIds: UUID[]
+}
+```
+
+Масив непорожній і без повторів.
+Курс не може одночасно належати іншій дисципліні ІНП.
+
+200 MutationDTO.
+Конфлікт: 409 MAPPING_CONFLICT.
+Повтор того самого значення — no-op.
+
+Підтвердження зіставлення не підтверджує повноту груп.
+
+### PATCH /disciplines/{id}
+
+Body:
+
+```
+{
+  type: "MANDATORY" | "ELECTIVE_PROFESSIONAL" | "ELECTIVE_FREE_CHOICE"
+}
+```
+
+200 MutationDTO.
+Змінює помилково розпізнаний тип, а не склад ІНП.
+
+### POST /disciplines
+
+Body:
+
+```
+{
+  name: string,
+  type: "MANDATORY" | "ELECTIVE_PROFESSIONAL" | "ELECTIVE_FREE_CHOICE" | null,
+  confirmedPresentInInp: true
+}
+```
+
+Семестр береться із сесії.
+Створюється тільки відновлений пункт свого ІНП.
+
+201 data:
+
+```
+{
+  disciplineId: UUID,
+  mutation: MutationDTO
+}
+```
+
+Скидає planListConfirmed.
+Автоматичного retry немає.
+
+### PUT /disciplines/{id}/attendance
+
+Body:
+
+```
+{
+  value: "REGULAR" | "NO_SCHEDULED_CLASSES"
+}
+```
+
+200 MutationDTO.
+
+NO_SCHEDULED_CLASSES встановлюється тільки явно.
+Воно не видаляє дисципліну.
+
+Повернення REGULAR знову вимагає даних груп.
+
+### POST /disciplines/{id}/groups
+
+Body:
+
+```
+{
+  name: string
+}
+```
+
+Назва непорожня, до 100 символів.
+Дубль у межах ефективної дисципліни: 409 GROUP_NAME_CONFLICT.
+
+Нова група спочатку UNCHECKED_MISSING_DATA.
+Спільні лекції дисципліни вже належать їй.
+
+201 data:
+
+```
+{
+  groupId: UUID,
+  mutation: MutationDTO
+}
+```
+
+Автоматичного retry немає.
+
+### PATCH /groups/{id}
+
+Body:
+
+```
+{
+  name: string
+}
+```
+
+200 MutationDTO.
+
+### DELETE /groups/{id}
+
+Query:
+
+- reason=PARSING_ERROR;
+- confirm=true.
+
+Немає підтвердження:
+
+409 CORRECTION_CONFIRMATION_REQUIRED.
+
+200 MutationDTO.
+
+Операція видаляє помилковий запис з ефективного набору.
+Спільні лекції не видаляються.
+
+Залежні практичні без груп не вважаються автоматично відсутніми:
+вони позначаються для уточнення або включаються до підтверджених наслідків виправлення.
+
+Повтор для відсутньої групи: 404 RESOURCE_NOT_FOUND.
+
+### POST /disciplines/{id}/lessons
+
+Body:
+
+```
+{
+  type: "LECTURE" | "PRACTICE",
+  groupIds: UUID[],
+  day: integer,
+  startTime: Time,
+  endTime: Time,
+  weeks: Week[],
+  room: string | null,
+  teacher: string | null
+}
+```
+
+Для LECTURE groupIds = [].
+Для PRACTICE groupIds непорожній і належить дисципліні.
+
+weeks непорожній, без повторів, у межах семестру.
+endTime > startTime.
+
+201 data:
+
+```
+{
+  lessonId: UUID,
+  mutation: MutationDTO
+}
+```
+
+Автоматичного retry немає.
+
+### PATCH /lessons/{id}
+
+Body: LessonPatch з `data-model.md`.
+
+200 MutationDTO.
+
+Перевіряється весь отриманий стан заняття, а не лише формат переданих полів.
+
+Зміна спільної лекції стосується всіх її груп.
+
+Зміна складу або часу скасовує підтвердження зачеплених груп.
+
+### DELETE /lessons/{id}
+
+Query:
+
+- reason=PARSING_ERROR;
+- confirm=true.
+
+200 MutationDTO.
+
+Допускається виправлення імпортованого або ручного запису.
+Повтор для відсутнього заняття: 404.
+
+### PUT /input/duplicate-resolution
+
+Body: DuplicateDecision з `data-model.md`.
+
+200 MutationDTO.
+
+MERGE_SAME зберігає походження й різні обов’язкові заняття.
+Збіг назви групи сам собою не об’єднує записи.
+
+Суперечливі дані потребують уточнення.
+
+### PUT /groups/{id}/confirmation
+
+Body:
+
+```
+{
+  confirmed: boolean
+}
+```
+
+true підтверджує склад обов’язкових занять.
+
+Сервер перевіряє:
+
+- зіставлення;
+- відомі день, час і тижні;
+- коректність членства;
+- відсутність невирішених дублів і непідтримуваних занять.
+
+Прогалини: 409 GROUP_INCOMPLETE.
+
+Накладка всередині групи сама собою не є прогалиною:
+вона може бути відомим конфліктом і має потрапити в аналіз.
+
+200 MutationDTO.
+Те саме чинне підтвердження — no-op.
+
+### POST /input/confirm
+
+Body:
+
+```
+{
+  confirmPlanList: true,
+  periodConfirmations: [
+    {
+      fileId: UUID,
+      generation: integer
+    }
+  ]
+}
+```
+
+Підтверджує перелік дисциплін і невідомі періоди джерел.
+Не підтверджує неповні групи автоматично.
+
+Явно інший період підтвердити не можна.
+
+200 data:
+
+```
+{
+  mutation: MutationDTO,
+  readiness: "FULL" | "PARTIAL",
+  includedDisciplineIds: UUID[],
+  unaccountedDisciplineIds: UUID[],
+  uncheckedGroupIds: UUID[],
+  issues: InputIssue[]
+}
+```
+
+## 7. Виконання аналізу
+
+### POST /analysis
+
+Body:
+
+```
+{
+  scope: "FULL" | "VERIFIED_SUBSET"
+}
+```
+
+If-Match обов’язковий.
+
+Передумови:
+
+- чинна сесія;
+- підтверджений перелік дисциплін;
+- хоча б одна підтверджена дисципліна із COMPLETE-групою та заняттями;
+- немає іншого чинного запуску.
+
+Немає придатної основи:
+
+409 INPUT_NOT_READY.
+
+Перелік не підтверджено:
+
+409 PLAN_LIST_NOT_CONFIRMED.
+
+FULL вимагає повних даних усіх дисциплін і відомих груп.
+Інакше: 409 INPUT_INCOMPLETE.
+
+VERIFIED_SUBSET:
+
+- включає COMPLETE-групи підтверджених дисциплін;
+- зберігає видимість неповних груп;
+- перелічує невраховані дисципліни;
+- встановлює PARTIAL за наявності прогалин.
+
+Якщо фактично всі дані повні, coverage = FULL навіть за scope = VERIFIED_SUBSET.
+
+Область підбору не звужує каталог календаря.
+
+### Початок
+
+У короткій транзакції:
+
+1. Заблокувати sessions.
+2. Перевірити сесію та If-Match.
+3. Перевірити відсутність активного запуску.
+4. Отримати узгоджений вхід.
+5. Створити або перезаписати поточний запис.
+6. Встановити RUNNING, новий run_id та lease на 20 секунд.
+7. Очистити попередні обчислені поля цього запису.
+
+Передумови перевіряються до очищення результату.
+Помилка передумов залишає чинний результат незмінним.
+
+### Обчислення
+
+- Перевірка календарних перетинів, пошук і категоризація виконуються поза транзакцією.
+- Бюджет обчислювальної частини — 15 секунд.
+- Використовується монотонний годинник.
+- Перевірки deadline виконуються регулярно.
+- Довгі ділянки розбиваються з поверненням керування event loop.
+- Promise.race або таймаут frontend не вважаються зупинкою циклу.
+- Холодний старт і мережа не входять у бюджет обчислення.
+- Знаходження першої комбінації не завершує категоризацію.
+- Календарні перетини перевіряються для всіх придатних до розміщення занять каталогу, а не лише для опорного набору.
+- Перетини альтернатив однієї дисципліни відрізняються від конфліктів обов’язкових разом занять.
+- Внутрішній опорний набір використовується тільки для перевірки залежностей.
+- Умови окремих і пов’язаних замін формуються явно.
+- Не потрібно матеріалізувати всі комбінації груп або повну матрицю пар занять.
+- Якщо перевірки не завершено, результат не видається за COMPLETED.
+
+### Завершення
+
+У короткій транзакції:
+
+1. Заблокувати sessions і поточний результат.
+2. Перевірити чинність сесії.
+3. Перевірити input_revision.
+4. Перевірити run_id, RUNNING і чинний lease.
+5. Записати COMPLETED або TIMED_OUT.
+6. Очистити run_lease_until.
+7. Повернути поточний AnalysisDTO без внутрішнього опорного набору.
+
+Вхід змінився:
+
+409 INPUT_CHANGED_DURING_ANALYSIS.
+
+Старий запуск не записує дані.
+
+Інший активний запуск:
+
+409 ANALYSIS_IN_PROGRESS.
+
+Якщо lease завершився без термінального стану, наступне звернення атомарно переводить старий запуск у FAILED з кодом ANALYSIS_INTERRUPTED.
+
+Новий запуск отримує новий run_id.
+Старий процес після цього не може записати результат.
+
+Технічна помилка після початку виконання встановлює FAILED.
+
+Зміна входу під час виконання має пріоритет і залишає актуальний запис у NOT_CALCULATED.
+
+### GET /analysis
+
+200 data:
+
+- null — до першого запуску;
+- AnalysisDTO — для поточного запису.
+
+NOT_CALCULATED є нормальним станом, а не HTTP-помилкою.
+
+Рядок для іншої input_revision не повертається як чинний результат.
+
+Результат старої JSON-схеми не повертається як версія 2.
+Правила його інвалідації визначено в `data-model.md`.
+
+## 8. AnalysisDTO
+
+```
+{
+  id: UUID,
+  inputRevision: integer,
+
+  executionStatus:
+    "NOT_CALCULATED" |
+    "RUNNING" |
+    "COMPLETED" |
+    "TIMED_OUT" |
+    "FAILED",
+
+  coverage: "FULL" | "PARTIAL" | null,
+
+  outcome:
+    "COMPATIBLE_SELECTION_FOUND" |
+    "NO_COMPATIBLE_SOLUTION" |
+    "UNDETERMINED",
+
+  classificationComplete: boolean,
+  calculatedAt: timestamp | null,
+  error: ErrorObject | null,
+
+  details: AnalysisDetails | null
+}
+```
+
+NOT_CALCULATED і RUNNING:
+
+- details = null;
+- calculatedAt = null;
+- classificationComplete = false;
+- outcome = UNDETERMINED.
+
+FAILED:
+
+- details = null;
+- error != null.
+
+TIMED_OUT:
+
+- details може містити каталог і вже перевірені календарні перетини;
+- остаточні категорії та кількості допустимих груп відсутні;
+- linkedPackages = [];
+- registrationGuide = [];
+- classificationComplete = false;
+- calculatedAt = null;
+- outcome = COMPATIBLE_SELECTION_FOUND дозволений лише за вже доведеного існування набору;
+- інакше outcome = UNDETERMINED;
+- NO_COMPATIBLE_SOLUTION при TIMED_OUT не встановлюється;
+- приклад комбінації не повертається.
+
+COMPLETED:
+
+- details обов’язковий;
+- calculatedAt обов’язковий;
+- classificationComplete = true;
+- details.overlapOverviewComplete = true.
+
+### AnalysisDetails
+
+```
+{
+  schemaVersion: 2,
+  period: PeriodDTO,
+
+  scope: {
+    includedDisciplineIds: UUID[],
+    includedGroupIds: UUID[],
+    unaccountedDisciplineIds: UUID[],
+    uncheckedGroupIds: UUID[]
+  },
+
+  disciplineAnalysis: DisciplineAnalysis[],
+  groupCategories: GroupAnalysis[],
+  linkedPackages: ChangePackage[],
+
+  catalog: {
+    disciplines: DisciplineDTO[],
+    groups: GroupDTO[],
+    lessons: LessonDTO[],
+    unresolvedRecords: UnresolvedRecordDTO[],
+    issues: InputIssue[]
+  },
+
+  calendarOverlaps: CalendarOverlapDTO[],
+  overlapOverviewComplete: boolean,
+
+  registrationGuide: RegistrationHint[],
+  warnings: ResultWarning[]
+}
+```
+
+Це самодостатній snapshot для перегляду та експорту.
+
+Каталог містить також неперевірені й несумісні групи.
+includedGroupIds визначає область підбору, а не склад календаря.
+
+currentSelection і exampleKind відсутні.
+
+overlapOverviewComplete означає завершеність перевірки часових пар усіх PLACEABLE-занять каталогу.
+
+Це не означає повноту всіх імпортованих даних:
+UNPLACED-заняття, unresolvedRecords та issues залишаються явними.
+
+Якщо overlapOverviewComplete = false, відсутність пари в calendarOverlaps не доводить відсутності перетину.
+
+### DisciplineAnalysis
+
+```
+{
+  disciplineId: UUID,
+
+  classificationMode: "GLOBAL" | "LOCAL" | "NONE",
+
+  category:
+    "ONLY_COMPATIBLE" |
+    "LINKED" |
+    "INDEPENDENT" |
+    "NO_CONFLICT_FREE_GROUP" |
+    null,
+
+  qualification:
+    "ONLY_VERIFIED_OPTION" |
+    "UNVERIFIED" |
+    "NO_GROUP_CHOICE" |
+    "NOT_FINISHED" |
+    null,
+
+  foundGroupCount: integer,
+  admissibleGroupCount: integer | null,
+  explanation: string
+}
+```
+
+За PARTIAL одиничний перевірений варіант має:
+
+- category = null;
+- qualification = ONLY_VERIFIED_OPTION.
+
+За NO_SCHEDULED_CLASSES:
+
+- category = null;
+- qualification = NO_GROUP_CHOICE.
+
+За незавершеної категоризації:
+
+- остаточна category не публікується;
+- admissibleGroupCount = null;
+- для незавершеної перевірки qualification = NOT_FINISHED.
+
+foundGroupCount — кількість знайдених груп у каталозі, а не доведена кількість допустимих груп.
+
+### GroupAnalysis
+
+```
+{
+  groupId: UUID,
+  disciplineId: UUID,
+
+  compatibility:
+    "FEASIBLE" |
+    "NOT_FEASIBLE" |
+    "UNCHECKED" |
+    "UNDETERMINED",
+
+  replacementType: "SINGLE" | "LINKED" | null,
+  singleReplacement: SingleReplacementContext | null,
+  packageIds: UUID[]
+}
+```
+
+FEASIBLE і NOT_FEASIBLE стосуються classificationMode дисципліни та області поточного результату.
+
+Неповна група має UNCHECKED.
+Її пропуск із підбору не означає NOT_FEASIBLE.
+
+Для SINGLE:
+
+- singleReplacement обов’язковий;
+- packageIds = [].
+
+Для LINKED:
+
+- singleReplacement = null;
+- packageIds непорожній;
+- умови зазначені у відповідних ChangePackage.
+
+За replacementType = null:
+
+- singleReplacement = null;
+- packageIds = [].
+
+Група внутрішнього опорного набору може мати replacementType = null.
+Це не позначає її як обрану користувачем.
+
+При TIMED_OUT непідтверджені типи замін не публікуються.
+Для повної, але не перевіреної до кінця групи використовується UNDETERMINED.
+
+### SelectionCondition
+
+```
+{
+  disciplineId: UUID,
+  groupId: UUID
+}
+```
+
+Це умова перевіреного пояснення: воно доведене за зазначеної групи цієї дисципліни.
+
+У conditions немає двох різних груп однієї дисципліни.
+
+Усі посилання належать каталогу поточного результату та його області перевірки.
+
+### SingleReplacementContext
+
+```
+{
+  fromGroupId: UUID,
+  toGroupId: UUID,
+  mode: "GLOBAL" | "LOCAL",
+  conditions: SelectionCondition[],
+  proofScope: "FULL_PLAN" | "VERIFIED_SUBSET",
+  explanation: string
+}
+```
+
+fromGroupId і toGroupId:
+
+- різні;
+- належать одній цільовій дисципліні;
+- toGroupId збігається з groupId відповідного GroupAnalysis.
+
+conditions перелічує групи всіх інших врахованих дисциплін із заняттями, на фіксованому виборі яких перевірено заміну.
+
+За GLOBAL:
+
+- вихідний контекст сумісний;
+- заміна тільки fromGroupId → toGroupId зберігає повну сумісність цього контексту.
+
+За LOCAL:
+
+- заміна забезпечує відсутність накладок цільової дисципліни в зазначеному контексті;
+- конфлікти між іншими дисциплінами можуть залишатися;
+- пояснення не обіцяє сумісність усього плану.
+
+Це контекстна перевірка, а не гарантія для будь-яких груп календаря.
+
+### ChangePackage
+
+```
+{
+  id: UUID,
+  targetDisciplineId: UUID,
+  targetGroupId: UUID,
+  mode: "GLOBAL" | "LOCAL",
+  proofScope: "FULL_PLAN" | "VERIFIED_SUBSET",
+
+  changes: [
+    {
+      disciplineId: UUID,
+      fromGroupId: UUID,
+      toGroupId: UUID
+    }
+  ],
+
+  conditions: SelectionCondition[],
+  remainingConflicts: ConflictDTO[],
+  isExample: true,
+  explanation: string
+}
+```
+
+changes містить конкретні переходи між групами.
+Одна дисципліна не повторюється в changes.
+
+conditions містить групи незмінюваних врахованих дисциплін із заняттями, на фіксованому виборі яких перевірено весь пакет.
+
+Дисципліна не може одночасно бути в changes і conditions.
+
+Для GLOBAL:
+
+- весь пакет перевірений цілком;
+- remainingConflicts = [].
+
+Для LOCAL:
+
+- пакет усуває накладки цільової дисципліни;
+- remainingConflicts перелічує конкретні конфлікти після всього пакета;
+- весь план не називається сумісним.
+
+isExample означає приклад перевіреного пакета, а не календар прикладу плану.
+
+Мінімальність або єдиність пакета не стверджується.
+
+resultingSelection у публічному DTO відсутній.
+Наслідки пакета пояснюються через changes, conditions і remainingConflicts.
+
+### CalendarOverlapDTO
+
+```
+{
+  lessonIds: [UUID, UUID],
+
+  kind:
+    "CROSS_DISCIPLINE" |
+    "INTERNAL_GROUP" |
+    "ALTERNATIVE_GROUPS",
+
+  jointGroupIds: UUID[],
+
+  day: integer,
+  overlapStartTime: Time,
+  overlapEndTime: Time,
+  weeks: Week[],
+
+  isInevitable: boolean | null,
+  proofScope: "FULL_PLAN" | "VERIFIED_SUBSET" | null,
+  explanation: string
+}
+```
+
+Правила:
+
+- lessonIds містить два різні канонічні ID;
+- пара канонічно впорядкована й не дублюється;
+- обидва заняття є в catalog.lessons;
+- day однаковий для обох;
+- overlapStartTime < overlapEndTime;
+- weeks — непорожній перетин тижнів цих занять;
+- час кожного заняття й належність до груп доступні в catalog.lessons.
+
+CROSS_DISCIPLINE:
+
+- різні disciplineId;
+- jointGroupIds = [];
+- пояснення: перетин при поєднанні відповідних груп.
+
+INTERNAL_GROUP:
+
+- одна дисципліна;
+- jointGroupIds — непорожній перелік груп, для яких обидва заняття обов’язкові;
+- доступна підказка перевірити дані.
+
+ALTERNATIVE_GROUPS:
+
+- одна дисципліна;
+- немає групи, для якої обидва заняття обов’язкові;
+- jointGroupIds = [];
+- isInevitable = null;
+- proofScope = null;
+- пояснення вказує, що це альтернативні групи, які не потрібно відвідувати разом.
+
+Для пари поза областю перевірки сумісності:
+
+- відомий часовий перетин може бути показаний;
+- isInevitable = null;
+- proofScope = null.
+
+За наявності доказу:
+
+- true — неминучість конкретної пари доведена;
+- false — доведено можливість уникнути цієї пари;
+- null — не встановлено.
+
+За PARTIAL proofScope не може бути FULL_PLAN.
+
+Сам факт існування календарного перетину не визначає outcome.
+Сам факт NO_COMPATIBLE_SOLUTION не робить усі пари неминучими.
+
+### ConflictDTO
+
+```
+{
+  lessonIds: [UUID, UUID],
+  day: integer,
+  overlapStartTime: Time,
+  overlapEndTime: Time,
+  weeks: Week[],
+
+  isInevitable: boolean | null,
+  proofScope: "FULL_PLAN" | "VERIFIED_SUBSET",
+  explanation: string
+}
+```
+
+Використовується для remainingConflicts перевіреного пакета.
+
+Містить лише конфлікти занять, які обов’язкові разом у контексті після пакета.
+
+Часовий збіг взаємовиключних альтернатив не включається як конфлікт такого контексту.
+
+Час кожного заняття доступний у catalog.lessons.
+
+### RegistrationHint
+
+```
+{
+  disciplineId: UUID,
+  groupId: UUID | null,
+  kind: "FIRST_BY_LIMITED_CHOICE" | "OPTIONS_OVERVIEW",
+  admissibleGroupCount: integer,
+  reserveTypes: ("SINGLE" | "LINKED")[],
+  proofScope: "FULL_PLAN" | "VERIFIED_SUBSET",
+  message: string
+}
+```
+
+Числового rank немає.
+
+Орієнтири доступні лише для:
+
+- executionStatus = COMPLETED;
+- classificationComplete = true;
+- outcome = COMPATIBLE_SELECTION_FOUND.
+
+За відсутності спільного рішення registrationGuide = [].
+При TIMED_OUT registrationGuide = [].
+
+ONLY_VERIFIED_OPTION не отримує безумовної позначки FIRST_BY_LIMITED_CHOICE для всього ІНП.
+
+Орієнтир не приховує інші групи календаря.
+
+### ResultWarning
+
+```
+{
+  code:
+    "PARTIAL_DATA" |
+    "NO_SOLUTION_IN_SCOPE" |
+    "LOCAL_CLASSIFICATION" |
+    "TIME_LIMIT" |
+    "SINGLE_REPLACEMENTS_NOT_COMPOSABLE" |
+    "CHECK_INTERNAL_GROUP_CONFLICT" |
+    "OVERLAP_OVERVIEW_NOT_FINISHED",
+  disciplineIds: UUID[],
+  message: string
+}
+```
+
+OVERLAP_OVERVIEW_NOT_FINISHED використовується, якщо перевірку всіх придатних календарних пар не завершено.
+
+## 9. Приклади складних операцій
+
+UUID у прикладах умовні, але мають коректний формат.
+
+### 9.1. Пакет із невдалим файлом
+
+```
+POST /api/v1/files
+X-Session-ID: <session-secret>
+If-Match: "input-2"
+Content-Type: multipart/form-data
+```
+
+manifest:
+
+```json
+[
+  {
+    "clientFileId": "11111111-1111-4111-8111-111111111111",
+    "sourceType": "SCHEDULE"
+  },
+  {
+    "clientFileId": "22222222-2222-4222-8222-222222222222",
+    "sourceType": "SCHEDULE"
+  }
+]
+```
+
+Бінарні частини:
+
+```
+file_11111111-1111-4111-8111-111111111111: schedule.xlsx
+file_22222222-2222-4222-8222-222222222222: damaged.docx
+```
+
+200:
+
+```json
+{
+  "data": {
+    "items": [
+      {
+        "clientFileId": "11111111-1111-4111-8111-111111111111",
+        "outcome": "CREATED",
+        "file": {
+          "id": "33333333-3333-4333-8333-333333333333",
+          "filename": "Розклад 1.xlsx",
+          "sourceType": "SCHEDULE",
+          "format": "XLSX",
+          "generation": 1,
+          "status": "PROCESSED",
+          "periodConfirmed": true,
+          "warnings": [],
+          "error": null
+        }
+      },
+      {
+        "clientFileId": "22222222-2222-4222-8222-222222222222",
+        "outcome": "CREATED",
+        "file": {
+          "id": "44444444-4444-4444-8444-444444444444",
+          "filename": "Розклад 2.docx",
+          "sourceType": "SCHEDULE",
+          "format": "DOCX",
+          "generation": 1,
+          "status": "FAILED",
+          "periodConfirmed": false,
+          "warnings": [],
+          "error": {
+            "code": "FILE_PARSE_FAILED",
+            "message": "Файл не вдалося опрацювати.",
+            "details": []
+          }
+        }
+      }
+    ],
+    "inputChanged": true
+  },
+  "meta": {
+    "inputRevision": 3,
+    "expiresAt": "2026-11-03T18:00:00.000Z"
+  }
+}
+```
+
+### 9.2. Успішна заміна
+
+```
+PUT /api/v1/files/33333333-3333-4333-8333-333333333333
+X-Session-ID: <session-secret>
+If-Match: "input-3"
+Content-Type: multipart/form-data
+
+file: corrected.xlsx
+expectedGeneration: 1
+acceptDependentChangesLoss: true
+```
+
+200:
+
+```json
+{
+  "data": {
+    "file": {
+      "id": "33333333-3333-4333-8333-333333333333",
+      "filename": "Розклад 1.xlsx",
+      "sourceType": "SCHEDULE",
+      "format": "XLSX",
+      "generation": 2,
+      "status": "PROCESSED",
+      "periodConfirmed": true,
+      "warnings": [],
+      "error": null
+    },
+    "removedDependentChanges": {
+      "editCount": 1,
+      "manualEntityIds": [],
+      "mappingDisciplineIds": [
+        "55555555-5555-4555-8555-555555555555"
+      ],
+      "duplicateDecisionCount": 0
+    },
+    "mutation": {
+      "changed": true,
+      "affectedEntityIds": [
+        "55555555-5555-4555-8555-555555555555"
+      ],
+      "resultReset": true
+    }
+  },
+  "meta": {
+    "inputRevision": 4,
+    "expiresAt": "2026-11-03T18:05:00.000Z"
+  }
+}
+```
+
+Результат тепер NOT_CALCULATED.
+Невдала заміна залишила б inputRevision = 3 і generation = 1.
+
+Календар після отримання нового InputDTO показує виправлені заняття без попередніх категорій і розрахованих позначок.
+
+### 9.3. Аналіз, який не завершив категоризацію
+
+```
+POST /api/v1/analysis
+X-Session-ID: <session-secret>
+If-Match: "input-7"
+Content-Type: application/json
+```
+
+Body:
+
+```json
+{
+  "scope": "FULL"
+}
+```
+
+200:
+
+```json
+{
+  "data": {
+    "id": "66666666-6666-4666-8666-666666666666",
+    "inputRevision": 7,
+    "executionStatus": "TIMED_OUT",
+    "coverage": "FULL",
+    "outcome": "UNDETERMINED",
+    "classificationComplete": false,
+    "calculatedAt": null,
+    "error": null,
+    "details": null
+  },
+  "meta": {
+    "inputRevision": 7,
+    "expiresAt": "2026-11-03T18:10:00.000Z"
+  }
+}
+```
+
+Це приклад без опублікованих проміжних details.
+Він не доводить відсутності сумісного рішення.
+
+Загальний календар залишається доступним із актуального InputDTO.
+Приклад комбінації не відображається.
+
+## 10. Єдина структура помилок
+
+### ErrorObject
+
+```
+{
+  code: string,
+  message: string,
+  details: [
+    {
+      path: string,
+      code:
+        "REQUIRED" |
+        "INVALID_TYPE" |
+        "INVALID_FORMAT" |
+        "OUT_OF_RANGE" |
+        "DUPLICATE" |
+        "INVALID_REFERENCE" |
+        "INCONSISTENT_VALUE",
+      message: string
+    }
+  ]
+}
+```
+
+Усі поля обов’язкові.
+details може бути [].
+
+path — JSON Pointer.
+
+Для заголовків: `/headers/If-Match`.
+Для multipart: `/files/0`.
+
+Відхилене значення поля не повертається.
+
+HTTP-помилка:
+
+```
+{
+  error: ErrorObject
+}
+```
+
+Помилка окремого файлу:
+
+`FileDTO.error = ErrorObject`.
+
+### Приклади
+
+422:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_FAILED",
+    "message": "Перевірте дані заняття.",
+    "details": [
+      {
+        "path": "/endTime",
+        "code": "INCONSISTENT_VALUE",
+        "message": "Час завершення має бути пізнішим за час початку."
+      }
+    ]
+  }
+}
+```
+
+410:
+
+```json
+{
+  "error": {
+    "code": "SESSION_EXPIRED",
+    "message": "Строк роботи із сесією завершився.",
+    "details": []
+  }
+}
+```
+
+415:
+
+```json
+{
+  "error": {
+    "code": "UNSUPPORTED_FILE_FORMAT",
+    "message": "Завантажте файл підтримуваного формату.",
+    "details": []
+  }
+}
+```
+
+500:
+
+```json
+{
+  "error": {
+    "code": "INTERNAL_ERROR",
+    "message": "Не вдалося виконати операцію.",
+    "details": []
+  }
+}
+```
+
+Формат поширюється на JSON/multipart middleware, Zod, контролери, невідомі API-маршрути та фінальний error handler.
+
+Stack trace, SQL, секрети й персональні дані не повертаються.
+
+## 11. Словник кодів
+
+| code | HTTP | Умова | Дія frontend |
+| --- | --- | --- | --- |
+| INVALID_JSON | 400 | Некоректний JSON | Показати помилку запиту |
+| INVALID_MULTIPART | 400 | Некоректний multipart | Повторно сформувати завантаження |
+| SESSION_REQUIRED | 400 | Немає секрету | Перевірити локальну сесію |
+| INVALID_SESSION_ID | 400 | Некоректний UUID | Очистити некоректне значення |
+| SESSION_NOT_FOUND | 404 | Сесії немає | Запропонувати нову |
+| SESSION_EXPIRED | 410 | Строк завершено | Пояснити завершення й почати заново |
+| RESOURCE_NOT_FOUND | 404 | Ресурс відсутній або чужий | Оновити вхід |
+| ROUTE_NOT_FOUND | 404 | Невідомий API-шлях | Загальна помилка клієнта |
+| METHOD_NOT_ALLOWED | 405 | Неправильний метод | Загальна помилка клієнта |
+| PRECONDITION_REQUIRED | 428 | Немає If-Match | Отримати чинну ревізію |
+| INPUT_REVISION_MISMATCH | 412 | Застаріла ревізія | Оновити /input; не повторювати зміну автоматично |
+| VALIDATION_FAILED | 422 | Невалідні поля | Показати details |
+| FILE_SLOT_EXISTS | 409 | Уже є ІНП | Запропонувати заміну |
+| FILE_LIMIT_EXCEEDED | 409 | Немає файлових слотів | Пояснити ліміт |
+| PAYLOAD_TOO_LARGE | 413 | Завеликий запит або файл | Показати межу |
+| UNSUPPORTED_MEDIA_TYPE | 415 | Неправильний Content-Type | Виправити API-запит |
+| UNSUPPORTED_FILE_FORMAT | 415 | Непідтримуваний формат | Попросити підтримуваний |
+| PDF_TEXT_LAYER_MISSING | 422 | PDF без текстового шару | Запропонувати текстовий PDF |
+| FILE_PARSE_FAILED | 422 | Немає придатного розпізнавання | Замінити файл |
+| FILE_PERIOD_MISMATCH | 422 | Інший період | Завантажити відповідний |
+| IMPORT_LIMIT_EXCEEDED | 422 | Забагато записів або розпакованих даних | Пояснити обмеження |
+| FILE_GENERATION_CONFLICT | 409 | Файл уже змінено | Оновити impact |
+| REPLACEMENT_CONFIRMATION_REQUIRED | 409 | Не підтверджено втрату правок | Показати наслідки |
+| MAPPING_CONFLICT | 409 | Курс уже зіставлено інакше | Показати конфлікт |
+| GROUP_NAME_CONFLICT | 409 | Повтор групи | Уточнити дубль або назву |
+| CORRECTION_CONFIRMATION_REQUIRED | 409 | Видалення не підтверджено | Показати підтвердження |
+| GROUP_INCOMPLETE | 409 | Групу не можна підтвердити | Показати прогалини |
+| STATE_CONFLICT | 409 | Дія суперечить чинному стану | Оновити дані й пояснення |
+| PLAN_LIST_NOT_CONFIRMED | 409 | Перелік ІНП не підтверджено | Повернути до перевірки |
+| INPUT_NOT_READY | 409 | Немає основи для аналізу | Показати потрібні дії |
+| INPUT_INCOMPLETE | 409 | FULL неможливий | Уточнення або VERIFIED_SUBSET |
+| ANALYSIS_IN_PROGRESS | 409 | Уже є активний запуск | Не запускати другий |
+| INPUT_CHANGED_DURING_ANALYSIS | 409 | Вхід змінився | Отримати актуальний вхід |
+| ANALYSIS_INTERRUPTED | 500 | Запуск перервано без завершення | Показати FAILED і можливість повтору |
+| INTERNAL_ERROR | 500 | Інша технічна помилка | Зберегти локальний ввід і дозволити повтор |
+
+ANALYSIS_INTERRUPTED може міститися в AnalysisDTO.error при GET /analysis із HTTP 200: запит читання успішний, але прочитаний запуск завершився технічною невдачею.
+
+Для пакетного імпорту файлові коди можуть бути вкладеними при загальному HTTP 200.
+
+DUPLICATE_FILE — попередження.
+
+Відсутність сумісного рішення, PARTIAL і TIMED_OUT не є технічними HTTP-помилками.
+
+401 і 403 не додаються: login та ролі відсутні.
+
+## 12. Повторні запити та кеш
+
+Ідемпотентні за значенням:
+
+- PUT mapping;
+- PUT attendance;
+- PUT confirmation;
+- PUT duplicate-resolution.
+
+Повтор із застарілим If-Match усе одно повертає 412.
+
+POST створення сесії, групи, дисципліни, заняття або файлового слота не повторюється автоматично після втрати відповіді.
+
+Після невідомого результату мутації:
+
+GET /input.
+
+Після невідомого результату запуску:
+
+GET /analysis.
+
+Після успішної зміни входу frontend:
+
+1. Оновлює inputRevision.
+2. Скидає локальний результат, включно з категоріями, пакетами й календарними перетинами.
+3. Інвалідує відповідні TanStack Query-запити.
+4. Отримує актуальний вхід.
+5. Відображає загальний календар нової редакції без старих обчислених позначок.
+
+Пізня відповідь аналізу не застосовується, якщо її inputRevision не збігається з поточною.
+
+Каталог, категорії, перетини й контексти різних редакцій не змішуються.
+
+Перед експортом виконується GET /analysis.
+При поверненні до вкладки frontend звіряє /session.
+
+Перемикання тижня, відкриття картки й фокус на групі:
+
+- не виконують мутацій;
+- не змінюють inputRevision;
+- не очищують результат;
+- не запускають POST /analysis.
+
+## 13. Мережеві помилки
+
+Коли HTTP-відповіді немає, клієнт формує:
+
+```
+{
+  source: "CLIENT",
+  code: "NETWORK_ERROR" | "REQUEST_TIMEOUT" | "REQUEST_ABORTED",
+  message: string,
+  httpStatus: null
+}
+```
+
+Це не серверний ErrorObject.
+
+Клієнтський таймаут не доводить зупинку серверного аналізу.
+Стан уточнюється окремим запитом.
+
+## 14. HTML-експорт
+
+Окремого серверного endpoint немає.
+
+Експорт доступний тільки для:
+
+- чинної inputRevision;
+- executionStatus = COMPLETED;
+- classificationComplete = true;
+- details.schemaVersion = 2;
+- details.overlapOverviewComplete = true.
+
+Дозволені:
+
+- повний сумісний результат;
+- повний результат без спільного рішення;
+- завершений частковий результат.
+
+Звіт формується з одного узгодженого AnalysisDTO.
+
+Звіт містить:
+
+- період, дату й статус;
+- категоризацію;
+- всі знайдені групи та їхні статуси;
+- загальний календар усіх занять для явно зазначеного тижня;
+- повний перелік занять усіх груп із днями, часом і тижнями, включно з заняттями поза показаним тижнем;
+- нерозміщені заняття, unresolvedRecords та причини уточнення;
+- спільні лекції без дублювання;
+- контексти окремих замін і перевірені пакети змін;
+- календарні перетини з розрізненням альтернатив, внутрішніх накладок і доведеної неминучості;
+- залишкові конфлікти локальних пакетів;
+- невраховані дисципліни та неперевірені групи;
+- ручне походження й правки;
+- орієнтири, якщо вони дозволені;
+- пояснення меж сервісу.
+
+Приклад сумісної або діагностичної комбінації не експортується.
+Внутрішній referenceSelection у файл не потрапляє.
+
+Файл:
+
+- самодостатній;
+- має інлайнові стилі;
+- не викликає API;
+- не містить sessionId;
+- не завантажує зовнішні ресурси;
+- використовує екранований текст;
+- дозволяє прочитати всі заняття й пояснення без JavaScript.
+
+Звіт пояснює, що всі видимі групи не потрібно відвідувати одночасно.
+
+Це статичний знімок, а не спосіб відновлення сесії.
