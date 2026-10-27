@@ -1,0 +1,13 @@
+node_modules/
+dist/
+
+# Локальні налаштування із секретами; шаблони — .env.example
+.env
+.env.*
+!.env.example
+
+# Згенерований Prisma Client
+backend/src/generated/
+
+*.log
+.DS_Store

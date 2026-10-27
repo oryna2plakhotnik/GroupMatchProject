@@ -1,0 +1,13 @@
+// Walking Skeleton: початкова порожня схема.
+// Таблиці з docs/architecture/data-model.md додаються міграціями в межах відповідних задач.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}

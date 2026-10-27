@@ -23,6 +23,70 @@ README описує погоджений обсяг MVP. Точні бізнес
 
 ---
 
+## Локальний запуск
+
+Поточний стан — **Walking Skeleton**: каркас без бізнес-логіки. UI → API → БД з'єднані, функціональність екранів ще не реалізована.
+
+### Вимоги
+
+- Node.js 24 LTS і npm 11+ (`node -v`, `npm -v`).
+- PostgreSQL: проєкт на [Neon](https://console.neon.tech) або локальний PostgreSQL. Потрібен прямий рядок підключення (без connection pooling).
+- Windows: якщо PowerShell пише `running scripts is disabled on this system`, один раз виконайте:
+  ```powershell
+  Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+  ```
+
+### Одноразове налаштування
+
+Скопіюйте шаблон і вставте у `DATABASE_URL` свій рядок підключення:
+
+```powershell
+Copy-Item backend/.env.example backend/.env
+```
+
+`backend/.env` не комітиться. Рядок підключення передається в команді особисто.
+
+### Запуск — дві команди з кореня репозиторію
+
+```bash
+npm install
+npm run dev
+```
+
+- `npm install` встановлює залежності всіх workspaces, збирає `shared` і генерує Prisma Client.
+- `npm run dev` застосовує міграції (`prisma migrate deploy`) і запускає backend і frontend.
+
+### Перевірка
+
+| Що | Адреса | Очікуваний результат |
+| --- | --- | --- |
+| API health | http://localhost:3000/api/v1/health | `200` `{"data":{"status":"OK","database":"CONNECTED"}}` |
+| UI | http://localhost:5173 | Сторінка-заглушка GroupMatch зі списком майбутніх екранів і зеленим статусом з'єднання |
+
+Якщо БД недоступна, health повертає `500` з `{"error":{"code":"INTERNAL_ERROR",...}}`, а UI показує червоний статус.
+
+### Інші команди (з кореня)
+
+| Команда | Дія |
+| --- | --- |
+| `npm run build` | Збірка `shared`, `backend` і `frontend` |
+| `npm run typecheck` | Перевірка типів у всіх workspaces |
+| `npm run db:migrate` | Застосування міграцій до БД з `DATABASE_URL` |
+| `npm run dev -w @groupmatch/backend` | Лише backend |
+| `npm run dev -w @groupmatch/frontend` | Лише frontend |
+
+### Структура
+
+| Шлях | Вміст |
+| --- | --- |
+| `frontend/` | Vite + React + TypeScript, React Router, TanStack Query, Tailwind CSS; `src/pages`, `src/components`, `src/api` |
+| `backend/` | Express + TypeScript; `src/controllers → src/services → src/repositories`, `prisma/` — схема та міграції |
+| `shared/` | Спільні Zod-схеми й DTO (`API_PREFIX`, формат помилок, health) |
+| `docs/` | Вимоги, аналіз, ADR і технічні контракти |
+| `prompts/` | Промпти, використані на кожному етапі |
+
+---
+
 ## 1. Бачення проблеми
 
 - **Гіпотеза проблеми користувача:** «Мені потрібно до запису зрозуміти, які групи можна обрати для кожної дисципліни мого індивідуального навчального плану, щоб не було накладок; зрозуміти, де немає свободи вибору та які зміни залежать одна від одної».

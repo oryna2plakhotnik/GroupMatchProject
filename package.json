@@ -1,0 +1,30 @@
+{
+  "name": "groupmatch",
+  "private": true,
+  "workspaces": [
+    "shared",
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=24 <25",
+    "npm": ">=11"
+  },
+  "scripts": {
+    "postinstall": "npm run build -w @groupmatch/shared && npm run db:generate",
+    "db:generate": "npm run db:generate -w @groupmatch/backend",
+    "db:migrate": "npm run db:migrate -w @groupmatch/backend",
+    "predev": "npm run db:migrate",
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @groupmatch/backend\" \"npm run dev -w @groupmatch/frontend\"",
+    "build": "npm run build -w @groupmatch/shared && npm run build -w @groupmatch/backend && npm run build -w @groupmatch/frontend",
+    "typecheck": "npm run typecheck --workspaces"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.6"
+  },
+  "allowScripts": {
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true,
+    "esbuild@0.28.2": true
+  }
+}

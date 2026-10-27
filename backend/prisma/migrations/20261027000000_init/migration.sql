@@ -1,0 +1,2 @@
+-- Walking Skeleton: початкова порожня міграція.
+-- Таблиці з docs/architecture/data-model.md додаються наступними міграціями.
