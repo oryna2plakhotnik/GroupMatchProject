@@ -497,6 +497,24 @@ Backend перевіряє:
 
 Сама назва або MIME не доводять підтримки.
 
+Помилки поділяються на два рівні.
+
+Помилки всього запиту (HTTP-помилка у форматі розділу 10; жоден файл пакета не зберігається):
+
+- запит не є multipart: 415 UNSUPPORTED_MEDIA_TYPE;
+- некоректний manifest, відсутня або зайва бінарна частина: 400 INVALID_MULTIPART;
+- multipart-запит більший за ліміт або файлів більше за ліміт (`overview.md` §8): 413 PAYLOAD_TOO_LARGE;
+- у manifest більше одного ІНП або ІНП уже є в сесії: 409 FILE_SLOT_EXISTS;
+- немає вільних файлових слотів: 409 FILE_LIMIT_EXCEEDED;
+- помилки сесії та ревізії: 400, 404, 410, 412, 428.
+
+Помилки окремого файлу (лише у `FileDTO.error` при HTTP 200; інші файли пакета обробляються):
+
+- UNSUPPORTED_FILE_FORMAT, PDF_TEXT_LAYER_MISSING, FILE_PARSE_FAILED, FILE_PERIOD_MISMATCH, IMPORT_LIMIT_EXCEEDED;
+- файл більший за ліміт одного файлу: PAYLOAD_TOO_LARGE.
+
+HTTP-статус у словнику (розділ 11) для кодів окремого файлу застосовується лише тоді, коли той самий код повертається як помилка запиту (`PUT /files/{id}`).
+
 200 data:
 
 ```
@@ -590,7 +608,7 @@ sourceType слота не змінюється.
 
 Невдалий кандидат:
 
-- повертає ErrorObject;
+- повертає ErrorObject з HTTP-статусом зі словника (розділ 11): 413 PAYLOAD_TOO_LARGE, 415 UNSUPPORTED_FILE_FORMAT, 422 PDF_TEXT_LAYER_MISSING / FILE_PARSE_FAILED / FILE_PERIOD_MISMATCH / IMPORT_LIMIT_EXCEEDED;
 - не змінює чинний файл, generation, правки або результат.
 
 Успіх атомарно застосовує правила `data-model.md`.
@@ -817,6 +835,14 @@ Body: LessonPatch з `data-model.md`.
 Перевіряється весь отриманий стан заняття, а не лише формат переданих полів.
 
 Зміна спільної лекції стосується всіх її груп.
+
+disciplineId:
+
+- допускається лише для LECTURE; лекція стає обов’язковою для всіх груп нової дисципліни;
+- нова дисципліна належить тій самій сесії;
+- для PRACTICE або дисципліни іншої сесії: 422 VALIDATION_FAILED з `details[].code = INVALID_REFERENCE`.
+
+room і teacher через PATCH не змінюються (`data-model.md`, LessonPatch).
 
 Зміна складу або часу скасовує підтвердження зачеплених груп.
 
@@ -1396,6 +1422,7 @@ ALTERNATIVE_GROUPS:
 - null — не встановлено.
 
 За PARTIAL proofScope не може бути FULL_PLAN.
+За PARTIAL isInevitable не може бути true: неперевірена група могла б дозволити уникнути пари. false допустимий з proofScope = VERIFIED_SUBSET.
 
 Сам факт існування календарного перетину не визначає outcome.
 Сам факт NO_COMPATIBLE_SOLUTION не робить усі пари неминучими.
@@ -1417,6 +1444,8 @@ ALTERNATIVE_GROUPS:
 ```
 
 Використовується для remainingConflicts перевіреного пакета.
+
+Для isInevitable і proofScope діють ті самі правила, що й у CalendarOverlapDTO, зокрема заборона true за PARTIAL.
 
 Містить лише конфлікти занять, які обов’язкові разом у контексті після пакета.
 
@@ -1808,7 +1837,7 @@ Stack trace, SQL, секрети й персональні дані не пов�
 
 ANALYSIS_INTERRUPTED може міститися в AnalysisDTO.error при GET /analysis із HTTP 200: запит читання успішний, але прочитаний запуск завершився технічною невдачею.
 
-Для пакетного імпорту файлові коди можуть бути вкладеними при загальному HTTP 200.
+Для пакетного імпорту (`POST /files`) коди окремого файлу вкладаються в `FileDTO.error` при загальному HTTP 200; поділ на помилки запиту й файлу визначено в розділі «POST /files».
 
 DUPLICATE_FILE — попередження.
 
