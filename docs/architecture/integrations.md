@@ -13,7 +13,7 @@
 
 ### Умови локального резерву
 
-- Після початкового налаштування frontend запускається командою `npm run dev` з кореня; backend (Python/FastAPI) запускається окремою командою з `backend/` (наприклад, `uvicorn app.main:app --reload`).
+- Після `npm run setup` команда `npm run dev` з кореня запускає БД (локальну або Neon за `DATABASE_URL`), міграції, backend (Python/FastAPI) і frontend; окремі команди — `uvicorn app.main:app --reload` у `backend/` та `npm run dev -w frontend`.
 - README описує встановлення залежностей (npm для frontend, Python-менеджер залежностей для backend), `.env`, підготовку БД і Alembic-міграції.
 - Повністю автономний показ потребує локального PostgreSQL та підготовлених демонстраційних даних.
 - Локальна БД не отримує хмарні дані автоматично.
