@@ -32,9 +32,15 @@ README описує погоджений обсяг MVP. Точні бізнес
 ### Вимоги до середовища
 
 - Node.js ≥ 20 і npm (лише frontend/інструменти);
-- Python ≥ 3.11 (перевірено на 3.12);
+- Python ≥ 3.11 (перевірено на 3.12 і 3.13);
 - PostgreSQL 16: або локальний (`brew install postgresql@16` — `npm run dev` сам ініціалізує кластер у `.pgdata/` на порту 5433), або Neon через `DATABASE_URL` у `.env`;
-- bash (macOS/Linux).
+- bash: на macOS/Linux — системний, на Windows — **Git Bash**.
+
+#### Windows
+
+- Усі команди `npm run …` виконуйте в терміналі **Git Bash** (у VS Code: стрілка біля `+` у панелі терміналу → Git Bash). Із PowerShell або cmd команда `bash` може запустити WSL: тоді venv створиться для Linux і з Windows не працюватиме. Якщо так сталося, видаліть `backend/.venv` і повторіть `npm run setup` з Git Bash.
+- Якщо PowerShell повідомляє `running scripts is disabled on this system`, один раз виконайте `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`.
+- Локальний PostgreSQL через скрипти не підтримується: у `.env` вкажіть Neon (пряме з'єднання без pooling) у форматі `DATABASE_URL="postgresql+psycopg://USER:PASSWORD@HOST.neon.tech/neondb?sslmode=require"` — з префіксом `postgresql+psycopg://` і в лапках.
 
 ### Одноразова підготовка
 

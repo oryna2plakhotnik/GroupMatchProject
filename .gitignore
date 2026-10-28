@@ -1,8 +1,9 @@
-!.env.example
 *.egg-info/
 .DS_Store
 .env
 .env.*
+# Шаблон налаштувань комітиться; виняток має стояти після .env.*
+!.env.example
 .pgdata/
 .pglog
 .pytest_cache/

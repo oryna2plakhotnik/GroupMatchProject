@@ -19,7 +19,7 @@ cleanup() {
 }
 trap cleanup INT TERM EXIT
 
-(cd "$ROOT/backend" && exec .venv/bin/uvicorn app.main:app --reload --port 8000) &
+(cd "$ROOT/backend" && exec "$(venv_bin)/uvicorn" app.main:app --reload --port 8000) &
 PIDS+=($!)
 (cd "$ROOT/frontend" && exec npm run dev -- --host localhost) &
 PIDS+=($!)
