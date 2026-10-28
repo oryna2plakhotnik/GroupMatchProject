@@ -9,7 +9,7 @@
 - `../requirements.md`;
 - `../analysis/requirements-digest.md`;
 - `../analysis/options.md`;
-- ADR-0001–ADR-0007;
+- ADR-0001–ADR-0009;
 - `risks.md` та `integrations.md`;
 - уточнення щодо неповних груп, локальної категоризації та єдиного календаря всіх занять.
 
@@ -36,15 +36,15 @@
 Стек:
 
 - frontend: React, Vite, TypeScript;
-- backend: Express, TypeScript, Zod;
-- сховище: PostgreSQL, Prisma;
-- monorepo: `/frontend`, `/backend`, `/shared`, `/docs`;
-- backend: `controllers → services → repositories`.
+- backend: Python, FastAPI, Pydantic, Uvicorn;
+- сховище: PostgreSQL, SQLAlchemy, Alembic;
+- monorepo: `/frontend`, `/backend`, `/shared`, `/docs`; `/backend` — окремий Python-проєкт, не npm-workspace;
+- backend: `api → services → repositories`, з `domain`, `schemas`, `parsers`, `db` як допоміжними шарами.
 
-Спільні DTO та Zod-схеми розміщуються в `/shared`.
-Prisma-моделі та серверні секрети у `/shared` не експортуються.
+Pydantic-схеми backend і згенерована з них OpenAPI-схема — джерело істини API-контракту. `/shared` містить згенеровані TypeScript-типи API та дійсно спільні frontend-концепції, а не Zod DTO backend-контракту.
+SQLAlchemy-моделі та серверні секрети у `/shared` не експортуються.
 
-Джерела: ADR-0001–ADR-0004.
+Джерела: ADR-0001, ADR-0008, ADR-0009.
 
 ## 3. Шлях даних
 
@@ -204,7 +204,7 @@ Backend розрізняє:
 Цільова інфраструктура:
 
 - Vercel — frontend;
-- Render — backend;
+- Render — backend (FastAPI під Uvicorn);
 - Neon — PostgreSQL.
 
 Конкретні бібліотеки парсингу залишаються кандидатами до перевірки на еталонних файлах.
@@ -214,7 +214,7 @@ Backend розрізняє:
 
 Холодний старт backend відрізняється від виконання аналізу.
 
-Джерела: `integrations.md`, ADR-0002–ADR-0006.
+Джерела: `integrations.md`, ADR-0002, ADR-0006, ADR-0008, ADR-0009.
 
 ## 8. Кількісні межі
 

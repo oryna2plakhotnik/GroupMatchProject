@@ -34,16 +34,16 @@ JSON-схеми не допускають невідомих полів.
 
 ## 2. Таблиця sessions
 
-| Поле | PostgreSQL / Prisma | NULL | Default |
+| Поле | PostgreSQL / SQLAlchemy | NULL | Default |
 | --- | --- | --- | --- |
-| id | uuid / String @db.Uuid | ні | Backend UUID v4 |
-| academic_year_start | integer / Int | ні | — |
+| id | uuid / UUID(as_uuid=True) | ні | Backend UUID v4 |
+| academic_year_start | integer / Integer | ні | — |
 | semester | text / String | ні | — |
-| week_count | integer / Int | ні | — |
-| input_revision | integer / Int | ні | 0 |
-| created_at | timestamptz / DateTime @db.Timestamptz(3) | ні | now() |
-| last_activity_at | timestamptz / DateTime @db.Timestamptz(3) | ні | now() |
-| expires_at | timestamptz / DateTime @db.Timestamptz(3) | ні | Backend |
+| week_count | integer / Integer | ні | — |
+| input_revision | integer / Integer | ні | 0 |
+| created_at | timestamptz / DateTime(timezone=True) | ні | now() |
+| last_activity_at | timestamptz / DateTime(timezone=True) | ні | now() |
+| expires_at | timestamptz / DateTime(timezone=True) | ні | Backend |
 
 Ключі та обмеження:
 
@@ -64,22 +64,22 @@ id є секретом доступу.
 
 ## 3. Таблиця source_files
 
-| Поле | PostgreSQL / Prisma | NULL | Default |
+| Поле | PostgreSQL / SQLAlchemy | NULL | Default |
 | --- | --- | --- | --- |
-| id | uuid / String @db.Uuid | ні | Backend UUID v4 |
-| session_id | uuid / String @db.Uuid | ні | — |
+| id | uuid / UUID(as_uuid=True) | ні | Backend UUID v4 |
+| session_id | uuid / UUID(as_uuid=True) | ні | — |
 | source_type | text / String | ні | — |
-| slot_number | integer / Int | ні | Backend |
+| slot_number | integer / Integer | ні | Backend |
 | filename | text / String | ні | Безпечне відображуване ім’я |
 | format | text / String | ні | — |
-| generation | integer / Int | ні | 1 |
-| content_hash | char(64) / String @db.Char(64) | ні | Backend SHA-256 |
+| generation | integer / Integer | ні | 1 |
+| content_hash | char(64) / CHAR(64) | ні | Backend SHA-256 |
 | status | text / String | ні | — |
-| payload | jsonb / Json? @db.JsonB | так | NULL |
-| warnings | jsonb / Json @db.JsonB | ні | [] |
-| error | jsonb / Json? @db.JsonB | так | NULL |
-| created_at | timestamptz / DateTime @db.Timestamptz(3) | ні | now() |
-| updated_at | timestamptz / DateTime @db.Timestamptz(3) | ні | now() |
+| payload | jsonb / JSONB | так | NULL |
+| warnings | jsonb / JSONB | ні | [] |
+| error | jsonb / JSONB | так | NULL |
+| created_at | timestamptz / DateTime(timezone=True) | ні | now() |
+| updated_at | timestamptz / DateTime(timezone=True) | ні | now() |
 
 Ключі та обмеження:
 
@@ -113,11 +113,11 @@ filename не містить ПІБ студента або номера зал�
 
 ## 4. Таблиця workspaces
 
-| Поле | PostgreSQL / Prisma | NULL | Default |
+| Поле | PostgreSQL / SQLAlchemy | NULL | Default |
 | --- | --- | --- | --- |
-| session_id | uuid / String @db.Uuid | ні | — |
-| changes | jsonb / Json @db.JsonB | ні | Порожній WorkspaceChanges |
-| updated_at | timestamptz / DateTime @db.Timestamptz(3) | ні | now() |
+| session_id | uuid / UUID(as_uuid=True) | ні | — |
+| changes | jsonb / JSONB | ні | Порожній WorkspaceChanges |
+| updated_at | timestamptz / DateTime(timezone=True) | ні | now() |
 
 Ключі:
 
@@ -133,21 +133,21 @@ Workspace читається й змінюється як агрегат сво�
 
 ## 5. Таблиця analysis_results
 
-| Поле | PostgreSQL / Prisma | NULL | Default |
+| Поле | PostgreSQL / SQLAlchemy | NULL | Default |
 | --- | --- | --- | --- |
-| id | uuid / String @db.Uuid | ні | Backend UUID v4 |
-| session_id | uuid / String @db.Uuid | ні | — |
-| input_revision | integer / Int | ні | Поточна ревізія |
+| id | uuid / UUID(as_uuid=True) | ні | Backend UUID v4 |
+| session_id | uuid / UUID(as_uuid=True) | ні | — |
+| input_revision | integer / Integer | ні | Поточна ревізія |
 | execution_status | text / String | ні | NOT_CALCULATED |
-| coverage | text / String? | так | NULL |
+| coverage | text / String | так | NULL |
 | outcome | text / String | ні | UNDETERMINED |
 | classification_complete | boolean / Boolean | ні | false |
-| run_id | uuid / String? @db.Uuid | так | NULL |
-| run_lease_until | timestamptz / DateTime? @db.Timestamptz(3) | так | NULL |
-| payload | jsonb / Json? @db.JsonB | так | NULL |
-| error | jsonb / Json? @db.JsonB | так | NULL |
-| calculated_at | timestamptz / DateTime? @db.Timestamptz(3) | так | NULL |
-| updated_at | timestamptz / DateTime @db.Timestamptz(3) | ні | now() |
+| run_id | uuid / UUID(as_uuid=True) | так | NULL |
+| run_lease_until | timestamptz / DateTime(timezone=True) | так | NULL |
+| payload | jsonb / JSONB | так | NULL |
+| error | jsonb / JSONB | так | NULL |
+| calculated_at | timestamptz / DateTime(timezone=True) | так | NULL |
+| updated_at | timestamptz / DateTime(timezone=True) | ні | now() |
 
 Ключі та обмеження:
 
@@ -168,7 +168,7 @@ Workspace читається й змінюється як агрегат сво�
 - FAILED має error IS NOT NULL і payload = NULL.
 
 Умови всередині JSONB перевіряються сервісом.
-Вони не є автоматичним наслідком Prisma-типу Json.
+Вони не є автоматичним наслідком типу JSONB у SQLAlchemy.
 
 run_id ідентифікує конкретний запуск.
 Це захист від старого обчислення, а не історія запусків.
@@ -617,7 +617,7 @@ fileId + generation + source recordId + sourceLocation.
 - каскадне видалення.
 
 CHECK-обмеження перевіряються під час створення міграцій.
-Їх не слід вважати автоматичним наслідком Prisma-типів.
+Їх не слід вважати автоматичним наслідком типів SQLAlchemy.
 
 ### Забезпечує сервіс
 

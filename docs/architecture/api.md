@@ -1746,7 +1746,7 @@ HTTP-помилка:
 }
 ```
 
-Формат поширюється на JSON/multipart middleware, Zod, контролери, невідомі API-маршрути та фінальний error handler.
+Формат поширюється на обробку JSON/multipart, Pydantic-валідацію, FastAPI-ендпойнти, невідомі API-маршрути та фінальний exception handler.
 
 Stack trace, SQL, секрети й персональні дані не повертаються.
 
