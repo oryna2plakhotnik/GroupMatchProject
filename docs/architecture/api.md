@@ -427,7 +427,7 @@ InputDTO містить ефективні дані обраного семес�
 | --- | --- | --- | --- |
 | Створення сесії | POST /sessions | US-02, ADR-0005 | 201 |
 | Відновлення роботи | GET /session | ADR-0005 | 200 |
-| Перевірка API | GET /health | Walking Skeleton | 200 |
+| Перевірка API і БД | GET /health | Walking Skeleton | 200, 503 |
 | Додавання файлів | POST /files | US-04, US-05.1, US-09.1 | 200 |
 | Наслідки заміни | GET /files/{id}/replacement-impact | US-05.2 | 200 |
 | Заміна файлу | PUT /files/{id} | US-05.2 | 200 |
@@ -1803,6 +1803,7 @@ Stack trace, SQL, секрети й персональні дані не пов�
 | ANALYSIS_IN_PROGRESS | 409 | Уже є активний запуск | Не запускати другий |
 | INPUT_CHANGED_DURING_ANALYSIS | 409 | Вхід змінився | Отримати актуальний вхід |
 | ANALYSIS_INTERRUPTED | 500 | Запуск перервано без завершення | Показати FAILED і можливість повтору |
+| DATABASE_UNAVAILABLE | 503 | БД недоступна (лише GET /health) | Показати стан помилки й дозволити повтор |
 | INTERNAL_ERROR | 500 | Інша технічна помилка | Зберегти локальний ввід і дозволити повтор |
 
 ANALYSIS_INTERRUPTED може міститися в AnalysisDTO.error при GET /analysis із HTTP 200: запит читання успішний, але прочитаний запуск завершився технічною невдачею.
@@ -1814,6 +1815,18 @@ DUPLICATE_FILE — попередження.
 Відсутність сумісного рішення, PARTIAL і TIMED_OUT не є технічними HTTP-помилками.
 
 401 і 403 не додаються: login та ролі відсутні.
+
+### GET /health
+
+Не потребує X-Session-ID, не продовжує строк сесії. Виконує `SELECT 1` в обмежений час (за замовчуванням 3 с). Повний шлях — `/api/v1/health`. Не використовує конверт `{data, meta}`.
+
+200:
+
+```json
+{ "status": "ok", "database": "ok" }
+```
+
+503 — ErrorObject з кодом `DATABASE_UNAVAILABLE`, без рядка підключення, credentials і stack trace.
 
 ## 12. Повторні запити та кеш
 

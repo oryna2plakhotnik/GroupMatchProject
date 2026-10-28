@@ -23,6 +23,78 @@ README описує погоджений обсяг MVP. Точні бізнес
 
 ---
 
+## Walking Skeleton: поточний стан і запуск
+
+Каркас містить лише інфраструктурне з’єднання **UI → API → PostgreSQL**: `GET /api/v1/health` (реальний `SELECT 1`), стартову сторінку з блоком перевірки зв’язку, SQLAlchemy + Alembic і початкову міграцію `sessions`. Парсинг, аналіз, календар, експорт та інші функції MVP **не реалізовано**; розділи в UI — заглушки з позначкою «Не реалізовано».
+
+> Шлях health — `/api/v1/health`: за `docs/architecture/api.md` базовий префікс `/api/v1`.
+
+### Вимоги до середовища
+
+- Node.js ≥ 20 і npm (лише frontend/інструменти);
+- Python ≥ 3.11 (перевірено на 3.12);
+- PostgreSQL 16: або локальний (`brew install postgresql@16` — `npm run dev` сам ініціалізує кластер у `.pgdata/` на порту 5433), або Neon через `DATABASE_URL` у `.env`;
+- bash (macOS/Linux).
+
+### Одноразова підготовка
+
+```bash
+npm run setup      # venv + залежності backend, npm install, генерація типів API, створення .env з .env.example
+```
+
+Налаштування — у `.env` (шаблон `.env.example` із поясненнями; `.env` у Git не потрапляє).
+
+### Запуск (з кореня)
+
+```bash
+npm run dev
+```
+
+Піднімає локальну БД (якщо `DATABASE_URL` вказує на `localhost:5433`), застосовує міграції, запускає backend і frontend. **Ctrl+C** зупиняє backend, frontend і БД, яку запустив скрипт.
+
+| Що | Адреса |
+| --- | --- |
+| UI | http://localhost:5173 |
+| Health | http://localhost:8000/api/v1/health (також через UI-проксі: http://localhost:5173/api/v1/health) |
+| OpenAPI / Swagger | http://localhost:8000/docs, схема — http://localhost:8000/openapi.json |
+
+### Перевірка
+
+```bash
+curl -i http://localhost:8000/api/v1/health
+# 200 {"status":"ok","database":"ok"}
+# БД недоступна → 503 {"error":{"code":"DATABASE_UNAVAILABLE","message":"База даних тимчасово недоступна.","details":[]}}
+```
+
+Міграція застосована (локальна БД):
+
+```bash
+psql -h localhost -p 5433 -U groupmatch groupmatch -c "SELECT version_num FROM alembic_version" -c "\d sessions"
+# version_num = 0001
+```
+
+| Команда | Дія |
+| --- | --- |
+| `npm test` | backend smoke-тести (pytest) + typecheck frontend |
+| `npm run build` | typecheck і збірка frontend |
+| `npm run gen:api` | оновити `shared/openapi.json` і `shared/src/api.d.ts` з OpenAPI backend |
+| `npm run db:up` / `db:down` | запустити / зупинити локальну БД |
+| `npm run migrate` | застосувати міграції Alembic |
+
+### Структура
+
+```
+frontend/   React + Vite + TS (UI, виклики API)
+backend/    FastAPI: app/{api,schemas,services,repositories,db,domain,parsers}, migrations/ (Alembic), tests/
+shared/     згенеровані з OpenAPI TypeScript-типи (не редагувати вручну)
+scripts/    setup.sh, dev.sh, db.sh, gen-api.sh
+docs/       вимоги, ADR, контракти, docs/demo (сценарій демо), docs/prompts
+```
+
+Сценарій демонстрації — [docs/demo/walking-skeleton.md](docs/demo/walking-skeleton.md).
+
+---
+
 ## 1. Бачення проблеми
 
 - **Гіпотеза проблеми користувача:** «Мені потрібно до запису зрозуміти, які групи можна обрати для кожної дисципліни мого індивідуального навчального плану, щоб не було накладок; зрозуміти, де немає свободи вибору та які зміни залежать одна від одної».
