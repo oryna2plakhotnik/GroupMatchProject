@@ -1,0 +1,17 @@
+{
+  "name": "groupmatch",
+  "private": true,
+  "workspaces": ["frontend", "shared"],
+  "scripts": {
+    "setup": "bash scripts/setup.sh",
+    "dev": "bash scripts/dev.sh",
+    "db:up": "bash scripts/db.sh up",
+    "db:down": "bash scripts/db.sh down",
+    "migrate": "bash scripts/db.sh migrate",
+    "gen:api": "bash scripts/gen-api.sh",
+    "test": "npm run test:backend && npm run typecheck",
+    "test:backend": "cd backend && .venv/bin/pytest -q",
+    "typecheck": "npm run typecheck -w frontend",
+    "build": "npm run build -w frontend"
+  }
+}

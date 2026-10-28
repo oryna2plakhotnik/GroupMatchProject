@@ -1,0 +1,13 @@
+!.env.example
+*.egg-info/
+.DS_Store
+.env
+.env.*
+.pgdata/
+.pglog
+.pytest_cache/
+.run/
+.venv/
+__pycache__/
+dist/
+node_modules/

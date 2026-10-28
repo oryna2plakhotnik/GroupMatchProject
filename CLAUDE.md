@@ -154,6 +154,8 @@ Frontend/tooling runtime: Node.js і npm — лише для розробки, �
 
 Підтверджені назви налаштувань із ADR: `VITE_API_URL` для адреси API у frontend та `DATABASE_URL` для підключення backend до PostgreSQL. Інші назви й розташування шаблонів перевіряй у репозиторії. Секретні значення не виводь у відповіді чи логи.
 
+Фактичні команди Walking Skeleton (з кореня; деталі — README): `npm run setup` (одноразово), `npm run dev` (БД + міграції + backend :8000 + frontend :5173), `npm test` (pytest + typecheck), `npm run build`, `npm run gen:api` (OpenAPI → `shared/src/api.d.ts`), `npm run migrate`. Alembic: `backend/alembic.ini`, міграції — `backend/migrations/versions/`. Health: `GET /api/v1/health` (префікс `/api/v1` за `docs/architecture/api.md`). Локальна БД — `.pgdata/`, порт 5433. Поточний етап — Walking Skeleton: лише health, міграція `sessions` і UI-заглушки.
+
 Якщо каркаса або потрібного скрипта немає, прямо повідом про це. Не подавай заплановані команди як уже доступні чи перевірені.
 
 Якщо завдання передбачає створення Walking Skeleton, додай потрібні для нього скрипти, перевір їх і внеси фактичні команди та робочі директорії до README й цього розділу. Під час стороннього завдання не додавай залежності чи скрипти лише для заповнення таблиці.
