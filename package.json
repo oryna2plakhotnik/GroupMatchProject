@@ -10,7 +10,7 @@
     "migrate": "bash scripts/db.sh migrate",
     "gen:api": "bash scripts/gen-api.sh",
     "test": "npm run test:backend && npm run typecheck",
-    "test:backend": "cd backend && .venv/bin/pytest -q",
+    "test:backend": "bash scripts/test-backend.sh",
     "typecheck": "npm run typecheck -w frontend",
     "build": "npm run build -w frontend"
   }
