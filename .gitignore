@@ -2,7 +2,6 @@
 .DS_Store
 .env
 .env.*
-# Шаблон налаштувань комітиться; виняток має стояти після .env.*
 !.env.example
 .pgdata/
 .pglog

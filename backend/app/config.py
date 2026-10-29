@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     # Дозволені адреси frontend для CORS (через кому).
     cors_origins: str = "http://localhost:5173"
     # Ліміт очікування підключення до БД у health-check, секунди.
-    db_health_timeout_seconds: int = 3
+    db_health_timeout_seconds: int = 5
 
     @property
     def cors_origin_list(self) -> list[str]:
