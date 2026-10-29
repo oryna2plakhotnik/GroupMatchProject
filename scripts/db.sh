@@ -28,6 +28,6 @@ down() {
   fi
 }
 
-migrate() { (cd "$ROOT/backend" && .venv/bin/alembic upgrade head); }
+migrate() { (cd "$ROOT/backend" && "$(venv_bin)/alembic" upgrade head); }
 
 "${1:?usage: db.sh up|down|migrate}"

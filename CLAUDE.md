@@ -131,34 +131,27 @@ Frontend/tooling runtime: Node.js і npm — лише для розробки, �
 
 ## 4. Встановлення, запуск і перевірки
 
-Наявність `package.json`/lockfile для frontend, `pyproject.toml`/`requirements.txt` для backend, скриптів та конфігурацій перевірок потрібно встановити за фактичним вмістом репозиторію. Під час підготовки цієї інструкції їх не перевірено.
+Поточний етап — Walking Skeleton: лише `GET /api/v1/health`, міграція `sessions` і UI-заглушки. Усі команди — з кореня репозиторію; на Windows лише з Git Bash (із PowerShell/cmd `bash` може запустити WSL).
 
-Перед встановленням залежностей або запуском:
+Середовище: Node.js ≥ 20 і npm (frontend та інструменти), Python ≥ 3.11 (backend), PostgreSQL 16 — локальний через скрипти (macOS/Linux, `brew install postgresql@16`) або Neon через `DATABASE_URL`.
 
-1. Перевір кореневий `package.json`, lockfile та налаштування workspaces frontend/`shared`.
-2. Перевір `package.json` у наявному `frontend/` (і `shared/`, якщо він лишається npm-пакетом) та Python-конфігурацію (`pyproject.toml` або `requirements.txt`, віртуальне середовище) у наявному `backend/`.
-3. Зістав `scripts`/Python-команди з README та конфігурацією CI.
-4. Перевір версії Node.js і npm для frontend, версію Python для backend, шаблони змінних середовища та цільову БД.
-5. Використовуй лише команди, що відповідають фактичній конфігурації.
-
-| Дія | Директорія | Правило |
+| Дія | Команда | Що робить |
 | --- | --- | --- |
-| Встановлення залежностей frontend | `frontend/` (або корінь за workspaces) | Команду визначають README, package.json і lockfile |
-| Встановлення залежностей backend | `backend/` | Команду визначають README та фактичний Python-менеджер залежностей (`pyproject.toml`/`requirements.txt`) |
-| Запуск frontend | Корінь або `frontend/` | `npm run dev` — ціль ADR-0001/ADR-0002; перед запуском перевір наявність скрипта |
-| Запуск backend | `backend/` | Python-команда на кшталт `uvicorn app.main:app --reload` (ADR-0008); точну команду бери з фактичного проєкту |
-| Спільний локальний запуск | Корінь | Якщо є коренева команда, що запускає обидві частини — перевір її фактичну наявність; інакше frontend і backend запускаються окремими командами вище |
-| Збірка, typecheck, lint (frontend) | `frontend/` або корінь | Використовуй наявні scripts та CI |
-| Backend-тести | `backend/` | `pytest`; перевір наявність конфігурації (`pytest.ini`/`pyproject.toml`) |
-| Підготовка БД і міграції | `backend/`, за конфігурацією Alembic | Перевір розташування `alembic.ini`/версій міграцій, скрипти й цільову БД |
+| Підготовка (одноразово) | `npm run setup` | venv `backend/.venv` і залежності з `backend/pyproject.toml`, `npm install` (workspaces `frontend`, `shared`), генерація типів API, `.env` з `.env.example` |
+| Спільний запуск | `npm run dev` | Локальна БД (якщо `DATABASE_URL` → `localhost:5433`), міграції Alembic, backend `:8000`, frontend `:5173` |
+| Тести | `npm test` | pytest backend (`scripts/test-backend.sh`) і typecheck frontend |
+| Збірка frontend | `npm run build` | typecheck і `vite build` |
+| Типи API | `npm run gen:api` | OpenAPI backend → `shared/openapi.json` → `shared/src/api.d.ts` |
+| Міграції | `npm run migrate` | `alembic upgrade head` у `backend/` |
+| Локальна БД | `npm run db:up` / `npm run db:down` | Запуск / зупинка PostgreSQL у `.pgdata/` (порт 5433) |
 
-Підтверджені назви налаштувань із ADR: `VITE_API_URL` для адреси API у frontend та `DATABASE_URL` для підключення backend до PostgreSQL. Інші назви й розташування шаблонів перевіряй у репозиторії. Секретні значення не виводь у відповіді чи логи.
+Lint і CI поки немає. Не стверджуй, що їх запускали.
 
-Фактичні команди Walking Skeleton (з кореня; деталі — README): `npm run setup` (одноразово), `npm run dev` (БД + міграції + backend :8000 + frontend :5173), `npm test` (pytest + typecheck), `npm run build`, `npm run gen:api` (OpenAPI → `shared/src/api.d.ts`), `npm run migrate`. Alembic: `backend/alembic.ini`, міграції — `backend/migrations/versions/`. Health: `GET /api/v1/health` (префікс `/api/v1` за `docs/architecture/api.md`). Локальна БД — `.pgdata/`, порт 5433. Поточний етап — Walking Skeleton: лише health, міграція `sessions` і UI-заглушки.
+Налаштування — кореневий `.env` (шаблон `.env.example`, у Git не потрапляє): `DATABASE_URL` (схема `postgresql+psycopg://`), `CORS_ORIGINS`, `DB_HEALTH_TIMEOUT_SECONDS`. `DATABASE_URL` із середовища має пріоритет над `.env`. У frontend адреса API задається `VITE_API_URL`; у dev-режимі запити `/api` проксуються Vite на `:8000`.
 
-Якщо каркаса або потрібного скрипта немає, прямо повідом про це. Не подавай заплановані команди як уже доступні чи перевірені.
+Alembic: `backend/alembic.ini`, міграції — `backend/migrations/versions/`. Після зміни API backend виконай `npm run gen:api` і закоміть оновлені `shared/openapi.json` та `shared/src/api.d.ts`.
 
-Якщо завдання передбачає створення Walking Skeleton, додай потрібні для нього скрипти, перевір їх і внеси фактичні команди та робочі директорії до README й цього розділу. Під час стороннього завдання не додавай залежності чи скрипти лише для заповнення таблиці.
+Секретні значення не виводь у відповіді чи логи. Перед додаванням нових скриптів чи інструментів перевір фактичні `package.json` і `pyproject.toml`; під час стороннього завдання не додавай залежності чи скрипти лише для повноти цієї таблиці.
 
 ## 5. Правила кодогенерації та перевірок
 
@@ -233,7 +226,7 @@ Frontend/tooling runtime: Node.js і npm — лише для розробки, �
 - `false` — доведена можливість уникнути цієї пари;
 - `null` — питання не встановлено.
 
-За часткових даних неминучість для всього ІНП не стверджується.
+За часткових даних `is_inevitable = true` не встановлюється: неперевірена група могла б дозволити уникнути пари. `false` допустимий, якщо знайдено перевірену комбінацію без цієї пари.
 
 ### Неповні дані
 
@@ -280,7 +273,7 @@ Frontend/tooling runtime: Node.js і npm — лише для розробки, �
 - Походження даних і ручні зміни мають бути простежуваними.
 - Заміна файлу застосовується атомарно після успішної перевірки. Невдала заміна зберігає поточні дані.
 - Дані інших джерел і незалежні ручні записи зберігаються.
-- Долю ручних правок до замінюваного джерела визначає контракт; не вигадуй її під час реалізації. У digest це питання позначене робочим припущенням.
+- Ручні правки саме до замінюваного джерела втрачаються лише після попередження й підтвердження студента (US-05.2); контракт — `GET /files/{id}/replacement-impact` і `409 REPLACEMENT_CONFIRMATION_REQUIRED` в `api.md`.
 
 ### Сесія та приватність
 
