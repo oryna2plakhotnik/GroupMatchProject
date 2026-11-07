@@ -16,7 +16,8 @@
 > - [Перевірка покриття вимог](docs/architecture/traceability.md)
 > - [Архітектурні рішення — ADR](docs/adr/README.md)
 > - [Рішення про єдиний календар усіх занять](docs/adr/0007-calendar-overview.md)
-> - [Інструкції для Claude Code](CLAUDE.md)
+> - [Епік першого робочого сценарію](docs/epics/first-scenario.md)
+> - [Інструкції для ШІ-агентів](AGENTS.md)
 > - [Візуальна дошка та User Journey — Figma](https://www.figma.com/board/9XDuwfEIYr4KlzUlGkOTHN/%D0%A8%D0%B5%D1%80%D1%88%D0%BD%D0%86?node-id=0-1&t=F86L9k9DiLsA87ZK-1)
 
 README описує погоджений обсяг MVP. Точні бізнес-правила визначено у вимогах, архітектурні обмеження — у прийнятих ADR, структури даних та API — у технічних контрактах. Наявність опису функції не означає завершеної реалізації.
