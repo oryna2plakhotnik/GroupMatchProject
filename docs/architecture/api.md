@@ -305,6 +305,7 @@ effectiveWeekCount — похідне значення з розділу 2.
   id: UUID,
   name: string,
   type: "MANDATORY" | "ELECTIVE_PROFESSIONAL" | "ELECTIVE_FREE_CHOICE" | null,
+  semester: "AUTUMN" | "SPRING" | "SUMMER" | null,
   status:
     "NEEDS_MATCHING_CONFIRMATION" |
     "NOT_FOUND_IN_SCHEDULE" |
@@ -314,6 +315,12 @@ effectiveWeekCount — похідне значення з розділу 2.
   provenance: ProvenanceDTO
 }
 ```
+
+semester — ефективний семестр запису ІНП з урахуванням `disciplineSemesterEdits`.
+null означає нерозпізнаний семестр (`DISCIPLINE_PERIOD_UNCONFIRMED`).
+Для ручно відновленої дисципліни це семестр сесії.
+
+dataComplete і readiness визначені в `domain-model.md` §3.5.
 
 ### GroupDTO
 

@@ -62,6 +62,7 @@
 | US-06: практика без занять | Явне підтвердження | PUT attendance | 200 | NO_SCHEDULED_CLASSES | покрито |
 | US-06: сторонні дисципліни розкладу | Не додаються до плану | Побудова InputDTO | Без їх участі в календарі ІНП й аналізі | Mapping і семестр | покрито |
 | US-06: непідтверджений відповідник | Видимий для уточнення | GET /input | Не подається як підтверджена подія | calendarPlacement, mappingCandidates, issues | покрито |
+| US-06: підсумок повноти даних | Підсумок «Дані повні / неповні» зі списком дисциплін | GET /session, GET /input | 200 | readiness, dataComplete (`domain-model.md` §3.5) | залежить від припущення (формулу виведено з US-06 і НП-3) |
 | US-04, US-06: розбір ІНП за семестрами | Перелік дисциплін обраного семестру | POST /files, GET /input | 200 | INPPayload; правила `data-model.md` §6.2 | частково покрито (еталон — одна форма ІНП) |
 | US-08: тип дисципліни | Форма виправлення | PATCH /disciplines/{id} | 200 | disciplineTypeEdits | покрито |
 | US-06, US-08: семестр дисципліни ІНП | Вибір або виправлення семестру | PATCH /disciplines/{id} | 200 | disciplineSemesterEdits | залежить від припущення (digest, Assumption 8) |
