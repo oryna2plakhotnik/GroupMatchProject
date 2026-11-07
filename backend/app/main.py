@@ -1,8 +1,9 @@
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import health
+from app.api import disciplines, files, health, sessions
+from app.api.errors import install_error_handlers
 from app.config import settings
 from app.services.health import DatabaseUnavailable
 
@@ -13,7 +14,18 @@ app.add_middleware(
     allow_origins=settings.cors_origin_list,
     allow_methods=["*"],
     allow_headers=["*", "X-Session-ID", "If-Match"],
+    expose_headers=["ETag"],
 )
+
+
+@app.middleware("http")
+async def no_store(request: Request, call_next) -> Response:
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+install_error_handlers(app)
 
 
 @app.exception_handler(DatabaseUnavailable)
@@ -33,3 +45,6 @@ async def database_unavailable_handler(_: Request, __: DatabaseUnavailable) -> J
 
 
 app.include_router(health.router, prefix="/api/v1")
+app.include_router(sessions.router, prefix="/api/v1")
+app.include_router(files.router, prefix="/api/v1")
+app.include_router(disciplines.router, prefix="/api/v1")

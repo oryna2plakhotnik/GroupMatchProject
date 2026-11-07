@@ -21,10 +21,215 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Створення сесії */
+        post: operations["create_session_api_v1_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Відновлення роботи */
+        get: operations["get_session_api_v1_session_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ефективний вхід сесії */
+        get: operations["get_input_api_v1_input_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Додавання файлів (у першому епіку — лише ІНП) */
+        post: operations["upload_files_api_v1_files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Заміна файлу (у першому епіку — лише ІНП у стані FAILED) */
+        put: operations["replace_file_api_v1_files__file_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/disciplines/{discipline_id}/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ручне додавання групи */
+        post: operations["add_group_api_v1_disciplines__discipline_id__groups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/disciplines/{discipline_id}/lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ручне додавання заняття */
+        post: operations["add_lesson_api_v1_disciplines__discipline_id__lessons_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CalendarPlacementDTO */
+        CalendarPlacementDTO: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PLACEABLE" | "UNPLACED";
+            /** Reasons */
+            reasons: ("MAPPING_UNCONFIRMED" | "PERIOD_UNCONFIRMED" | "UNRESOLVED_MEMBERSHIP" | "UNRESOLVED_DUPLICATE" | "UNSUPPORTED_LESSON_MODEL" | "MISSING_DAY" | "MISSING_TIME" | "INVALID_TIME" | "MISSING_WEEKS" | "AMBIGUOUS_DATA")[];
+        };
+        /** DisciplineDTO */
+        DisciplineDTO: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Type */
+            type: ("MANDATORY" | "ELECTIVE_PROFESSIONAL" | "ELECTIVE_FREE_CHOICE") | null;
+            /** Semester */
+            semester: ("AUTUMN" | "SPRING" | "SUMMER") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "NEEDS_MATCHING_CONFIRMATION" | "NOT_FOUND_IN_SCHEDULE" | "NO_SCHEDULED_CLASSES" | "CONFIRMED";
+            /** Datacomplete */
+            dataComplete: boolean;
+            provenance: components["schemas"]["ProvenanceDTO"];
+        };
+        /** DuplicateWarningDTO */
+        DuplicateWarningDTO: {
+            /**
+             * Code
+             * @constant
+             */
+            code: "DUPLICATE_FILE";
+            /** Message */
+            message: string;
+        };
+        /** Envelope[FileReplacedDTO] */
+        Envelope_FileReplacedDTO_: {
+            data: components["schemas"]["FileReplacedDTO"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[FilesUploadedDTO] */
+        Envelope_FilesUploadedDTO_: {
+            data: components["schemas"]["FilesUploadedDTO"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[GroupCreatedDTO] */
+        Envelope_GroupCreatedDTO_: {
+            data: components["schemas"]["GroupCreatedDTO"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[InputDTO] */
+        Envelope_InputDTO_: {
+            data: components["schemas"]["InputDTO"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[LessonCreatedDTO] */
+        Envelope_LessonCreatedDTO_: {
+            data: components["schemas"]["LessonCreatedDTO"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[SessionCreatedDTO] */
+        Envelope_SessionCreatedDTO_: {
+            data: components["schemas"]["SessionCreatedDTO"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[SessionStateDTO] */
+        Envelope_SessionStateDTO_: {
+            data: components["schemas"]["SessionStateDTO"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** ErrorDetail */
+        ErrorDetail: {
+            /** Path */
+            path: string;
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "REQUIRED" | "INVALID_TYPE" | "INVALID_FORMAT" | "OUT_OF_RANGE" | "DUPLICATE" | "INVALID_REFERENCE" | "INCONSISTENT_VALUE";
+            /** Message */
+            message: string;
+        };
         /** ErrorObject */
         ErrorObject: {
             /** Code */
@@ -35,13 +240,105 @@ export interface components {
              * Details
              * @default []
              */
-            details: {
-                [key: string]: unknown;
-            }[];
+            details: components["schemas"]["ErrorDetail"][];
         };
         /** ErrorResponse */
         ErrorResponse: {
             error: components["schemas"]["ErrorObject"];
+        };
+        /** FileAlreadyPresentItem */
+        FileAlreadyPresentItem: {
+            /** Clientfileid */
+            clientFileId: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "ALREADY_PRESENT";
+            /** Existingfileid */
+            existingFileId: string;
+            warning: components["schemas"]["DuplicateWarningDTO"];
+        };
+        /** FileCreatedItem */
+        FileCreatedItem: {
+            /** Clientfileid */
+            clientFileId: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "CREATED";
+            file: components["schemas"]["FileDTO"];
+        };
+        /** FileDTO */
+        FileDTO: {
+            /** Id */
+            id: string;
+            /** Filename */
+            filename: string;
+            /**
+             * Sourcetype
+             * @enum {string}
+             */
+            sourceType: "INP" | "SCHEDULE";
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "PDF" | "XLSX" | "DOCX" | "OTHER";
+            /** Generation */
+            generation: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PROCESSING" | "PROCESSED" | "PROCESSED_WITH_WARNINGS" | "FAILED";
+            /** Periodconfirmed */
+            periodConfirmed: boolean;
+            /** Warnings */
+            warnings: components["schemas"]["WarningDTO"][];
+            error: components["schemas"]["ErrorObject"] | null;
+        };
+        /** FileReplacedDTO */
+        FileReplacedDTO: {
+            file: components["schemas"]["FileDTO"];
+            removedDependentChanges: components["schemas"]["RemovedDependentChangesDTO"];
+            mutation: components["schemas"]["MutationDTO"];
+        };
+        /** FilesUploadedDTO */
+        FilesUploadedDTO: {
+            /** Items */
+            items: (components["schemas"]["FileCreatedItem"] | components["schemas"]["FileAlreadyPresentItem"])[];
+            /** Inputchanged */
+            inputChanged: boolean;
+        };
+        /** GroupCreateIn */
+        GroupCreateIn: {
+            /** Name */
+            name: string;
+        };
+        /** GroupCreatedDTO */
+        GroupCreatedDTO: {
+            /** Groupid */
+            groupId: string;
+            mutation: components["schemas"]["MutationDTO"];
+        };
+        /** GroupDTO */
+        GroupDTO: {
+            /** Id */
+            id: string;
+            /** Disciplineid */
+            disciplineId: string;
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "COMPLETE" | "UNCHECKED_MISSING_DATA";
+            /** Lessonids */
+            lessonIds: string[];
+            provenance: components["schemas"]["ProvenanceDTO"];
         };
         /** HealthDTO */
         HealthDTO: {
@@ -55,6 +352,249 @@ export interface components {
              * @constant
              */
             database: "ok";
+        };
+        /** InputDTO */
+        InputDTO: {
+            period: components["schemas"]["PeriodDTO"];
+            /** Planlistconfirmed */
+            planListConfirmed: boolean;
+            /**
+             * Readiness
+             * @enum {string}
+             */
+            readiness: "EMPTY" | "FULL" | "PARTIAL";
+            /** Files */
+            files: components["schemas"]["FileDTO"][];
+            /** Disciplines */
+            disciplines: components["schemas"]["DisciplineDTO"][];
+            /** Groups */
+            groups: components["schemas"]["GroupDTO"][];
+            /** Lessons */
+            lessons: components["schemas"]["LessonDTO"][];
+            /** Mappings */
+            mappings: components["schemas"]["MappingDTO"][];
+            /** Mappingcandidates */
+            mappingCandidates: components["schemas"]["MappingCandidateDTO"][];
+            /** Unresolvedrecords */
+            unresolvedRecords: components["schemas"]["UnresolvedRecordDTO"][];
+            /** Issues */
+            issues: components["schemas"]["InputIssue"][];
+        };
+        /** InputIssue */
+        InputIssue: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "MISSING_SCHEDULE" | "MAPPING_UNCONFIRMED" | "INCOMPLETE_GROUP" | "PERIOD_UNCONFIRMED" | "DISCIPLINE_PERIOD_UNCONFIRMED" | "UNRESOLVED_DUPLICATE" | "UNSUPPORTED_LESSON_MODEL" | "UNRESOLVED_MEMBERSHIP";
+            /** Disciplineid */
+            disciplineId: string | null;
+            /** Groupid */
+            groupId: string | null;
+            /** Recordid */
+            recordId: string | null;
+            /** Message */
+            message: string;
+        };
+        /** LessonCreateIn */
+        LessonCreateIn: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "LECTURE" | "PRACTICE";
+            /** Groupids */
+            groupIds: string[];
+            /** Day */
+            day: number;
+            /** Starttime */
+            startTime: string;
+            /** Endtime */
+            endTime: string;
+            /** Weeks */
+            weeks: number[];
+            /** Room */
+            room?: string | null;
+            /** Teacher */
+            teacher?: string | null;
+        };
+        /** LessonCreatedDTO */
+        LessonCreatedDTO: {
+            /** Lessonid */
+            lessonId: string;
+            mutation: components["schemas"]["MutationDTO"];
+        };
+        /** LessonDTO */
+        LessonDTO: {
+            /** Id */
+            id: string;
+            /** Disciplineid */
+            disciplineId: string;
+            /** Type */
+            type: ("LECTURE" | "PRACTICE") | null;
+            /** Groupids */
+            groupIds: string[];
+            /** Day */
+            day: number | null;
+            /** Starttime */
+            startTime: string | null;
+            /** Endtime */
+            endTime: string | null;
+            /** Weeks */
+            weeks: number[] | null;
+            /** Room */
+            room: string | null;
+            /** Teacher */
+            teacher: string | null;
+            calendarPlacement: components["schemas"]["CalendarPlacementDTO"];
+            provenance: components["schemas"]["ProvenanceDTO"];
+        };
+        /** MappingCandidateDTO */
+        MappingCandidateDTO: {
+            /** Disciplineid */
+            disciplineId: string;
+            /** Courserecordids */
+            courseRecordIds: string[];
+            /**
+             * Matchkind
+             * @enum {string}
+             */
+            matchKind: "EXACT" | "APPROXIMATE";
+        };
+        /** MappingDTO */
+        MappingDTO: {
+            /** Disciplineid */
+            disciplineId: string;
+            /** Courserecordids */
+            courseRecordIds: string[];
+        };
+        /** Meta */
+        Meta: {
+            /** Inputrevision */
+            inputRevision: number;
+            /**
+             * Expiresat
+             * Format: date-time
+             */
+            expiresAt: string;
+        };
+        /** MutationDTO */
+        MutationDTO: {
+            /** Changed */
+            changed: boolean;
+            /** Affectedentityids */
+            affectedEntityIds: string[];
+            /** Resultreset */
+            resultReset: boolean;
+        };
+        /** PeriodDTO */
+        PeriodDTO: {
+            /**
+             * Semester
+             * @enum {string}
+             */
+            semester: "AUTUMN" | "SPRING" | "SUMMER";
+            /** Weekcount */
+            weekCount: number;
+            /** Effectiveweekcount */
+            effectiveWeekCount: number;
+        };
+        /** ProvenanceDTO */
+        ProvenanceDTO: {
+            /** Sources */
+            sources: components["schemas"]["ProvenanceSourceDTO"][];
+            /** Addedmanually */
+            addedManually: boolean;
+            /** Manuallyeditedfields */
+            manuallyEditedFields: string[];
+        };
+        /** ProvenanceSourceDTO */
+        ProvenanceSourceDTO: {
+            /** Fileid */
+            fileId: string;
+            /** Generation */
+            generation: number;
+            /** Sourcerecordid */
+            sourceRecordId: string;
+            /** Location */
+            location: string;
+        };
+        /** RemovedDependentChangesDTO */
+        RemovedDependentChangesDTO: {
+            /** Editcount */
+            editCount: number;
+            /** Manualentityids */
+            manualEntityIds: string[];
+            /** Mappingdisciplineids */
+            mappingDisciplineIds: string[];
+            /** Duplicatedecisioncount */
+            duplicateDecisionCount: number;
+        };
+        /** SessionCreateIn */
+        SessionCreateIn: {
+            /**
+             * Semester
+             * @enum {string}
+             */
+            semester: "AUTUMN" | "SPRING" | "SUMMER";
+            /** Weekcount */
+            weekCount?: number | null;
+        };
+        /** SessionCreatedDTO */
+        SessionCreatedDTO: {
+            /** Sessionid */
+            sessionId: string;
+            period: components["schemas"]["PeriodDTO"];
+        };
+        /** SessionStateDTO */
+        SessionStateDTO: {
+            period: components["schemas"]["PeriodDTO"];
+            /** Planlistconfirmed */
+            planListConfirmed: boolean;
+            /**
+             * Readiness
+             * @enum {string}
+             */
+            readiness: "EMPTY" | "FULL" | "PARTIAL";
+            /**
+             * Analysisstate
+             * @enum {string}
+             */
+            analysisState: "NOT_STARTED" | "NOT_CALCULATED" | "RUNNING" | "COMPLETED" | "TIMED_OUT" | "FAILED";
+        };
+        /** UnresolvedRecordDTO */
+        UnresolvedRecordDTO: {
+            /** Id */
+            id: string;
+            /** Fileid */
+            fileId: string;
+            /** Disciplineid */
+            disciplineId: string | null;
+            /** Groupids */
+            groupIds: string[];
+            /** Location */
+            location: string;
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "MISSING_SCHEDULE" | "MAPPING_UNCONFIRMED" | "INCOMPLETE_GROUP" | "PERIOD_UNCONFIRMED" | "DISCIPLINE_PERIOD_UNCONFIRMED" | "UNRESOLVED_DUPLICATE" | "UNSUPPORTED_LESSON_MODEL" | "UNRESOLVED_MEMBERSHIP";
+            /** Message */
+            message: string;
+        };
+        /** WarningDTO */
+        WarningDTO: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "PERIOD_UNCONFIRMED" | "MISSING_FIELD" | "AMBIGUOUS_NAME" | "POSSIBLE_DUPLICATE" | "UNSUPPORTED_LESSON_MODEL" | "UNRESOLVED_MEMBERSHIP";
+            /** Message */
+            message: string;
+            /** Recordids */
+            recordIds: string[];
+            /** Location */
+            location: string | null;
         };
     };
     responses: never;
@@ -85,6 +625,255 @@ export interface operations {
             };
             /** @description БД недоступна */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_session_api_v1_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_SessionCreatedDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_session_api_v1_session_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_SessionStateDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_input_api_v1_input_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_InputDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    upload_files_api_v1_files_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+                "If-Match"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_FilesUploadedDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    replace_file_api_v1_files__file_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_FileReplacedDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    add_group_api_v1_disciplines__discipline_id__groups_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                discipline_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_GroupCreatedDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    add_lesson_api_v1_disciplines__discipline_id__lessons_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                discipline_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LessonCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_LessonCreatedDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };

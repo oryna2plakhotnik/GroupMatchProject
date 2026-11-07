@@ -32,10 +32,739 @@
           }
         }
       }
+    },
+    "/api/v1/sessions": {
+      "post": {
+        "summary": "Створення сесії",
+        "operationId": "create_session_api_v1_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_SessionCreatedDTO_"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "ErrorObject (api.md §10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/session": {
+      "get": {
+        "summary": "Відновлення роботи",
+        "operationId": "get_session_api_v1_session_get",
+        "parameters": [
+          {
+            "name": "X-Session-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_SessionStateDTO_"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "ErrorObject (api.md §10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/input": {
+      "get": {
+        "summary": "Ефективний вхід сесії",
+        "operationId": "get_input_api_v1_input_get",
+        "parameters": [
+          {
+            "name": "X-Session-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_InputDTO_"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "ErrorObject (api.md §10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/files": {
+      "post": {
+        "summary": "Додавання файлів (у першому епіку — лише ІНП)",
+        "operationId": "upload_files_api_v1_files_post",
+        "parameters": [
+          {
+            "name": "X-Session-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_FilesUploadedDTO_"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "ErrorObject (api.md §10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/files/{file_id}": {
+      "put": {
+        "summary": "Заміна файлу (у першому епіку — лише ІНП у стані FAILED)",
+        "operationId": "replace_file_api_v1_files__file_id__put",
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "X-Session-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_FileReplacedDTO_"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "ErrorObject (api.md §10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/disciplines/{discipline_id}/groups": {
+      "post": {
+        "summary": "Ручне додавання групи",
+        "operationId": "add_group_api_v1_disciplines__discipline_id__groups_post",
+        "parameters": [
+          {
+            "name": "discipline_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Discipline Id"
+            }
+          },
+          {
+            "name": "X-Session-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupCreateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_GroupCreatedDTO_"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "ErrorObject (api.md §10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/disciplines/{discipline_id}/lessons": {
+      "post": {
+        "summary": "Ручне додавання заняття",
+        "operationId": "add_lesson_api_v1_disciplines__discipline_id__lessons_post",
+        "parameters": [
+          {
+            "name": "discipline_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Discipline Id"
+            }
+          },
+          {
+            "name": "X-Session-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LessonCreateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_LessonCreatedDTO_"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "ErrorObject (api.md §10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "CalendarPlacementDTO": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PLACEABLE",
+              "UNPLACED"
+            ],
+            "title": "Status"
+          },
+          "reasons": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "MAPPING_UNCONFIRMED",
+                "PERIOD_UNCONFIRMED",
+                "UNRESOLVED_MEMBERSHIP",
+                "UNRESOLVED_DUPLICATE",
+                "UNSUPPORTED_LESSON_MODEL",
+                "MISSING_DAY",
+                "MISSING_TIME",
+                "INVALID_TIME",
+                "MISSING_WEEKS",
+                "AMBIGUOUS_DATA"
+              ]
+            },
+            "type": "array",
+            "title": "Reasons"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "reasons"
+        ],
+        "title": "CalendarPlacementDTO"
+      },
+      "DisciplineDTO": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "MANDATORY",
+                  "ELECTIVE_PROFESSIONAL",
+                  "ELECTIVE_FREE_CHOICE"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "semester": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "AUTUMN",
+                  "SPRING",
+                  "SUMMER"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semester"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEEDS_MATCHING_CONFIRMATION",
+              "NOT_FOUND_IN_SCHEDULE",
+              "NO_SCHEDULED_CLASSES",
+              "CONFIRMED"
+            ],
+            "title": "Status"
+          },
+          "dataComplete": {
+            "type": "boolean",
+            "title": "Datacomplete"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/ProvenanceDTO"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "semester",
+          "status",
+          "dataComplete",
+          "provenance"
+        ],
+        "title": "DisciplineDTO"
+      },
+      "DuplicateWarningDTO": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "DUPLICATE_FILE",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "DuplicateWarningDTO"
+      },
+      "Envelope_FileReplacedDTO_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/FileReplacedDTO"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[FileReplacedDTO]"
+      },
+      "Envelope_FilesUploadedDTO_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/FilesUploadedDTO"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[FilesUploadedDTO]"
+      },
+      "Envelope_GroupCreatedDTO_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/GroupCreatedDTO"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[GroupCreatedDTO]"
+      },
+      "Envelope_InputDTO_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/InputDTO"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[InputDTO]"
+      },
+      "Envelope_LessonCreatedDTO_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/LessonCreatedDTO"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[LessonCreatedDTO]"
+      },
+      "Envelope_SessionCreatedDTO_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SessionCreatedDTO"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[SessionCreatedDTO]"
+      },
+      "Envelope_SessionStateDTO_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SessionStateDTO"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[SessionStateDTO]"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "REQUIRED",
+              "INVALID_TYPE",
+              "INVALID_FORMAT",
+              "OUT_OF_RANGE",
+              "DUPLICATE",
+              "INVALID_REFERENCE",
+              "INCONSISTENT_VALUE"
+            ],
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "code",
+          "message"
+        ],
+        "title": "ErrorDetail"
+      },
       "ErrorObject": {
         "properties": {
           "code": {
@@ -48,8 +777,7 @@
           },
           "details": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/ErrorDetail"
             },
             "type": "array",
             "title": "Details",
@@ -75,6 +803,265 @@
         ],
         "title": "ErrorResponse"
       },
+      "FileAlreadyPresentItem": {
+        "properties": {
+          "clientFileId": {
+            "type": "string",
+            "title": "Clientfileid"
+          },
+          "outcome": {
+            "type": "string",
+            "const": "ALREADY_PRESENT",
+            "title": "Outcome"
+          },
+          "existingFileId": {
+            "type": "string",
+            "title": "Existingfileid"
+          },
+          "warning": {
+            "$ref": "#/components/schemas/DuplicateWarningDTO"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "clientFileId",
+          "outcome",
+          "existingFileId",
+          "warning"
+        ],
+        "title": "FileAlreadyPresentItem"
+      },
+      "FileCreatedItem": {
+        "properties": {
+          "clientFileId": {
+            "type": "string",
+            "title": "Clientfileid"
+          },
+          "outcome": {
+            "type": "string",
+            "const": "CREATED",
+            "title": "Outcome"
+          },
+          "file": {
+            "$ref": "#/components/schemas/FileDTO"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "clientFileId",
+          "outcome",
+          "file"
+        ],
+        "title": "FileCreatedItem"
+      },
+      "FileDTO": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "sourceType": {
+            "type": "string",
+            "enum": [
+              "INP",
+              "SCHEDULE"
+            ],
+            "title": "Sourcetype"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "PDF",
+              "XLSX",
+              "DOCX",
+              "OTHER"
+            ],
+            "title": "Format"
+          },
+          "generation": {
+            "type": "integer",
+            "title": "Generation"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PROCESSING",
+              "PROCESSED",
+              "PROCESSED_WITH_WARNINGS",
+              "FAILED"
+            ],
+            "title": "Status"
+          },
+          "periodConfirmed": {
+            "type": "boolean",
+            "title": "Periodconfirmed"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/WarningDTO"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorObject"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "filename",
+          "sourceType",
+          "format",
+          "generation",
+          "status",
+          "periodConfirmed",
+          "warnings",
+          "error"
+        ],
+        "title": "FileDTO"
+      },
+      "FileReplacedDTO": {
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/FileDTO"
+          },
+          "removedDependentChanges": {
+            "$ref": "#/components/schemas/RemovedDependentChangesDTO"
+          },
+          "mutation": {
+            "$ref": "#/components/schemas/MutationDTO"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "file",
+          "removedDependentChanges",
+          "mutation"
+        ],
+        "title": "FileReplacedDTO"
+      },
+      "FilesUploadedDTO": {
+        "properties": {
+          "items": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FileCreatedItem"
+                },
+                {
+                  "$ref": "#/components/schemas/FileAlreadyPresentItem"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "inputChanged": {
+            "type": "boolean",
+            "title": "Inputchanged"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "inputChanged"
+        ],
+        "title": "FilesUploadedDTO"
+      },
+      "GroupCreateIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "GroupCreateIn"
+      },
+      "GroupCreatedDTO": {
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "title": "Groupid"
+          },
+          "mutation": {
+            "$ref": "#/components/schemas/MutationDTO"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "groupId",
+          "mutation"
+        ],
+        "title": "GroupCreatedDTO"
+      },
+      "GroupDTO": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "disciplineId": {
+            "type": "string",
+            "title": "Disciplineid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "COMPLETE",
+              "UNCHECKED_MISSING_DATA"
+            ],
+            "title": "Status"
+          },
+          "lessonIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Lessonids"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/ProvenanceDTO"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "disciplineId",
+          "name",
+          "status",
+          "lessonIds",
+          "provenance"
+        ],
+        "title": "GroupDTO"
+      },
       "HealthDTO": {
         "properties": {
           "status": {
@@ -94,6 +1081,806 @@
           "database"
         ],
         "title": "HealthDTO"
+      },
+      "InputDTO": {
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/PeriodDTO"
+          },
+          "planListConfirmed": {
+            "type": "boolean",
+            "title": "Planlistconfirmed"
+          },
+          "readiness": {
+            "type": "string",
+            "enum": [
+              "EMPTY",
+              "FULL",
+              "PARTIAL"
+            ],
+            "title": "Readiness"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/FileDTO"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "disciplines": {
+            "items": {
+              "$ref": "#/components/schemas/DisciplineDTO"
+            },
+            "type": "array",
+            "title": "Disciplines"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupDTO"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "lessons": {
+            "items": {
+              "$ref": "#/components/schemas/LessonDTO"
+            },
+            "type": "array",
+            "title": "Lessons"
+          },
+          "mappings": {
+            "items": {
+              "$ref": "#/components/schemas/MappingDTO"
+            },
+            "type": "array",
+            "title": "Mappings"
+          },
+          "mappingCandidates": {
+            "items": {
+              "$ref": "#/components/schemas/MappingCandidateDTO"
+            },
+            "type": "array",
+            "title": "Mappingcandidates"
+          },
+          "unresolvedRecords": {
+            "items": {
+              "$ref": "#/components/schemas/UnresolvedRecordDTO"
+            },
+            "type": "array",
+            "title": "Unresolvedrecords"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/InputIssue"
+            },
+            "type": "array",
+            "title": "Issues"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "period",
+          "planListConfirmed",
+          "readiness",
+          "files",
+          "disciplines",
+          "groups",
+          "lessons",
+          "mappings",
+          "mappingCandidates",
+          "unresolvedRecords",
+          "issues"
+        ],
+        "title": "InputDTO"
+      },
+      "InputIssue": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "MISSING_SCHEDULE",
+              "MAPPING_UNCONFIRMED",
+              "INCOMPLETE_GROUP",
+              "PERIOD_UNCONFIRMED",
+              "DISCIPLINE_PERIOD_UNCONFIRMED",
+              "UNRESOLVED_DUPLICATE",
+              "UNSUPPORTED_LESSON_MODEL",
+              "UNRESOLVED_MEMBERSHIP"
+            ],
+            "title": "Code"
+          },
+          "disciplineId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disciplineid"
+          },
+          "groupId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupid"
+          },
+          "recordId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recordid"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "disciplineId",
+          "groupId",
+          "recordId",
+          "message"
+        ],
+        "title": "InputIssue"
+      },
+      "LessonCreateIn": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "LECTURE",
+              "PRACTICE"
+            ],
+            "title": "Type"
+          },
+          "groupIds": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Groupids"
+          },
+          "day": {
+            "type": "integer",
+            "title": "Day"
+          },
+          "startTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Starttime"
+          },
+          "endTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Endtime"
+          },
+          "weeks": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Weeks"
+          },
+          "room": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room"
+          },
+          "teacher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teacher"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "groupIds",
+          "day",
+          "startTime",
+          "endTime",
+          "weeks"
+        ],
+        "title": "LessonCreateIn"
+      },
+      "LessonCreatedDTO": {
+        "properties": {
+          "lessonId": {
+            "type": "string",
+            "title": "Lessonid"
+          },
+          "mutation": {
+            "$ref": "#/components/schemas/MutationDTO"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lessonId",
+          "mutation"
+        ],
+        "title": "LessonCreatedDTO"
+      },
+      "LessonDTO": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "disciplineId": {
+            "type": "string",
+            "title": "Disciplineid"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "LECTURE",
+                  "PRACTICE"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "groupIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Groupids"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "startTime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starttime"
+          },
+          "endTime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endtime"
+          },
+          "weeks": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weeks"
+          },
+          "room": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room"
+          },
+          "teacher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teacher"
+          },
+          "calendarPlacement": {
+            "$ref": "#/components/schemas/CalendarPlacementDTO"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/ProvenanceDTO"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "disciplineId",
+          "type",
+          "groupIds",
+          "day",
+          "startTime",
+          "endTime",
+          "weeks",
+          "room",
+          "teacher",
+          "calendarPlacement",
+          "provenance"
+        ],
+        "title": "LessonDTO"
+      },
+      "MappingCandidateDTO": {
+        "properties": {
+          "disciplineId": {
+            "type": "string",
+            "title": "Disciplineid"
+          },
+          "courseRecordIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Courserecordids"
+          },
+          "matchKind": {
+            "type": "string",
+            "enum": [
+              "EXACT",
+              "APPROXIMATE"
+            ],
+            "title": "Matchkind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "disciplineId",
+          "courseRecordIds",
+          "matchKind"
+        ],
+        "title": "MappingCandidateDTO"
+      },
+      "MappingDTO": {
+        "properties": {
+          "disciplineId": {
+            "type": "string",
+            "title": "Disciplineid"
+          },
+          "courseRecordIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Courserecordids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "disciplineId",
+          "courseRecordIds"
+        ],
+        "title": "MappingDTO"
+      },
+      "Meta": {
+        "properties": {
+          "inputRevision": {
+            "type": "integer",
+            "title": "Inputrevision"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expiresat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "inputRevision",
+          "expiresAt"
+        ],
+        "title": "Meta"
+      },
+      "MutationDTO": {
+        "properties": {
+          "changed": {
+            "type": "boolean",
+            "title": "Changed"
+          },
+          "affectedEntityIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Affectedentityids"
+          },
+          "resultReset": {
+            "type": "boolean",
+            "title": "Resultreset"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "changed",
+          "affectedEntityIds",
+          "resultReset"
+        ],
+        "title": "MutationDTO"
+      },
+      "PeriodDTO": {
+        "properties": {
+          "semester": {
+            "type": "string",
+            "enum": [
+              "AUTUMN",
+              "SPRING",
+              "SUMMER"
+            ],
+            "title": "Semester"
+          },
+          "weekCount": {
+            "type": "integer",
+            "title": "Weekcount"
+          },
+          "effectiveWeekCount": {
+            "type": "integer",
+            "title": "Effectiveweekcount"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "semester",
+          "weekCount",
+          "effectiveWeekCount"
+        ],
+        "title": "PeriodDTO"
+      },
+      "ProvenanceDTO": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ProvenanceSourceDTO"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "addedManually": {
+            "type": "boolean",
+            "title": "Addedmanually"
+          },
+          "manuallyEditedFields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Manuallyeditedfields"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sources",
+          "addedManually",
+          "manuallyEditedFields"
+        ],
+        "title": "ProvenanceDTO"
+      },
+      "ProvenanceSourceDTO": {
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "title": "Fileid"
+          },
+          "generation": {
+            "type": "integer",
+            "title": "Generation"
+          },
+          "sourceRecordId": {
+            "type": "string",
+            "title": "Sourcerecordid"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fileId",
+          "generation",
+          "sourceRecordId",
+          "location"
+        ],
+        "title": "ProvenanceSourceDTO"
+      },
+      "RemovedDependentChangesDTO": {
+        "properties": {
+          "editCount": {
+            "type": "integer",
+            "title": "Editcount"
+          },
+          "manualEntityIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Manualentityids"
+          },
+          "mappingDisciplineIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Mappingdisciplineids"
+          },
+          "duplicateDecisionCount": {
+            "type": "integer",
+            "title": "Duplicatedecisioncount"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "editCount",
+          "manualEntityIds",
+          "mappingDisciplineIds",
+          "duplicateDecisionCount"
+        ],
+        "title": "RemovedDependentChangesDTO"
+      },
+      "SessionCreateIn": {
+        "properties": {
+          "semester": {
+            "type": "string",
+            "enum": [
+              "AUTUMN",
+              "SPRING",
+              "SUMMER"
+            ],
+            "title": "Semester"
+          },
+          "weekCount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 30.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekcount"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "semester"
+        ],
+        "title": "SessionCreateIn"
+      },
+      "SessionCreatedDTO": {
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "title": "Sessionid"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodDTO"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sessionId",
+          "period"
+        ],
+        "title": "SessionCreatedDTO"
+      },
+      "SessionStateDTO": {
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/PeriodDTO"
+          },
+          "planListConfirmed": {
+            "type": "boolean",
+            "title": "Planlistconfirmed"
+          },
+          "readiness": {
+            "type": "string",
+            "enum": [
+              "EMPTY",
+              "FULL",
+              "PARTIAL"
+            ],
+            "title": "Readiness"
+          },
+          "analysisState": {
+            "type": "string",
+            "enum": [
+              "NOT_STARTED",
+              "NOT_CALCULATED",
+              "RUNNING",
+              "COMPLETED",
+              "TIMED_OUT",
+              "FAILED"
+            ],
+            "title": "Analysisstate"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "period",
+          "planListConfirmed",
+          "readiness",
+          "analysisState"
+        ],
+        "title": "SessionStateDTO"
+      },
+      "UnresolvedRecordDTO": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "fileId": {
+            "type": "string",
+            "title": "Fileid"
+          },
+          "disciplineId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disciplineid"
+          },
+          "groupIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Groupids"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "MISSING_SCHEDULE",
+              "MAPPING_UNCONFIRMED",
+              "INCOMPLETE_GROUP",
+              "PERIOD_UNCONFIRMED",
+              "DISCIPLINE_PERIOD_UNCONFIRMED",
+              "UNRESOLVED_DUPLICATE",
+              "UNSUPPORTED_LESSON_MODEL",
+              "UNRESOLVED_MEMBERSHIP"
+            ],
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "fileId",
+          "disciplineId",
+          "groupIds",
+          "location",
+          "code",
+          "message"
+        ],
+        "title": "UnresolvedRecordDTO"
+      },
+      "WarningDTO": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "PERIOD_UNCONFIRMED",
+              "MISSING_FIELD",
+              "AMBIGUOUS_NAME",
+              "POSSIBLE_DUPLICATE",
+              "UNSUPPORTED_LESSON_MODEL",
+              "UNRESOLVED_MEMBERSHIP"
+            ],
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "recordIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Recordids"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "recordIds",
+          "location"
+        ],
+        "title": "WarningDTO"
       }
     }
   }

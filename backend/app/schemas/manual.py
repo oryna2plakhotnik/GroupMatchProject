@@ -1,0 +1,30 @@
+"""Тіла й відповіді ручного додавання (api.md §6)."""
+from uuid import UUID
+
+from app.schemas.common import ApiModel, LessonType, MutationDTO, Time
+
+
+class GroupCreateIn(ApiModel):
+    name: str
+
+
+class GroupCreatedDTO(ApiModel):
+    group_id: str
+    mutation: MutationDTO
+
+
+class LessonCreateIn(ApiModel):
+    # Значення тижнів, порожність і належність груп перевіряє сервіс (епік §5.4).
+    type: LessonType
+    group_ids: list[UUID]
+    day: int
+    start_time: Time
+    end_time: Time
+    weeks: list[int]
+    room: str | None = None
+    teacher: str | None = None
+
+
+class LessonCreatedDTO(ApiModel):
+    lesson_id: str
+    mutation: MutationDTO
