@@ -1,0 +1,93 @@
+{
+  "description": "Очікуваний результат розбору inp_sample_2025_2026.pdf. Записи порівнюються без урахування порядку й id.",
+  "source": "inp_sample_2025_2026.pdf",
+  "academicYearStart": null,
+  "counts": {
+    "AUTUMN": 7,
+    "SPRING": 7,
+    "SUMMER": 2,
+    "total": 16
+  },
+  "disciplines": [
+    {
+      "name": "Математична статистика",
+      "semester": "SPRING",
+      "type": "MANDATORY"
+    },
+    {
+      "name": "Методи оптимізації та дослідження операцій",
+      "semester": "AUTUMN",
+      "type": "MANDATORY"
+    },
+    {
+      "name": "Методи оптимізації та дослідження операцій",
+      "semester": "SPRING",
+      "type": "MANDATORY"
+    },
+    {
+      "name": "Рівняння математичної фізики",
+      "semester": "SPRING",
+      "type": "MANDATORY"
+    },
+    {
+      "name": "Теорія алгоритмів та математична логіка",
+      "semester": "AUTUMN",
+      "type": "MANDATORY"
+    },
+    {
+      "name": "Теорія функції комплексної змінної",
+      "semester": "AUTUMN",
+      "type": "MANDATORY"
+    },
+    {
+      "name": "Чисельні методи",
+      "semester": "AUTUMN",
+      "type": "MANDATORY"
+    },
+    {
+      "name": "Практика дослідницька",
+      "semester": "SUMMER",
+      "type": "MANDATORY"
+    },
+    {
+      "name": "Big Data і аналітика",
+      "semester": "SPRING",
+      "type": "ELECTIVE_PROFESSIONAL"
+    },
+    {
+      "name": "Актуарна математика",
+      "semester": "SUMMER",
+      "type": "ELECTIVE_PROFESSIONAL"
+    },
+    {
+      "name": "Економіко-математичне моделювання I (Дослідження операцій в економіці)",
+      "semester": "AUTUMN",
+      "type": "ELECTIVE_PROFESSIONAL"
+    },
+    {
+      "name": "Машинне навчання",
+      "semester": "AUTUMN",
+      "type": "ELECTIVE_PROFESSIONAL"
+    },
+    {
+      "name": "Статистичні основи веб-аналітики",
+      "semester": "SPRING",
+      "type": "ELECTIVE_PROFESSIONAL"
+    },
+    {
+      "name": "Якісна теорія диференціальних рівнянь",
+      "semester": "SPRING",
+      "type": "ELECTIVE_PROFESSIONAL"
+    },
+    {
+      "name": "Криптономіка",
+      "semester": "AUTUMN",
+      "type": "ELECTIVE_FREE_CHOICE"
+    },
+    {
+      "name": "Менеджмент стартапів",
+      "semester": "SPRING",
+      "type": "ELECTIVE_FREE_CHOICE"
+    }
+  ]
+}
