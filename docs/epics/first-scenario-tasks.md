@@ -17,7 +17,7 @@
 
 CI — `.github/workflows/ci.yml`, запуск на pull request і push у `main`:
 
-- backend: Python 3.12, контейнер PostgreSQL 16 як service, `TEST_DATABASE_URL` на цей контейнер, `pytest`, `ruff`, `mypy`;
+- backend: Python 3.12, контейнер PostgreSQL 16 як service, `TEST_DATABASE_URL` на цей контейнер (назва бази — `groupmatch_test`, щоб пройти захист тестової БД), `pytest`, `ruff`, `mypy`;
 - frontend: Node.js 20, `npm ci`, lint, typecheck, збірка;
 - перевірка генерованих файлів (див. вище);
 - секретів у workflow немає; `DATABASE_URL` робочої БД у CI не використовується.
@@ -37,7 +37,7 @@ CI — `.github/workflows/ci.yml`, запуск на pull request і push у `ma
 
 Блок «Як перевірити перший робочий сценарій» у `README.md` має містити:
 
-- передумови (`npm run setup`, `.env` зі своєю `DATABASE_URL`, окрема БД для кожного розробника);
+- передумови (`npm run setup`, `.env` зі спільною `DATABASE_URL` розробки й власною `TEST_DATABASE_URL` на базу `test_<ім'я>`; правила спільної БД — міграції застосовує лише їхній автор, решта оновлює гілку перед `npm run dev`);
 - запуск (`npm run dev`) і адреси;
 - кроки сценарію з `docs/epics/first-scenario.md` §1, зокрема створення сесії, завантаження `backend/tests/fixtures/inp_sample_2025_2026.pdf`, додавання групи й занять;
 - як переконатися, що дані збережені в БД (запит до таблиць `sessions`, `workspaces`, `source_files` або перегляд у консолі Neon) і що вони відновлюються після перезавантаження сторінки та перезапуску backend;
