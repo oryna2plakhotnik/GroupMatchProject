@@ -1,0 +1,47 @@
+// Підписи для значень контракту (api.md §3). Статуси визначає backend; тут лише текст.
+
+export const SEMESTER_LABELS: Record<string, string> = {
+  AUTUMN: "Осінній",
+  SPRING: "Весняний",
+  SUMMER: "Літній (ДПВС)",
+};
+
+export const STANDARD_WEEKS_HINT: Record<string, number> = { AUTUMN: 14, SPRING: 15, SUMMER: 6 };
+
+export const DISCIPLINE_TYPE_LABELS: Record<string, string> = {
+  MANDATORY: "Нормативна",
+  ELECTIVE_PROFESSIONAL: "Вибіркова (професійна)",
+  ELECTIVE_FREE_CHOICE: "Вибіркова (вільного вибору)",
+};
+
+export const DISCIPLINE_STATUS_LABELS: Record<string, string> = {
+  CONFIRMED: "Підтверджено",
+  NEEDS_MATCHING_CONFIRMATION: "Потребує підтвердження зіставлення",
+  NOT_FOUND_IN_SCHEDULE: "Не знайдено в розкладах",
+  NO_SCHEDULED_CLASSES: "Немає планових занять (підтверджено студентом)",
+};
+
+export const FILE_STATUS_LABELS: Record<string, string> = {
+  PROCESSING: "Опрацьовується",
+  PROCESSED: "Опрацьовано",
+  PROCESSED_WITH_WARNINGS: "Опрацьовано з попередженнями",
+  FAILED: "Не опрацьовано",
+};
+
+export const GROUP_STATUS_LABELS: Record<string, string> = {
+  COMPLETE: "Дані повні",
+  UNCHECKED_MISSING_DATA: "Неперевірена",
+};
+
+export const LESSON_TYPE_LABELS: Record<string, string> = {
+  LECTURE: "Лекція (спільна)",
+  PRACTICE: "Практичне",
+};
+
+export const DAY_LABELS = ["", "Понеділок", "Вівторок", "Середа", "Четвер", "П’ятниця", "Субота", "Неділя"];
+
+export const READINESS_LABELS: Record<string, string> = {
+  EMPTY: "Дисциплін обраного семестру ще немає",
+  PARTIAL: "Дані неповні",
+  FULL: "Дані повні",
+};
