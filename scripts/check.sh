@@ -6,7 +6,8 @@ VB="$(venv_bin)"
 step() { echo; echo "== $* =="; }
 
 step "backend: ruff check"; (cd "$ROOT/backend" && "$VB/ruff" check .)
-step "backend: ruff format --check"; (cd "$ROOT/backend" && "$VB/ruff" format --check .)
+# Тести епіка не переформатовуються (AGENTS.md §7), тому формат перевіряємо лише для коду застосунку.
+step "backend: ruff format --check"; (cd "$ROOT/backend" && "$VB/ruff" format --check app migrations)
 step "backend: mypy"; (cd "$ROOT/backend" && "$VB/mypy")
 step "backend: pytest"; bash "$ROOT/scripts/test-backend.sh"
 step "frontend: eslint"; (cd "$ROOT" && npm run lint)
