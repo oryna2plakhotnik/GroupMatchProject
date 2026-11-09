@@ -33,7 +33,7 @@ async def _read_multipart(request: Request) -> tuple[dict[str, str], dict[str, b
         raise ApiError(413, "PAYLOAD_TOO_LARGE", "Запит завеликий.")
     try:
         form = await request.form(max_files=1000, max_fields=100)
-    except Exception:
+    except Exception:  # noqa: BLE001 — Starlette для зіпсованого multipart кидає різні типи; усі стають єдиним ApiError 400.
         raise ApiError(400, "INVALID_MULTIPART", "Некоректний запит із файлами.") from None
     fields: dict[str, str] = {}
     parts: dict[str, bytes] = {}

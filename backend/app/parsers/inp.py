@@ -98,7 +98,8 @@ def parse_inp(content: bytes) -> dict[str, Any]:
                     continue
 
                 location = f"сторінка {page_number}, рядок таблиці {row_index}"
-                semesters = [
+                # None — дисципліна без розпізнаного семестра (перевіряється далі).
+                semesters: list[str | None] = [
                     semester
                     for index, semester in semester_columns.items()
                     if index < len(row) and _HOURS_CREDITS_RE.match(_clean(row[index]))
