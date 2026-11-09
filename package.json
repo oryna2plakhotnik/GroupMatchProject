@@ -1,7 +1,10 @@
 {
   "name": "groupmatch",
   "private": true,
-  "workspaces": ["frontend", "shared"],
+  "workspaces": [
+    "frontend",
+    "shared"
+  ],
   "scripts": {
     "setup": "bash scripts/setup.sh",
     "dev": "bash scripts/dev.sh",
@@ -12,6 +15,8 @@
     "test": "npm run test:backend && npm run typecheck",
     "test:backend": "bash scripts/test-backend.sh",
     "typecheck": "npm run typecheck -w frontend",
-    "build": "npm run build -w frontend"
+    "build": "npm run build -w frontend",
+    "lint": "npm run lint -w frontend",
+    "check": "bash scripts/check.sh"
   }
 }
