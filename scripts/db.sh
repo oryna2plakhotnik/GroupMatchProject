@@ -10,7 +10,7 @@ up() {
     "$PGBIN/initdb" -D "$PGDATA_DIR" -U postgres --auth=trust -E UTF8 >/dev/null
   fi
   if ! "$PGBIN/pg_isready" -q -h localhost -p $PGPORT_LOCAL; then
-    "$PGBIN/pg_ctl" -D "$PGDATA_DIR" -o "-p $PGPORT_LOCAL -c listen_addresses=localhost" -l "$ROOT/.pglog" -w start >/dev/null
+    "$PGBIN/pg_ctl" -D "$PGDATA_DIR" -o "-p $PGPORT_LOCAL -c listen_addresses=localhost -c unix_socket_directories=/tmp" -l "$ROOT/.pglog" -w start >/dev/null
     touch "$ROOT/.pgdata/.started_by_script"
   fi
   PSQL=("$PGBIN/psql" -h localhost -p $PGPORT_LOCAL -U postgres -v ON_ERROR_STOP=1 -qtA)
