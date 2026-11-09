@@ -4,6 +4,7 @@
 issues і готовність. Нічого не зберігає; ефективний вхід не матеріалізується (data-model.md §8).
 У першому епіку джерелом є лише ІНП, тому зіставлень і розкладів немає.
 """
+
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -109,7 +110,9 @@ def _inp_disciplines(semester: str, files: list[SourceFile], changes: WorkspaceC
             # Запис із нерозпізнаним семестром залишається видимим для уточнення (епік §5.3).
             if effective_semester not in (semester, None):
                 continue
-            edited = [name for name, edits in (("type", type_edits), ("semester", semester_edits)) if record_id in edits]
+            edited = [
+                name for name, edits in (("type", type_edits), ("semester", semester_edits)) if record_id in edits
+            ]
             result.append(
                 Discipline(
                     id=record_id,
@@ -129,8 +132,9 @@ def build_effective_input(
 ) -> EffectiveInput:
     disciplines = _inp_disciplines(semester, files, changes)
     disciplines += [
-        Discipline(id=m.id, name=m.name, type=m.type, semester=m.semester, sources=[], added_manually=True,
-                   edited_fields=[])
+        Discipline(
+            id=m.id, name=m.name, type=m.type, semester=m.semester, sources=[], added_manually=True, edited_fields=[]
+        )
         for m in changes.manual_disciplines
         if m.semester == semester
     ]
@@ -151,11 +155,23 @@ def build_effective_input(
             continue
         discipline_groups = group_ids_by_discipline.get(m.discipline_id, [])
         # Спільна лекція — один запис, обов'язковий для всіх груп дисципліни (НП-2).
-        group_ids = list(discipline_groups) if m.type == "LECTURE" else [g for g in m.group_ids if g in discipline_groups]
+        group_ids = (
+            list(discipline_groups) if m.type == "LECTURE" else [g for g in m.group_ids if g in discipline_groups]
+        )
         lessons.append(
-            Lesson(id=m.id, discipline_id=m.discipline_id, type=m.type, group_ids=group_ids, day=m.day,
-                   start_time=m.start_time, end_time=m.end_time, weeks=list(m.weeks), room=m.room,
-                   teacher=m.teacher, added_manually=True)
+            Lesson(
+                id=m.id,
+                discipline_id=m.discipline_id,
+                type=m.type,
+                group_ids=group_ids,
+                day=m.day,
+                start_time=m.start_time,
+                end_time=m.end_time,
+                weeks=list(m.weeks),
+                room=m.room,
+                teacher=m.teacher,
+                added_manually=True,
+            )
         )
 
     groups_by_id = {g.id: g for g in groups}
@@ -184,15 +200,28 @@ def build_effective_input(
     for d in disciplines:
         if d.semester is None:
             record_id = d.sources[0].record_id if d.sources else None
-            issues.append(Issue("DISCIPLINE_PERIOD_UNCONFIRMED", d.id, None, record_id,
-                                "Не визначено семестр дисципліни. Вкажіть його."))
+            issues.append(
+                Issue(
+                    "DISCIPLINE_PERIOD_UNCONFIRMED",
+                    d.id,
+                    None,
+                    record_id,
+                    "Не визначено семестр дисципліни. Вкажіть його.",
+                )
+            )
         if d.status == "NOT_FOUND_IN_SCHEDULE":
-            issues.append(Issue("MISSING_SCHEDULE", d.id, None, None,
-                                "Занять дисципліни не знайдено. Додайте групи й заняття вручну."))
+            issues.append(
+                Issue(
+                    "MISSING_SCHEDULE",
+                    d.id,
+                    None,
+                    None,
+                    "Занять дисципліни не знайдено. Додайте групи й заняття вручну.",
+                )
+            )
         for g in groups:
             if g.discipline_id == d.id and g.status == "UNCHECKED_MISSING_DATA":
-                issues.append(Issue("INCOMPLETE_GROUP", d.id, g.id, None,
-                                    "Склад занять групи не підтверджено."))
+                issues.append(Issue("INCOMPLETE_GROUP", d.id, g.id, None, "Склад занять групи не підтверджено."))
 
     if not disciplines:
         readiness = "EMPTY"

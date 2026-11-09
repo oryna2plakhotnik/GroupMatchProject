@@ -1,4 +1,5 @@
 """Спільні DTO входу (api.md §3)."""
+
 from typing import Literal
 
 from app.schemas.common import ApiModel, DisciplineType, LessonType, Semester

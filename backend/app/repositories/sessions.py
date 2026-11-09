@@ -1,4 +1,5 @@
 """Доступ до таблиць sessions і workspaces (data-model.md §2, §4)."""
+
 import uuid
 from typing import Any
 

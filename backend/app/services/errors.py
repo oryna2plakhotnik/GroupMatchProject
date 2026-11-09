@@ -2,6 +2,7 @@
 
 Сервіси кидають ApiError; шар api перетворює її на `{ "error": ErrorObject }` (api.md §10).
 """
+
 from app.schemas.errors import ErrorDetail
 
 

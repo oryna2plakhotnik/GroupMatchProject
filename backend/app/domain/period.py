@@ -1,4 +1,5 @@
 """Навчальний період сесії (domain-model.md §2, api.md §2 «Кількість тижнів»)."""
+
 from collections.abc import Iterable
 
 SEMESTERS = ("AUTUMN", "SPRING", "SUMMER")

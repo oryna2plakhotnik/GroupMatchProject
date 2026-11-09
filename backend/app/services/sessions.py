@@ -1,4 +1,5 @@
 """Сесії: створення, стан і вхід (api.md §2, §6 GET /input; ADR-0005)."""
+
 import uuid
 
 from sqlalchemy.orm import Session

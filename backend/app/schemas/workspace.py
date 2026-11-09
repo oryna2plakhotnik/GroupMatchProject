@@ -3,6 +3,7 @@
 Валідація JSONB виконується тут, а не в БД (data-model.md §10). Розділи, які перший епік ще не змінює,
 зберігаються як є.
 """
+
 from typing import Any, Literal
 
 from pydantic import Field

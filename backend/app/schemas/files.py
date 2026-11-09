@@ -1,4 +1,5 @@
 """DTO операцій із файлами (api.md §5)."""
+
 from typing import Literal
 
 from app.schemas.common import ApiModel, MutationDTO

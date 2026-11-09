@@ -1,4 +1,5 @@
 """Складання ефективного входу сесії та InputDTO (api.md §3, §6 GET /input; епік §5.3)."""
+
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
@@ -86,8 +87,12 @@ def input_dto(row: SessionRow, loaded: LoadedInput) -> InputDTO:
                 data_complete=d.data_complete,
                 provenance=ProvenanceDTO(
                     sources=[
-                        ProvenanceSourceDTO(file_id=s.file_id, generation=s.generation,
-                                            source_record_id=s.record_id, location=s.location)
+                        ProvenanceSourceDTO(
+                            file_id=s.file_id,
+                            generation=s.generation,
+                            source_record_id=s.record_id,
+                            location=s.location,
+                        )
                         for s in d.sources
                     ],
                     added_manually=d.added_manually,
@@ -97,15 +102,32 @@ def input_dto(row: SessionRow, loaded: LoadedInput) -> InputDTO:
             for d in e.disciplines
         ],
         groups=[
-            GroupDTO(id=g.id, discipline_id=g.discipline_id, name=g.name, status=g.status,  # type: ignore[arg-type]
-                     lesson_ids=g.lesson_ids, provenance=_manual_provenance())
+            GroupDTO(
+                id=g.id,
+                discipline_id=g.discipline_id,
+                name=g.name,
+                status=g.status,  # type: ignore[arg-type]
+                lesson_ids=g.lesson_ids,
+                provenance=_manual_provenance(),
+            )
             for g in e.groups
         ],
         # Ручні заняття мають повні координати, тому розміщуються в календарі (епік §5.3).
         lessons=[
-            LessonDTO(id=x.id, discipline_id=x.discipline_id, type=x.type, group_ids=x.group_ids,  # type: ignore[arg-type]
-                      day=x.day, start_time=x.start_time, end_time=x.end_time, weeks=x.weeks, room=x.room,
-                      teacher=x.teacher, calendar_placement=placeable, provenance=_manual_provenance())
+            LessonDTO(
+                id=x.id,
+                discipline_id=x.discipline_id,
+                type=x.type,
+                group_ids=x.group_ids,  # type: ignore[arg-type]
+                day=x.day,
+                start_time=x.start_time,
+                end_time=x.end_time,
+                weeks=x.weeks,
+                room=x.room,
+                teacher=x.teacher,
+                calendar_placement=placeable,
+                provenance=_manual_provenance(),
+            )
             for x in e.lessons
         ],
         # Розкладів у першому епіку немає: зіставлень і нерозв'язаних записів не виникає.
@@ -113,8 +135,13 @@ def input_dto(row: SessionRow, loaded: LoadedInput) -> InputDTO:
         mapping_candidates=[],
         unresolved_records=[],
         issues=[
-            InputIssue(code=i.code, discipline_id=i.discipline_id, group_id=i.group_id,  # type: ignore[arg-type]
-                       record_id=i.record_id, message=i.message)
+            InputIssue(
+                code=i.code,
+                discipline_id=i.discipline_id,
+                group_id=i.group_id,  # type: ignore[arg-type]
+                record_id=i.record_id,
+                message=i.message,
+            )
             for i in e.issues
         ],
     )

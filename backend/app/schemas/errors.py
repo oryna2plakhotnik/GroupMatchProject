@@ -1,4 +1,5 @@
 """Єдина структура помилок (api.md §10)."""
+
 from typing import Literal
 
 from pydantic import BaseModel

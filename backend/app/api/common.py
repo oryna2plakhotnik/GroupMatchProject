@@ -1,4 +1,5 @@
 """Спільне для роутерів: заголовки сесії й ревізії, конверт відповіді (api.md §1)."""
+
 from typing import Annotated, Any
 
 from fastapi import Header, Response

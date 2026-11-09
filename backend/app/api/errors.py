@@ -2,6 +2,7 @@
 
 Відхилені значення, stack trace, SQL і секрети у відповідь не потрапляють.
 """
+
 import logging
 from typing import Any
 
@@ -48,7 +49,12 @@ def _detail_code(error_type: str) -> str:
         return "REQUIRED"
     if error_type == "extra_forbidden":
         return "INCONSISTENT_VALUE"
-    if error_type.startswith(("greater_than", "less_than")) or error_type in ("too_short", "too_long", "string_too_long", "string_too_short"):
+    if error_type.startswith(("greater_than", "less_than")) or error_type in (
+        "too_short",
+        "too_long",
+        "string_too_long",
+        "string_too_short",
+    ):
         return "OUT_OF_RANGE"
     if error_type.endswith(("_type", "_parsing")) and error_type not in ("uuid_parsing", "uuid_type"):
         return "INVALID_TYPE"

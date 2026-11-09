@@ -1,4 +1,5 @@
 """Базові типи схем API (api.md §1)."""
+
 from datetime import datetime
 from typing import Annotated, Generic, Literal, TypeVar
 

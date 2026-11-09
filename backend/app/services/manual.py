@@ -2,6 +2,7 @@
 
 Ручні сутності зберігаються у WorkspaceChanges. Валідація — тут, а не у frontend чи БД.
 """
+
 import uuid
 
 from sqlalchemy.orm import Session
@@ -100,9 +101,7 @@ def add_lesson(
             if group is None:
                 raise not_found()
             if group.discipline_id != discipline.id:
-                details.append(
-                    detail(f"/groupIds/{index}", "INVALID_REFERENCE", "Група належить іншій дисципліні.")
-                )
+                details.append(detail(f"/groupIds/{index}", "INVALID_REFERENCE", "Група належить іншій дисципліні."))
         if details:
             raise validation_failed(details, "Перевірте дані заняття.")
 

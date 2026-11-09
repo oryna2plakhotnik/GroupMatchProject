@@ -3,6 +3,7 @@
 CHECK-обмеження дублюють міграції, щоб модель відповідала схемі; джерело схеми — міграції Alembic.
 `analysis_results` у першому епіку не створюється.
 """
+
 import uuid
 from datetime import datetime
 from typing import Any
@@ -71,9 +72,7 @@ class SourceFileRow(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
-    session_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("sessions.id", ondelete="CASCADE")
-    )
+    session_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("sessions.id", ondelete="CASCADE"))
     source_type: Mapped[str] = mapped_column(String)
     slot_number: Mapped[int] = mapped_column(Integer)
     filename: Mapped[str] = mapped_column(String)

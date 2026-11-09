@@ -1,4 +1,5 @@
 """DTO сесії (api.md §2–§3)."""
+
 from typing import Literal
 
 from pydantic import Field

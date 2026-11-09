@@ -1,4 +1,5 @@
 """Тіла й відповіді ручного додавання (api.md §6)."""
+
 from uuid import UUID
 
 from app.schemas.common import ApiModel, LessonType, MutationDTO, Time
