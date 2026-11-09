@@ -31,6 +31,10 @@ README описує погоджений обсяг MVP. Точні бізнес
 
 > Шлях health — `/api/v1/health`: за `docs/architecture/api.md` базовий префікс `/api/v1`.
 
+### Перевірки якості
+
+`npm run check` запускає ruff, mypy, pytest, ESLint, typecheck, збірку frontend і перевіряє, що `shared/` відповідає OpenAPI backend. Для тестів БД потрібна `TEST_DATABASE_URL` у `.env` (значення зі спеціальними символами беріть в одинарні лапки). CI — `.github/workflows/ci.yml`.
+
 ### Вимоги до середовища
 
 - Node.js ≥ 20 і npm (лише frontend/інструменти);

@@ -153,7 +153,7 @@ Frontend/tooling runtime: Node.js і npm — лише для розробки, �
 | Міграції | `npm run migrate` | `alembic upgrade head` у `backend/` |
 | Локальна БД | `npm run db:up` / `npm run db:down` | Запуск / зупинка PostgreSQL у `.pgdata/` (порт 5433) |
 
-Lint і CI додаються окремою роботою (`docs/epics/first-scenario-tasks.md`). Поки їх немає в `package.json`, `pyproject.toml` і `.github/`, не стверджуй, що їх запускали.
+Перевірки якості: `npm run check` — одна команда для backend (`ruff check`, `ruff format --check app migrations`, `mypy`, pytest) і frontend (ESLint, typecheck, збірка) та перевірки, що `shared/` відповідає OpenAPI backend. `npm run lint` — лише ESLint frontend. Конфігурації — `backend/pyproject.toml` (`[tool.ruff]`, `[tool.mypy]`) і `frontend/eslint.config.js`. Тести епіка не форматуються ruff. CI — `.github/workflows/ci.yml` (pull request і push у `main`); не стверджуй, що CI запускали, якщо це не було зроблено на GitHub.
 
 Налаштування — кореневий `.env` (шаблон `.env.example`, у Git не потрапляє): `DATABASE_URL` (схема `postgresql+psycopg://`), `TEST_DATABASE_URL` (окрема база `test_<ім'я>`, `docs/dev/database.md`), `CORS_ORIGINS`, `DB_HEALTH_TIMEOUT_SECONDS`. `DATABASE_URL` із середовища має пріоритет над `.env`. У frontend адреса API задається `VITE_API_URL`; у dev-режимі запити `/api` проксуються Vite на `:8000`.
 
