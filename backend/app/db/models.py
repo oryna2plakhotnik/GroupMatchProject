@@ -54,7 +54,9 @@ class WorkspaceRow(Base):
         UUID(as_uuid=True), ForeignKey("sessions.id", ondelete="CASCADE"), primary_key=True
     )
     changes: Mapped[dict[str, Any]] = mapped_column(JSONB)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
 
 
 class SourceFileRow(Base):

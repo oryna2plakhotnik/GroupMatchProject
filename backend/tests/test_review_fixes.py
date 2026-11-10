@@ -225,3 +225,22 @@ def test_replace_stale_revision_wins_over_generation_conflict(new_session):
     failed = s.upload([("INP", "x.pdf", fixture_bytes("not_an_inp.pdf"))]).json()["data"]["items"][0]["file"]
     _error(_replace_raw(s.client, s.id, 7, failed["id"], "99"), 412, "INPUT_REVISION_MISMATCH")
     _error(_replace_raw(s.client, s.id, 0, failed["id"], "99"), 409, "FILE_GENERATION_CONFLICT")
+
+
+# --- Пункт 4: workspaces.updated_at ---------------------------------------------------------------
+
+
+def test_workspace_updated_at_changes_after_mutation(session_with_inp, db):
+    s = session_with_inp()
+
+    def updated_at():
+        with db.connect() as conn:
+            return conn.execute(
+                text("SELECT updated_at FROM workspaces WHERE session_id = :id"), {"id": s.id}
+            ).scalar_one()
+
+    before = updated_at()
+    discipline_id = s.input()["disciplines"][0]["id"]
+    r = s.post(f"/disciplines/{discipline_id}/groups", json={"name": "Група 1"})
+    assert r.status_code == 201, r.text
+    assert updated_at() > before
