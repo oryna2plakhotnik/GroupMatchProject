@@ -139,6 +139,15 @@ def _read_manifest(manifest_raw: str | None, parts: dict[str, UploadedFile]) -> 
     return items
 
 
+def _check_session_and_revision(db: Session, session_id: uuid.UUID, raw_if_match: str | None) -> SessionRow:
+    """Порядок api.md §2: сесія (404/410) → ревізія (428/412). Остаточна перевірка ревізії — у run_mutation."""
+    row = load_active(db, session_id)
+    expected = require_if_match(raw_if_match)
+    if row.input_revision != expected:
+        raise ApiError(412, "INPUT_REVISION_MISMATCH", "Дані змінилися. Оновіть сторінку.")
+    return row
+
+
 def upload_files(
     db: Session,
     raw_session_id: str | None,
@@ -148,7 +157,8 @@ def upload_files(
 ) -> tuple[FilesUploadedDTO, Meta]:
     session_id = parse_session_id(raw_session_id)
     # Сесія й ревізія — до форми запиту й розбору (api.md §2), щоб недоступна сесія давала 404/410.
-    require_if_match(raw_if_match)
+    with db.begin():
+        _check_session_and_revision(db, session_id, raw_if_match)
     items = _read_manifest(manifest_raw, parts)
 
     schedule_details = [
@@ -160,10 +170,6 @@ def upload_files(
         raise validation_failed(schedule_details, "Розклади поки не підтримуються. Додайте лише ІНП.")
     if len(items) > 1:
         raise ApiError(409, "FILE_SLOT_EXISTS", "У сесії може бути лише один ІНП.")
-
-    # Сесію перевіряємо до розбору, щоб не обробляти файл для недоступної сесії.
-    with db.begin():
-        load_active(db, session_id)
 
     item = items[0]
     content = parts[f"file_{item.client_file_id}"]
@@ -216,7 +222,8 @@ def replace_file(
     content: UploadedFile | None,
 ) -> tuple[FileReplacedDTO, Meta]:
     session_id = parse_session_id(raw_session_id)
-    require_if_match(raw_if_match)
+    with db.begin():
+        _check_session_and_revision(db, session_id, raw_if_match)
     if content is None or raw_expected_generation is None or raw_accept_loss not in ("true", "false"):
         raise _invalid_multipart()
     try:

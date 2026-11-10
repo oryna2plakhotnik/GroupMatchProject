@@ -139,3 +139,89 @@ def test_http_exception_maps_only_to_dictionary_pairs(raised, status, code):
     r = TestClient(app).get("/boom")
     _error(r, status, code)
     assert "secret detail" not in r.text
+
+
+# --- Пункт 3: порядок перевірок -------------------------------------------------------------------
+
+
+def _expire(db, session_id: str) -> None:
+    with db.begin() as conn:
+        conn.execute(
+            text("UPDATE sessions SET last_activity_at = now() - interval '9 days', expires_at = now() - interval '1 day' WHERE id = :id"),
+            {"id": session_id},
+        )
+
+
+def _schedule_upload(client, session_id: str, revision: int):
+    cid = str(uuid.uuid4())
+    return client.post(
+        f"{API}/files",
+        data={"manifest": json.dumps([{"clientFileId": cid, "sourceType": "SCHEDULE"}])},
+        files=[(f"file_{cid}", ("s.xlsx", b"PK", "application/octet-stream"))],
+        headers={"X-Session-ID": session_id, "If-Match": f'"input-{revision}"'},
+    )
+
+
+def _two_inp_upload(client, session_id: str, revision: int):
+    ids = [str(uuid.uuid4()), str(uuid.uuid4())]
+    return client.post(
+        f"{API}/files",
+        data={"manifest": json.dumps([{"clientFileId": i, "sourceType": "INP"} for i in ids])},
+        files=[(f"file_{i}", ("a.pdf", b"%PDF-", "application/octet-stream")) for i in ids],
+        headers={"X-Session-ID": session_id, "If-Match": f'"input-{revision}"'},
+    )
+
+
+def test_upload_unknown_session_wins_over_form_errors(client):
+    sid = str(uuid.uuid4())
+    _error(_schedule_upload(client, sid, 0), 404, "SESSION_NOT_FOUND")
+    _error(_two_inp_upload(client, sid, 0), 404, "SESSION_NOT_FOUND")
+
+
+def test_upload_expired_session_wins_over_form_errors(new_session, db):
+    s = new_session()
+    _expire(db, s.id)
+    _error(_schedule_upload(s.client, s.id, 0), 410, "SESSION_EXPIRED")
+    _error(_two_inp_upload(s.client, s.id, 0), 410, "SESSION_EXPIRED")
+
+
+def test_upload_stale_revision_wins_over_form_errors(new_session):
+    s = new_session()
+    _error(_schedule_upload(s.client, s.id, 5), 412, "INPUT_REVISION_MISMATCH")
+
+
+def test_upload_slot_conflict_with_unknown_session_is_404(session_with_inp, client):
+    s = session_with_inp()
+    _error(_two_inp_upload(client, str(uuid.uuid4()), s.revision), 404, "SESSION_NOT_FOUND")
+
+
+def _replace_raw(client, session_id: str, revision: int, file_id: str, generation: str):
+    return client.put(
+        f"{API}/files/{file_id}",
+        data={"expectedGeneration": generation, "acceptDependentChangesLoss": "false"},
+        files=[("file", ("a.pdf", SAMPLE, "application/octet-stream"))],
+        headers={"X-Session-ID": session_id, "If-Match": f'"input-{revision}"'},
+    )
+
+
+def test_replace_unknown_session_wins_over_form_and_conflict(new_session, client):
+    s = new_session()
+    failed = s.upload([("INP", "x.pdf", fixture_bytes("not_an_inp.pdf"))]).json()["data"]["items"][0]["file"]
+    sid = str(uuid.uuid4())
+    _error(_replace_raw(client, sid, 0, failed["id"], "99"), 404, "SESSION_NOT_FOUND")
+    _error(_replace_raw(client, sid, 0, failed["id"], "not-a-number"), 404, "SESSION_NOT_FOUND")
+
+
+def test_replace_expired_session_wins_over_form_and_conflict(new_session, db):
+    s = new_session()
+    failed = s.upload([("INP", "x.pdf", fixture_bytes("not_an_inp.pdf"))]).json()["data"]["items"][0]["file"]
+    _expire(db, s.id)
+    _error(_replace_raw(s.client, s.id, 0, failed["id"], "99"), 410, "SESSION_EXPIRED")
+    _error(_replace_raw(s.client, s.id, 0, failed["id"], "not-a-number"), 410, "SESSION_EXPIRED")
+
+
+def test_replace_stale_revision_wins_over_generation_conflict(new_session):
+    s = new_session()
+    failed = s.upload([("INP", "x.pdf", fixture_bytes("not_an_inp.pdf"))]).json()["data"]["items"][0]["file"]
+    _error(_replace_raw(s.client, s.id, 7, failed["id"], "99"), 412, "INPUT_REVISION_MISMATCH")
+    _error(_replace_raw(s.client, s.id, 0, failed["id"], "99"), 409, "FILE_GENERATION_CONFLICT")
