@@ -96,7 +96,7 @@ export default function StartPage() {
         <ErrorNote error={create.error} />
       </section>
 
-      <HealthCheck />
+      {import.meta.env.DEV && <HealthCheck />}
     </div>
   );
 }

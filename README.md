@@ -27,7 +27,7 @@ README описує погоджений обсяг MVP. Точні бізнес
 
 ## Walking Skeleton: поточний стан і запуск
 
-Каркас містить лише інфраструктурне з’єднання **UI → API → PostgreSQL**: `GET /api/v1/health` (реальний `SELECT 1`), стартову сторінку з блоком перевірки зв’язку, SQLAlchemy + Alembic і початкову міграцію `sessions`. Парсинг, аналіз, календар, експорт та інші функції MVP **не реалізовано**; розділи в UI — заглушки з позначкою «Не реалізовано».
+Реалізовано позиції «Обов’язково» першого сценарію (`docs/epics/first-scenario.md`): анонімна сесія (`POST /sessions`, `GET /session`), імпорт ІНП (`POST /files`, `PUT /files/{id}` для файлу у стані FAILED), `GET /input`, ручне додавання груп і занять (`POST /disciplines/{id}/groups`, `POST /disciplines/{id}/lessons`), міграції `0001`–`0003`. UI: старт сесії → додавання ІНП → перелік дисциплін обраного семестру з формами груп і занять. Позиції «Бажано» та «Якщо лишиться час», розклади, підтвердження переліку, аналіз, календар і експорт **не реалізовано**.
 
 > Шлях health — `/api/v1/health`: за `docs/architecture/api.md` базовий префікс `/api/v1`.
 
@@ -70,6 +70,19 @@ npm run dev
 | Health | http://localhost:8000/api/v1/health (також через UI-проксі: http://localhost:5173/api/v1/health) |
 | OpenAPI / Swagger | http://localhost:8000/docs, схема — http://localhost:8000/openapi.json |
 
+### Як перевірити перший сценарій
+
+Ручна перевірка UI за `docs/epics/first-scenario.md` (§9):
+
+1. `npm run dev` (після одноразового `npm run setup`) і відкрити http://localhost:5173.
+2. Створити сесію: обрати семестр на стартовій сторінці (кількість тижнів необов’язкова).
+3. Завантажити ІНП — текстовий PDF (еталон — `backend/tests/fixtures/inp_sample_2025_2026.pdf`).
+4. Переглянути перелік дисциплін обраного семестру.
+5. Додати вручну групу й заняття, зокрема перевірити некоректні тижні («чис.»).
+6. Перезавантажити сторінку, потім перезапустити backend: дані мають зберегтися.
+
+Автоматичні перевірки — `npm run check`.
+
 ### Перевірка
 
 ```bash
@@ -82,7 +95,7 @@ curl -i http://localhost:8000/api/v1/health
 
 ```bash
 psql -h localhost -p 5433 -U groupmatch groupmatch -c "SELECT version_num FROM alembic_version" -c "\d sessions"
-# version_num = 0001
+# version_num = 0003
 ```
 
 | Команда | Дія |
