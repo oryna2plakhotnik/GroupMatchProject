@@ -4,7 +4,6 @@
 Розбір виконується поза транзакцією, запис — у короткій транзакції з перевіркою ревізії.
 """
 
-import hashlib
 import json
 import uuid
 from dataclasses import dataclass
@@ -57,6 +56,20 @@ FILE_ERROR_STATUS = {
 }
 
 
+@dataclass(frozen=True)
+class UploadedFile:
+    """Прочитаний файл запиту. Для файлу понад ліміт `content` порожній: розмір і хеш пораховані по потоку."""
+
+    content: bytes
+    size: int
+    content_hash: str
+    head: bytes = b""  # початок файлу для визначення формату за сигнатурою
+
+    @property
+    def oversized(self) -> bool:
+        return self.size > MAX_FILE_BYTES
+
+
 @dataclass
 class ParsedFile:
     content_hash: str
@@ -92,11 +105,13 @@ def _missing_field_warnings(payload: dict[str, Any]) -> list[dict[str, Any]]:
     return warnings
 
 
-def parse_inp_file(content: bytes) -> ParsedFile:
-    content_hash = hashlib.sha256(content).hexdigest()
-    file_format = "PDF" if is_pdf(content) else "OTHER"
-    if len(content) > MAX_FILE_BYTES:
+def parse_inp_file(upload: UploadedFile) -> ParsedFile:
+    content = upload.content
+    content_hash = upload.content_hash
+    if upload.oversized:
+        file_format = "PDF" if is_pdf(upload.head) else "OTHER"
         return ParsedFile(content_hash, file_format, "FAILED", None, [], _error_object("PAYLOAD_TOO_LARGE"))
+    file_format = "PDF" if is_pdf(content) else "OTHER"
     try:
         payload = parse_inp(content)
     except InpParseError as exc:
@@ -106,7 +121,7 @@ def parse_inp_file(content: bytes) -> ParsedFile:
     return ParsedFile(content_hash, file_format, status, payload, warnings, None)
 
 
-def _read_manifest(manifest_raw: str | None, parts: dict[str, bytes]) -> list[ManifestItem]:
+def _read_manifest(manifest_raw: str | None, parts: dict[str, UploadedFile]) -> list[ManifestItem]:
     if manifest_raw is None:
         raise _invalid_multipart("Не передано manifest.")
     try:
@@ -129,9 +144,10 @@ def upload_files(
     raw_session_id: str | None,
     raw_if_match: str | None,
     manifest_raw: str | None,
-    parts: dict[str, bytes],
+    parts: dict[str, UploadedFile],
 ) -> tuple[FilesUploadedDTO, Meta]:
     session_id = parse_session_id(raw_session_id)
+    # Сесія й ревізія — до форми запиту й розбору (api.md §2), щоб недоступна сесія давала 404/410.
     require_if_match(raw_if_match)
     items = _read_manifest(manifest_raw, parts)
 
@@ -197,7 +213,7 @@ def replace_file(
     raw_file_id: str,
     raw_expected_generation: str | None,
     raw_accept_loss: str | None,
-    content: bytes | None,
+    content: UploadedFile | None,
 ) -> tuple[FileReplacedDTO, Meta]:
     session_id = parse_session_id(raw_session_id)
     require_if_match(raw_if_match)

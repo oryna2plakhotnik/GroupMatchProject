@@ -1,9 +1,13 @@
 """Файли ІНП: multipart читається тут, правила обробки — у services.files (api.md §5)."""
 
+import hashlib
+from collections.abc import AsyncGenerator
+
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 from starlette.datastructures import UploadFile
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.common import ERROR_RESPONSES, IfMatchHeader, SessionHeader, envelope
 from app.db.session import get_db
@@ -16,6 +20,8 @@ router = APIRouter(responses=ERROR_RESPONSES)
 
 MAX_REQUEST_BYTES = 50 * 1024 * 1024  # overview.md §8
 MAX_FILES_PER_REQUEST = 10
+MAX_FIELDS_PER_REQUEST = 5  # manifest / expectedGeneration / acceptDependentChangesLoss із запасом
+_READ_CHUNK = 1024 * 1024
 
 _MULTIPART_BODY = {
     "requestBody": {
@@ -25,31 +31,67 @@ _MULTIPART_BODY = {
 }
 
 
-async def _read_multipart(request: Request) -> tuple[dict[str, str], dict[str, bytes]]:
+class _LimitedRequest(Request):
+    """Запит, що рахує фактично прочитані байти потоку (ліміт не залежить від Content-Length)."""
+
+    async def stream(self) -> AsyncGenerator[bytes, None]:
+        total = 0
+        async for chunk in super().stream():
+            total += len(chunk)
+            if total > MAX_REQUEST_BYTES:
+                raise ApiError(413, "PAYLOAD_TOO_LARGE", "Запит завеликий.")
+            yield chunk
+
+
+async def _read_upload(value: UploadFile) -> files.UploadedFile:
+    """Читає файл шматками: у пам'яті лишається не більше ліміту одного файлу, хеш і розмір рахуються по потоку."""
+    digest = hashlib.sha256()
+    kept = bytearray()
+    size = 0
+    head = b""
+    while chunk := await value.read(_READ_CHUNK):
+        if not head:
+            head = chunk[:64]
+        size += len(chunk)
+        digest.update(chunk)
+        if size <= files.MAX_FILE_BYTES:
+            kept += chunk
+        elif kept:
+            kept.clear()  # завеликий файл: вміст не потрібен, лишаються лише розмір і хеш
+    return files.UploadedFile(content=bytes(kept), size=size, content_hash=digest.hexdigest(), head=head)
+
+
+async def _read_multipart(request: Request) -> tuple[dict[str, str], dict[str, files.UploadedFile]]:
     if not request.headers.get("content-type", "").startswith("multipart/form-data"):
         raise ApiError(415, "UNSUPPORTED_MEDIA_TYPE", "Очікується multipart/form-data.")
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > MAX_REQUEST_BYTES:
         raise ApiError(413, "PAYLOAD_TOO_LARGE", "Запит завеликий.")
+    limited = _LimitedRequest(request.scope, request.receive)
     try:
-        form = await request.form(max_files=1000, max_fields=100)
+        form = await limited.form(max_files=MAX_FILES_PER_REQUEST, max_fields=MAX_FIELDS_PER_REQUEST)
+    except ApiError:
+        raise
+    except StarletteHTTPException as exc:
+        # Starlette повідомляє про перевищення кількості частин як HTTP 400 з текстовою причиною.
+        if str(exc.detail).startswith("Too many files"):
+            raise ApiError(413, "PAYLOAD_TOO_LARGE", "Забагато файлів в одному запиті.") from None
+        raise ApiError(400, "INVALID_MULTIPART", "Некоректний запит із файлами.") from None
     except Exception:  # noqa: BLE001 — Starlette для зіпсованого multipart кидає різні типи; усі стають єдиним ApiError 400.
         raise ApiError(400, "INVALID_MULTIPART", "Некоректний запит із файлами.") from None
     fields: dict[str, str] = {}
-    parts: dict[str, bytes] = {}
+    parts: dict[str, files.UploadedFile] = {}
     try:
         for key, value in form.multi_items():
             if key in fields or key in parts:
                 raise ApiError(400, "INVALID_MULTIPART", "Поле передано двічі.")
             if isinstance(value, UploadFile):
-                parts[key] = await value.read()
+                parts[key] = await _read_upload(value)
             else:
                 fields[key] = value
     finally:
         # Тимчасові файли закриваються явно навіть за помилки (епік §5.2).
         await form.close()
-    if len(parts) > MAX_FILES_PER_REQUEST:
-        raise ApiError(413, "PAYLOAD_TOO_LARGE", "Забагато файлів в одному запиті.")
     return fields, parts
 
 

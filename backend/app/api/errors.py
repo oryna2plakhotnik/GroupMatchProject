@@ -25,6 +25,14 @@ _DETAIL_MESSAGES = {
     "INCONSISTENT_VALUE": "Значення не допускається.",
 }
 
+# Пари статус → (code, message) зі словника api.md §11, які можуть прийти з HTTPException (роутинг, Starlette).
+_HTTP_ERRORS = {
+    404: ("ROUTE_NOT_FOUND", "Невідомий API-шлях."),
+    405: ("METHOD_NOT_ALLOWED", "Метод не підтримується для цього шляху."),
+    413: ("PAYLOAD_TOO_LARGE", "Запит завеликий."),
+    415: ("UNSUPPORTED_MEDIA_TYPE", "Неправильний Content-Type."),
+}
+
 
 def error_response(status: int, code: str, message: str, details: list[dict[str, Any]] | None = None) -> JSONResponse:
     return JSONResponse(
@@ -79,12 +87,12 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error_handler(_: Request, exc: StarletteHTTPException) -> JSONResponse:
-        if exc.status_code == 404:
-            return error_response(404, "ROUTE_NOT_FOUND", "Невідомий API-шлях.")
-        if exc.status_code == 405:
-            return error_response(405, "METHOD_NOT_ALLOWED", "Метод не підтримується для цього шляху.")
+        known = _HTTP_ERRORS.get(exc.status_code)
+        if known is not None:
+            return error_response(exc.status_code, *known)
         if exc.status_code < 500:
-            return error_response(exc.status_code, "VALIDATION_FAILED", "Некоректний запит.")
+            # Невідомий 4xx: пара «статус + код» береться зі словника (api.md §11), а не вигадується.
+            return error_response(422, "VALIDATION_FAILED", "Некоректний запит.")
         logger.error("HTTP-помилка %s", exc.status_code)
         return error_response(500, "INTERNAL_ERROR", "Не вдалося виконати операцію.")
 
