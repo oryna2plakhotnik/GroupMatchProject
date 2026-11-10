@@ -1,6 +1,8 @@
 """Моделі SQLAlchemy за docs/architecture/data-model.md §2–§4.
 
-CHECK-обмеження дублюють міграції, щоб модель відповідала схемі; джерело схеми — міграції Alembic.
+Джерело схеми — міграції Alembic. Частину CHECK-обмежень модель повторює, але ck_source_files_slot,
+ck_source_files_state і ck_source_files_warnings_array (міграція 0003) визначені лише в міграціях:
+ORM-модель їх не дублює.
 `analysis_results` у першому епіку не створюється.
 """
 
