@@ -78,7 +78,8 @@ def meta(row: SessionRow) -> Meta:
 def run_read(db: Session, raw_session_id: str | None, action: Callable[[SessionRow], T]) -> tuple[T, Meta]:
     session_id = parse_session_id(raw_session_id)
     with db.begin():
-        row = load_active(db, session_id)
+        # FOR UPDATE: ревізія й дані читаються узгоджено, паралельна мутація не вклинюється між ними (без знімка).
+        row = load_active(db, session_id, for_update=True)
         value = action(row)
         touch(row)
     return value, meta(row)
