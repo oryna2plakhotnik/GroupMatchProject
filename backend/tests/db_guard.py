@@ -2,14 +2,17 @@
 
 Тести БД запускаються лише на окремій базі, назва якої починається з `test_` або закінчується на `_test`,
 і яка не збігається з DATABASE_URL за хостом, портом і назвою бази.
-Якщо DATABASE_URL немає в середовищі, береться з кореневого .env або з Settings.
+Якщо DATABASE_URL немає в середовищі, береться з кореневого .env або з типового
+значення в app/config.py (без імпорту модуля).
 """
+import ast
 from pathlib import Path
 from urllib.parse import urlsplit
 
 _LOOPBACK = {"localhost", "127.0.0.1", "::1"}
 _DEFAULT_PORT = 5432
 _ROOT_ENV = Path(__file__).resolve().parents[2] / ".env"
+_CONFIG_PY = Path(__file__).resolve().parents[1] / "app" / "config.py"
 
 
 class UnsafeTestDatabaseError(Exception):
@@ -42,11 +45,26 @@ def _dev_url_from_dotenv() -> str | None:
     return None
 
 
-def _dev_url_fallback() -> str | None:
-    """Якщо DATABASE_URL немає в середовищі процесу: .env, далі типове значення Settings."""
-    from app.config import Settings
+def _settings_default_url() -> str | None:
+    """Типове `database_url` із backend/app/config.py, прочитане з тексту файла.
 
-    return _dev_url_from_dotenv() or Settings.model_fields["database_url"].default
+    app.config не імпортується: модуль створює `settings = Settings()` під час імпорту, і до того, як
+    conftest.py підставить змінні середовища, налаштування застигли б із типовим портом.
+    """
+    try:
+        tree = ast.parse(_CONFIG_PY.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError):
+        return None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.target.id == "database_url":
+            if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                return node.value.value
+    return None
+
+
+def _dev_url_fallback() -> str | None:
+    """Якщо DATABASE_URL немає в середовищі процесу: .env, далі типове значення з config.py (без імпорту)."""
+    return _dev_url_from_dotenv() or _settings_default_url()
 
 
 def check_test_database_url(test_url: str | None, dev_url: str | None) -> None:
