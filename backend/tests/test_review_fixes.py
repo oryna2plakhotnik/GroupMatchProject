@@ -1,4 +1,5 @@
 """Виправлення за ШІ-рев'ю PR #8: ліміти запиту, обробник HTTPException, порядок перевірок, updated_at."""
+import hashlib
 import json
 import uuid
 
@@ -80,9 +81,9 @@ def test_upload_file_over_file_limit_is_reported_per_file(new_session, db, monke
     assert file["format"] == "PDF"
     assert r.json()["meta"]["inputRevision"] == 0
     with db.connect() as conn:
-        digest = conn.execute(text("SELECT content_hash FROM source_files WHERE session_id = :i"), {"i": s.id}).scalar_one()
-    import hashlib
-
+        digest = conn.execute(
+            text("SELECT content_hash FROM source_files WHERE session_id = :i"), {"i": s.id}
+        ).scalar_one()
     assert digest == hashlib.sha256(b"%PDF-1.4 " + b"x" * 10_000).hexdigest()
 
 
@@ -147,7 +148,10 @@ def test_http_exception_maps_only_to_dictionary_pairs(raised, status, code):
 def _expire(db, session_id: str) -> None:
     with db.begin() as conn:
         conn.execute(
-            text("UPDATE sessions SET last_activity_at = now() - interval '9 days', expires_at = now() - interval '1 day' WHERE id = :id"),
+            text(
+                "UPDATE sessions SET last_activity_at = now() - interval '9 days', "
+                "expires_at = now() - interval '1 day' WHERE id = :id"
+            ),
             {"id": session_id},
         )
 
