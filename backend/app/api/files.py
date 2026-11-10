@@ -44,7 +44,10 @@ class _LimitedRequest(Request):
 
 
 async def _read_upload(value: UploadFile) -> files.UploadedFile:
-    """Читає файл шматками: у пам'яті лишається не більше ліміту одного файлу, хеш і розмір рахуються по потоку."""
+    """Читає файл шматками: вміст одного файлу в пам'яті не перевищує 10 MiB, хеш і розмір рахуються по потоку.
+
+    Усі частини запиту читаються в пам'ять, тож разом вони можуть займати до 50 МіБ (ліміт запиту).
+    """
     digest = hashlib.sha256()
     kept = bytearray()
     size = 0
@@ -74,6 +77,7 @@ async def _read_multipart(request: Request) -> tuple[dict[str, str], dict[str, f
         raise
     except StarletteHTTPException as exc:
         # Starlette повідомляє про перевищення кількості частин як HTTP 400 з текстовою причиною.
+        # Увага: перевірка залежить від тексту повідомлення Starlette; після оновлення Starlette її треба переглянути.
         if str(exc.detail).startswith("Too many files"):
             raise ApiError(413, "PAYLOAD_TOO_LARGE", "Забагато файлів в одному запиті.") from None
         raise ApiError(400, "INVALID_MULTIPART", "Некоректний запит із файлами.") from None
