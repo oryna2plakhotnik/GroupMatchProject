@@ -900,6 +900,11 @@ Body:
 Для LECTURE groupIds = [].
 Для PRACTICE groupIds непорожній і належить дисципліні.
 
+Посилання на групу:
+
+- groupId, якого немає в сесії (невідомий або чужий): 404 RESOURCE_NOT_FOUND (розділ 2, «Доступ»: чужий ресурс не розкривається);
+- група існує в сесії, але належить іншій дисципліні: 422 VALIDATION_FAILED з `details[].code = INVALID_REFERENCE`.
+
 weeks непорожній, без повторів, кожен тиждень у межах 1..`period.effectiveWeekCount`.
 Тиждень поза межами: 422 VALIDATION_FAILED, `details[].code = OUT_OF_RANGE`, `path = /weeks/{index}`.
 endTime > startTime.
