@@ -1,18 +1,52 @@
 """Захист БД розробки від тестів (docs/epics/first-scenario.md §9, docs/dev/database.md §5).
 
 Тести БД запускаються лише на окремій базі, назва якої починається з `test_` або закінчується на `_test`,
-і яка не збігається з DATABASE_URL за хостом і назвою бази.
+і яка не збігається з DATABASE_URL за хостом, портом і назвою бази.
+Якщо DATABASE_URL немає в середовищі, береться з кореневого .env або з Settings.
 """
+from pathlib import Path
 from urllib.parse import urlsplit
+
+_LOOPBACK = {"localhost", "127.0.0.1", "::1"}
+_DEFAULT_PORT = 5432
+_ROOT_ENV = Path(__file__).resolve().parents[2] / ".env"
 
 
 class UnsafeTestDatabaseError(Exception):
     """TEST_DATABASE_URL не можна використовувати для тестів."""
 
 
-def _host_and_db(url: str) -> tuple[str, str]:
+def _endpoint(url: str) -> tuple[str, int, str]:
+    """(хост, порт, назва бази): регістр і кінцева крапка нормалізуються, localhost = 127.0.0.1 = ::1."""
     parts = urlsplit(url.strip())
-    return (parts.hostname or "").lower(), parts.path.lstrip("/")
+    host = (parts.hostname or "").lower().rstrip(".")
+    if host in _LOOPBACK:
+        host = "localhost"
+    try:
+        port = parts.port or _DEFAULT_PORT
+    except ValueError:
+        port = _DEFAULT_PORT
+    return host, port, parts.path.lstrip("/")
+
+
+def _dev_url_from_dotenv() -> str | None:
+    """DATABASE_URL із кореневого .env (значення ніде не виводиться)."""
+    try:
+        lines = _ROOT_ENV.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        key, sep, value = line.strip().partition("=")
+        if sep and key.strip() == "DATABASE_URL":
+            return value.strip().strip("'\"") or None
+    return None
+
+
+def _dev_url_fallback() -> str | None:
+    """Якщо DATABASE_URL немає в середовищі процесу: .env, далі типове значення Settings."""
+    from app.config import Settings
+
+    return _dev_url_from_dotenv() or Settings.model_fields["database_url"].default
 
 
 def check_test_database_url(test_url: str | None, dev_url: str | None) -> None:
@@ -20,12 +54,15 @@ def check_test_database_url(test_url: str | None, dev_url: str | None) -> None:
         raise UnsafeTestDatabaseError(
             "TEST_DATABASE_URL не задана. Вкажіть окрему тестову базу (docs/dev/database.md §2)."
         )
-    test_host, test_db = _host_and_db(test_url)
+    test_endpoint = _endpoint(test_url)
+    test_db = test_endpoint[2]
     if not (test_db.startswith("test_") or test_db.endswith("_test")):
         raise UnsafeTestDatabaseError(
             "Назва тестової бази має починатися з test_ або закінчуватися на _test."
         )
-    if dev_url and dev_url.strip() and (test_host, test_db) == _host_and_db(dev_url):
+    if not (dev_url and dev_url.strip()):
+        dev_url = _dev_url_fallback()
+    if dev_url and dev_url.strip() and test_endpoint == _endpoint(dev_url):
         raise UnsafeTestDatabaseError(
-            "TEST_DATABASE_URL вказує на ту саму базу, що й DATABASE_URL (хост і назва бази)."
+            "TEST_DATABASE_URL вказує на ту саму базу, що й DATABASE_URL (хост, порт і назва бази)."
         )
