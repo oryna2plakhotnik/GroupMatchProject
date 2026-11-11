@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 interface CardProps {
-  as?: "div" | "section" | "article";
+  as?: "div" | "section" | "article" | "li";
   /** Пунктирна рамка — для заглушок («Ще не реалізовано»). */
   dashed?: boolean;
   compact?: boolean;
