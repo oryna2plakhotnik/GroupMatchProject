@@ -143,6 +143,58 @@ def test_session_extended_by_in_flight_request_is_not_deleted(new_session, db, p
     assert _count(db, "sessions", s.id) == 1
 
 
+def test_real_request_holding_session_extends_it_and_wins_over_cleanup(new_session, db, purge, monkeypatch):
+    """Наскрізно через прикладний код: запит тримає блокування сесії, строк минає, очищення чекає;
+    запит продовжує строк (run_read: FOR UPDATE + touch), і сесія лишається.
+
+    Тест падає, якщо запит перестане брати блокування рядка сесії або продовжувати строк.
+    """
+    import app.services.sessions as sessions_service
+
+    s = new_session()
+    expires_at = datetime.now(UTC) + timedelta(seconds=1.5)
+    with db.begin() as conn:
+        conn.execute(
+            text("UPDATE sessions SET expires_at = :ea WHERE id = CAST(:id AS uuid)"), {"ea": expires_at, "id": s.id}
+        )
+
+    entered, release = threading.Event(), threading.Event()
+    original = sessions_service.load_input
+
+    def holding_load_input(*args, **kwargs):
+        result = original(*args, **kwargs)
+        entered.set()
+        assert release.wait(timeout=15), "тест не відпустив запит"
+        return result
+
+    monkeypatch.setattr(sessions_service, "load_input", holding_load_input)
+    out: dict = {}
+    request = threading.Thread(target=lambda: out.update(response=s.get("/session")))
+    cleaner = threading.Thread(target=lambda: out.update(deleted=purge()))
+
+    request.start()
+    assert entered.wait(timeout=10), "запит не дійшов до читання даних"
+    time.sleep(max(0.0, (expires_at - datetime.now(UTC)).total_seconds()) + 0.3)  # строк минув, запит ще тримає рядок
+    cleaner.start()
+    try:
+        assert _wait_until(lambda: _delete_is_waiting_for_lock(db)), "очищення не чекає на блокування запиту"
+    finally:
+        release.set()
+    request.join(timeout=10)
+    cleaner.join(timeout=10)
+
+    assert not request.is_alive()
+    assert not cleaner.is_alive()
+    assert out["response"].status_code == 200
+    assert out["deleted"] == 0
+    assert _count(db, "sessions", s.id) == 1
+    with db.connect() as conn:
+        extended = conn.execute(
+            text("SELECT expires_at FROM sessions WHERE id = CAST(:id AS uuid)"), {"id": s.id}
+        ).scalar_one()
+    assert extended > datetime.now(UTC) + timedelta(days=6)
+
+
 def test_log_contains_only_count_without_session_ids(new_session, db, purge, caplog):
     s = new_session()
     _expire(db, s.id)
