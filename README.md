@@ -27,9 +27,13 @@ README описує погоджений обсяг MVP. Точні бізнес
 
 ## Walking Skeleton: поточний стан і запуск
 
-Каркас містить лише інфраструктурне з’єднання **UI → API → PostgreSQL**: `GET /api/v1/health` (реальний `SELECT 1`), стартову сторінку з блоком перевірки зв’язку, SQLAlchemy + Alembic і початкову міграцію `sessions`. Парсинг, аналіз, календар, експорт та інші функції MVP **не реалізовано**; розділи в UI — заглушки з позначкою «Не реалізовано».
+Реалізовано позиції «Обов’язково» першого сценарію (`docs/epics/first-scenario.md`): анонімна сесія (`POST /sessions`, `GET /session`), імпорт ІНП (`POST /files`, `PUT /files/{id}` для файлу у стані FAILED), `GET /input`, ручне додавання груп і занять (`POST /disciplines/{id}/groups`, `POST /disciplines/{id}/lessons`), міграції `0001`–`0003`. UI: старт сесії → додавання ІНП → перелік дисциплін обраного семестру з формами груп і занять. Позиції «Бажано» та «Якщо лишиться час», розклади, підтвердження переліку, аналіз, календар і експорт **не реалізовано**.
 
 > Шлях health — `/api/v1/health`: за `docs/architecture/api.md` базовий префікс `/api/v1`.
+
+### Перевірки якості
+
+`npm run check` запускає ruff, mypy, pytest, ESLint, typecheck, збірку frontend і перевіряє, що `shared/` відповідає OpenAPI backend. Для тестів БД потрібна `TEST_DATABASE_URL` у `.env` (значення зі спеціальними символами беріть в одинарні лапки). CI — `.github/workflows/ci.yml`.
 
 ### Вимоги до середовища
 
@@ -66,6 +70,45 @@ npm run dev
 | Health | http://localhost:8000/api/v1/health (також через UI-проксі: http://localhost:5173/api/v1/health) |
 | OpenAPI / Swagger | http://localhost:8000/docs, схема — http://localhost:8000/openapi.json |
 
+### Як перевірити перший сценарій
+
+Ручна перевірка UI за `docs/epics/first-scenario.md` (§9).
+
+Передумови: одноразово `npm run setup`; у `.env` — `DATABASE_URL` (спільна dev-БД на Neon або локальна) і власна `TEST_DATABASE_URL` на базу `test_<ім'я>` (`docs/dev/database.md`). Міграції на спільну dev-БД застосовує лише їхній автор, решта перед `npm run dev` оновлює свою гілку, щоб міграція була в коді.
+
+1. `npm run dev` і відкрити http://localhost:5173.
+2. Створити сесію: обрати семестр на стартовій сторінці (кількість тижнів необов’язкова).
+3. Завантажити ІНП — текстовий PDF (еталон — `backend/tests/fixtures/inp_sample_2025_2026.pdf`).
+4. Переглянути перелік дисциплін обраного семестру.
+5. Додати вручну групу й заняття, зокрема перевірити некоректні тижні («чис.»).
+6. Перезавантажити сторінку, потім перезапустити backend: дані мають зберегтися.
+
+Автоматичні перевірки — `npm run check`.
+
+**Як переконатися, що дані збережені в БД.** Виконайте запити в Neon SQL Editor (гілка `dev`) або через `psql` (для локальної БД — `psql -h localhost -p 5433 -U groupmatch groupmatch`):
+
+```sql
+-- сесії: семестр, ревізія входу, строк дії
+SELECT left(id::text, 8) AS session, semester, week_count, input_revision, expires_at
+FROM sessions ORDER BY created_at DESC LIMIT 5;
+
+-- ручні групи й заняття (workspaces.changes)
+SELECT left(session_id::text, 8) AS session,
+       jsonb_array_length(changes->'manualGroups') AS manual_groups,
+       jsonb_array_length(changes->'manualLessons') AS manual_lessons,
+       updated_at
+FROM workspaces ORDER BY updated_at DESC LIMIT 5;
+
+-- імпортований ІНП: статус і кількість розпізнаних дисциплін
+SELECT left(session_id::text, 8) AS session, source_type, filename, status, generation,
+       jsonb_array_length(payload->'disciplines') AS disciplines
+FROM source_files ORDER BY created_at DESC LIMIT 5;
+```
+
+Після кроків 3–5 у `source_files` має бути один рядок `INP` зі статусом `PROCESSED` або `PROCESSED_WITH_WARNINGS` (ім'я файла — нейтральне «ІНП.pdf»), а в `workspaces` — додані групи й заняття; `input_revision` у `sessions` зростає з кожною зміною. Після перезапуску backend ті самі рядки лишаються. Повний `id` сесії є секретом доступу, тому запити показують лише його початок: не вставляйте повні ідентифікатори в чати, PR чи логи.
+
+**Що в цьому епіку не реалізовано:** розклади XLSX/DOCX і зіставлення, підтвердження переліку, аналіз і категорії, календар, HTML-звіт, очищення прострочених сесій (`docs/architecture/risks.md`).
+
 ### Перевірка
 
 ```bash
@@ -78,7 +121,7 @@ curl -i http://localhost:8000/api/v1/health
 
 ```bash
 psql -h localhost -p 5433 -U groupmatch groupmatch -c "SELECT version_num FROM alembic_version" -c "\d sessions"
-# version_num = 0001
+# version_num = 0003
 ```
 
 | Команда | Дія |

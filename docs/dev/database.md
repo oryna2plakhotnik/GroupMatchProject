@@ -49,7 +49,8 @@ curl http://localhost:8000/api/v1/health     # {"status":"ok","database":"ok"}
 
 ```sql
 SELECT version_num FROM alembic_version;
-SELECT * FROM sessions ORDER BY created_at DESC LIMIT 5;
+-- id сесії є секретом доступу: показуємо лише початок
+SELECT left(id::text, 8) AS session, semester, input_revision, expires_at FROM sessions ORDER BY created_at DESC LIMIT 5;
 ```
 
 ## 5. Тести
@@ -57,6 +58,8 @@ SELECT * FROM sessions ORDER BY created_at DESC LIMIT 5;
 - Тести БД виконуються лише на вашій `test_<ім'я>`. Нічого важливого в ній не зберігайте.
 - Тести, яким БД не потрібна (парсер, `domain/`), працюють завжди.
 - Тести БД відмовляються запускатися, якщо `TEST_DATABASE_URL` порожня, вказує на ту саму базу (хост і назва), що й `DATABASE_URL`, або назва бази не починається з `test_` і не закінчується на `_test` (`docs/epics/first-scenario.md` §9).
+
+Pytest запускають лише через `npm test` (або `npm run check`): `scripts/lib.sh` завантажує `.env`, зокрема `TEST_DATABASE_URL`. Прямий запуск `pytest` не підтримується: без цих змінних тести БД відмовляться запускатися. Захист порівнює хост (з нормалізацією регістру, кінцевої крапки та `localhost` = `127.0.0.1` = `::1`), порт і назву бази; якщо `DATABASE_URL` немає в середовищі процесу, його береться з кореневого `.env` або зі значення за замовчуванням у `Settings`. Обмеження: хости Neon із суфіксом `-pooler` не нормалізуються, тож прямий і пулерний хост однієї бази вважаються різними; від збігу з dev-базою в такому разі додатково захищає вимога назви `test_*`/`*_test`. Типове значення з `app/config.py` читається з тексту файла: якщо `database_url` там перестане бути рядковою константою, цей запасний варіант вимкнеться.
 
 ## 6. Mac без Neon (необов'язково)
 

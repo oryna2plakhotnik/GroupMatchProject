@@ -1,30 +1,118 @@
 import type { components } from "@groupmatch/shared/src/api";
 
-export type HealthDTO = components["schemas"]["HealthDTO"];
+type Schemas = components["schemas"];
+export type HealthDTO = Schemas["HealthDTO"];
+export type PeriodDTO = Schemas["PeriodDTO"];
+export type SessionStateDTO = Schemas["SessionStateDTO"];
+export type InputDTO = Schemas["InputDTO"];
+export type FileDTO = Schemas["FileDTO"];
+export type DisciplineDTO = Schemas["DisciplineDTO"];
+export type GroupDTO = Schemas["GroupDTO"];
+export type LessonDTO = Schemas["LessonDTO"];
+export type LessonCreateIn = Schemas["LessonCreateIn"];
+export type ErrorObject = Schemas["ErrorObject"];
+export type Meta = Schemas["Meta"];
+export type Semester = PeriodDTO["semester"];
 
 const API_URL = import.meta.env.VITE_API_URL ?? "";
+const SESSION_KEY = "groupmatch.sessionId";
 
+/** Помилка API: серверний ErrorObject (api.md §10) або клієнтська мережева помилка (api.md §13). */
 export class ApiError extends Error {
   constructor(
     message: string,
     readonly status?: number,
     readonly code?: string,
+    readonly details: ErrorObject["details"] = [],
   ) {
     super(message);
   }
 }
 
-export async function fetchHealth(): Promise<HealthDTO> {
+// Секрет сесії зберігається лише в localStorage (ADR-0005); дані сесії — на сервері.
+export const sessionStore = {
+  get: (): string | null => localStorage.getItem(SESSION_KEY),
+  set: (id: string) => localStorage.setItem(SESSION_KEY, id),
+  clear: () => localStorage.removeItem(SESSION_KEY),
+};
+
+/** Коди, після яких цю сесію відновити неможливо (api.md §2 «Доступ»). */
+export const LOST_SESSION_CODES = ["SESSION_EXPIRED", "SESSION_NOT_FOUND", "INVALID_SESSION_ID", "SESSION_REQUIRED"];
+
+interface RequestOptions {
+  method?: string;
+  body?: unknown;
+  form?: FormData;
+  revision?: number;
+}
+
+async function request<T>(path: string, { method = "GET", body, form, revision }: RequestOptions = {}): Promise<T> {
+  const headers: Record<string, string> = {};
+  const sessionId = sessionStore.get();
+  if (sessionId) headers["X-Session-ID"] = sessionId;
+  if (revision !== undefined) headers["If-Match"] = `"input-${revision}"`;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/api/v1/health`, { cache: "no-store" });
+    res = await fetch(`${API_URL}/api/v1${path}`, {
+      method,
+      headers,
+      body: form ?? (body !== undefined ? JSON.stringify(body) : undefined),
+      cache: "no-store",
+    });
   } catch {
-    throw new ApiError("API недоступний (мережева помилка).");
+    throw new ApiError("Сервер недоступний. Перевірте з’єднання й спробуйте ще раз.", undefined, "NETWORK_ERROR");
   }
-  const body = await res.json().catch(() => null);
+  const payload = await res.json().catch(() => null);
   if (!res.ok) {
-    const err = body?.error;
-    throw new ApiError(err?.message ?? `Помилка API (HTTP ${res.status}).`, res.status, err?.code);
+    const err = payload?.error as ErrorObject | undefined;
+    throw new ApiError(err?.message ?? `Помилка сервера (HTTP ${res.status}).`, res.status, err?.code, err?.details ?? []);
   }
-  return body as HealthDTO;
+  return payload as T;
 }
+
+export interface Envelope<T> {
+  data: T;
+  meta: Meta;
+}
+
+export async function fetchHealth(): Promise<HealthDTO> {
+  return request<HealthDTO>("/health");
+}
+
+export const api = {
+  createSession: (semester: Semester, weekCount?: number) =>
+    request<Envelope<Schemas["SessionCreatedDTO"]>>("/sessions", {
+      method: "POST",
+      body: weekCount === undefined ? { semester } : { semester, weekCount },
+    }),
+  getSession: () => request<Envelope<SessionStateDTO>>("/session"),
+  getInput: () => request<Envelope<InputDTO>>("/input"),
+  uploadInp: (file: File, revision: number) => {
+    const clientFileId = crypto.randomUUID();
+    const form = new FormData();
+    form.append("manifest", JSON.stringify([{ clientFileId, sourceType: "INP" }]));
+    form.append(`file_${clientFileId}`, file);
+    return request<Envelope<Schemas["FilesUploadedDTO"]>>("/files", { method: "POST", form, revision });
+  },
+  replaceFile: (fileId: string, file: File, generation: number, revision: number) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("expectedGeneration", String(generation));
+    form.append("acceptDependentChangesLoss", "false");
+    return request<Envelope<Schemas["FileReplacedDTO"]>>(`/files/${fileId}`, { method: "PUT", form, revision });
+  },
+  addGroup: (disciplineId: string, name: string, revision: number) =>
+    request<Envelope<Schemas["GroupCreatedDTO"]>>(`/disciplines/${disciplineId}/groups`, {
+      method: "POST",
+      body: { name },
+      revision,
+    }),
+  addLesson: (disciplineId: string, lesson: LessonCreateIn, revision: number) =>
+    request<Envelope<Schemas["LessonCreatedDTO"]>>(`/disciplines/${disciplineId}/lessons`, {
+      method: "POST",
+      body: lesson,
+      revision,
+    }),
+};

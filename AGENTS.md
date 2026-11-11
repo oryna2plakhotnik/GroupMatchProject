@@ -139,7 +139,7 @@ Frontend/tooling runtime: Node.js і npm — лише для розробки, �
 
 ## 4. Встановлення, запуск і перевірки
 
-Поточний етап — перший робочий сценарій (`docs/epics/first-scenario.md`). До його реалізації в коді є лише Walking Skeleton: `GET /api/v1/health`, міграція `sessions` і UI-заглушки; наявність решти перевіряй у репозиторії. Усі команди — з кореня репозиторію; на Windows лише з Git Bash (із PowerShell/cmd `bash` може запустити WSL).
+Поточний етап — перший робочий сценарій (`docs/epics/first-scenario.md`). Реалізовано позиції «Обов'язково»: сесія (`POST /sessions`, `GET /session`), імпорт ІНП (`POST /files`, `PUT /files/{id}` для FAILED), `GET /input`, ручні групи й заняття (`POST /disciplines/{id}/groups`, `/lessons`), міграції `0001`–`0003`, UI: старт сесії → ІНП → перелік дисциплін із формами. Позиції «Бажано» й «Якщо лишиться час» ще не реалізовані — перевіряй у репозиторії. Усі команди — з кореня репозиторію; на Windows лише з Git Bash (із PowerShell/cmd `bash` може запустити WSL).
 
 Середовище: Node.js ≥ 20 і npm (frontend та інструменти), Python ≥ 3.11 (backend), PostgreSQL 16 — локальний через скрипти (macOS/Linux, `brew install postgresql@16`) або Neon через `DATABASE_URL`.
 
@@ -147,15 +147,15 @@ Frontend/tooling runtime: Node.js і npm — лише для розробки, �
 | --- | --- | --- |
 | Підготовка (одноразово) | `npm run setup` | venv `backend/.venv` і залежності з `backend/pyproject.toml`, `npm install` (workspaces `frontend`, `shared`), генерація типів API, `.env` з `.env.example` |
 | Спільний запуск | `npm run dev` | Локальна БД (якщо `DATABASE_URL` → `localhost:5433`), міграції Alembic, backend `:8000`, frontend `:5173` |
-| Тести | `npm test` | pytest backend (`scripts/test-backend.sh`) і typecheck frontend |
+| Тести | `npm test` | pytest backend (`scripts/test-backend.sh`) і typecheck frontend. Тести БД — лише на `TEST_DATABASE_URL`; без неї вони падають із поясненням |
 | Збірка frontend | `npm run build` | typecheck і `vite build` |
 | Типи API | `npm run gen:api` | OpenAPI backend → `shared/openapi.json` → `shared/src/api.d.ts` |
 | Міграції | `npm run migrate` | `alembic upgrade head` у `backend/` |
 | Локальна БД | `npm run db:up` / `npm run db:down` | Запуск / зупинка PostgreSQL у `.pgdata/` (порт 5433) |
 
-Lint і CI додаються окремою роботою (`docs/epics/first-scenario-tasks.md`). Поки їх немає в `package.json`, `pyproject.toml` і `.github/`, не стверджуй, що їх запускали.
+Перевірки якості: `npm run check` — одна команда для backend (`ruff check`, `ruff format --check app migrations`, `mypy`, pytest) і frontend (ESLint, typecheck, збірка) та перевірки, що `shared/` відповідає OpenAPI backend. `npm run lint` — лише ESLint frontend. Конфігурації — `backend/pyproject.toml` (`[tool.ruff]`, `[tool.mypy]`) і `frontend/eslint.config.js`. Тести епіка не форматуються ruff. CI — `.github/workflows/ci.yml` (pull request і push у `main`); не стверджуй, що CI запускали, якщо це не було зроблено на GitHub.
 
-Налаштування — кореневий `.env` (шаблон `.env.example`, у Git не потрапляє): `DATABASE_URL` (схема `postgresql+psycopg://`), `CORS_ORIGINS`, `DB_HEALTH_TIMEOUT_SECONDS`. `DATABASE_URL` із середовища має пріоритет над `.env`. У frontend адреса API задається `VITE_API_URL`; у dev-режимі запити `/api` проксуються Vite на `:8000`.
+Налаштування — кореневий `.env` (шаблон `.env.example`, у Git не потрапляє): `DATABASE_URL` (схема `postgresql+psycopg://`), `TEST_DATABASE_URL` (окрема база `test_<ім'я>`, `docs/dev/database.md`), `CORS_ORIGINS`, `DB_HEALTH_TIMEOUT_SECONDS`. `DATABASE_URL` із середовища має пріоритет над `.env`. У frontend адреса API задається `VITE_API_URL`; у dev-режимі запити `/api` проксуються Vite на `:8000`.
 
 Alembic: `backend/alembic.ini`, міграції — `backend/migrations/versions/`. Після зміни API backend виконай `npm run gen:api` і закоміть оновлені `shared/openapi.json` та `shared/src/api.d.ts`.
 
