@@ -1,0 +1,64 @@
+import { useEffect, useRef, type ReactNode } from "react";
+import Button from "./Button";
+
+interface ConfirmDialogProps {
+  open: boolean;
+  title: string;
+  confirmLabel: string;
+  cancelLabel?: string;
+  tone?: "primary" | "danger";
+  onConfirm: () => void;
+  onCancel: () => void;
+  children: ReactNode;
+}
+
+/** Діалог підтвердження на нативному <dialog>: showModal дає фокус-пастку й Esc без залежностей. */
+export default function ConfirmDialog({
+  open,
+  title,
+  confirmLabel,
+  cancelLabel = "Скасувати",
+  tone = "primary",
+  onConfirm,
+  onCancel,
+  children,
+}: ConfirmDialogProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby="confirm-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        onCancel();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) onCancel();
+      }}
+      className="m-auto w-[480px] max-w-[calc(100%-32px)] rounded-card border border-line bg-white p-6 text-ink backdrop:bg-ink/40"
+    >
+      <div className="flex flex-col gap-4">
+        <h2 id="confirm-title" className="text-h2">
+          {title}
+        </h2>
+        <div className="text-body text-muted">{children}</div>
+        <div className="flex justify-end gap-3">
+          <Button variant="secondary" onClick={onCancel}>
+            {cancelLabel}
+          </Button>
+          <Button variant={tone === "danger" ? "danger" : "primary"} onClick={onConfirm}>
+            {confirmLabel}
+          </Button>
+        </div>
+      </div>
+    </dialog>
+  );
+}

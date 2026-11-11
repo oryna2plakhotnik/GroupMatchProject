@@ -1,0 +1,69 @@
+import type { ButtonHTMLAttributes } from "react";
+import Icon, { type IconName } from "./Icon";
+
+export type ButtonVariant = "primary" | "secondary" | "danger" | "link" | "onNavy";
+export type ButtonSize = "md" | "sm";
+
+interface StyleOptions {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  block?: boolean;
+}
+
+const BASE =
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-ctl border border-transparent font-semibold " +
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed";
+
+const DISABLED = "disabled:border-line disabled:bg-line disabled:text-[#7C86A6]";
+
+const VARIANTS: Record<ButtonVariant, string> = {
+  primary: `bg-accent text-white enabled:hover:bg-accent-hover ${DISABLED}`,
+  secondary: `border-line-strong bg-white text-ink enabled:hover:border-accent enabled:hover:bg-soft ${DISABLED}`,
+  danger: `border-err-bd bg-white text-err-fg enabled:hover:bg-err-bg ${DISABLED}`,
+  link: "rounded p-0 text-[13px] leading-5 text-accent hover:underline",
+  onNavy: "h-9 border-[#4A5C9A] px-[18px] text-[13px] leading-5 text-white hover:bg-[#1B2D75]",
+};
+
+const SIZES: Record<ButtonSize, string> = {
+  md: "h-10 px-[18px] text-[14px] leading-5",
+  sm: "h-8 px-3 text-[13px] leading-5",
+};
+
+/** Класи кнопки для елементів, що не є <button> (наприклад, <Link>). */
+export function buttonClass({ variant = "primary", size = "md", block = false }: StyleOptions = {}): string {
+  const sizing = variant === "link" || variant === "onNavy" ? "" : SIZES[size];
+  return [BASE, VARIANTS[variant], sizing, block ? "w-full" : ""].filter(Boolean).join(" ");
+}
+
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, StyleOptions {
+  loading?: boolean;
+  icon?: IconName;
+  iconRight?: IconName;
+}
+
+export default function Button({
+  variant = "primary",
+  size = "md",
+  block,
+  loading,
+  icon,
+  iconRight,
+  type = "button",
+  disabled,
+  className = "",
+  children,
+  ...rest
+}: ButtonProps) {
+  return (
+    <button
+      type={type}
+      disabled={disabled || loading}
+      className={`${buttonClass({ variant, size, block })} ${className}`.trim()}
+      {...rest}
+    >
+      {loading ? <Icon name="spinner" /> : icon && <Icon name={icon} />}
+      {children}
+      {iconRight && !loading && <Icon name={iconRight} />}
+    </button>
+  );
+}
