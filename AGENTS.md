@@ -139,7 +139,7 @@ Frontend/tooling runtime: Node.js і npm — лише для розробки, �
 
 ## 4. Встановлення, запуск і перевірки
 
-Поточний етап — перший робочий сценарій (`docs/epics/first-scenario.md`). Реалізовано позиції «Обов'язково»: сесія (`POST /sessions`, `GET /session`), імпорт ІНП (`POST /files`, `PUT /files/{id}` для FAILED), `GET /input`, ручні групи й заняття (`POST /disciplines/{id}/groups`, `/lessons`), міграції `0001`–`0003`, UI: старт сесії → ІНП → перелік дисциплін із формами. Позиції «Бажано» й «Якщо лишиться час» ще не реалізовані — перевіряй у репозиторії. Усі команди — з кореня репозиторію; на Windows лише з Git Bash (із PowerShell/cmd `bash` може запустити WSL).
+Поточний етап — перший робочий сценарій (`docs/epics/first-scenario.md`). Реалізовано позиції «Обов'язково»: сесія (`POST /sessions`, `GET /session`), імпорт ІНП (`POST /files`, `PUT /files/{id}` для FAILED), `GET /input`, ручні групи й заняття (`POST /disciplines/{id}/groups`, `/lessons`), міграції `0001`–`0003`, UI: старт сесії → ІНП → перелік дисциплін із формами. З «Бажано» реалізовано очищення прострочених сесій (ADR-0005; `SESSION_CLEANUP_ENABLED`, `SESSION_CLEANUP_INTERVAL_SECONDS`); решта «Бажано» й «Якщо лишиться час» ще не реалізовані — перевіряй у репозиторії. Усі команди — з кореня репозиторію; на Windows лише з Git Bash (із PowerShell/cmd `bash` може запустити WSL).
 
 Середовище: Node.js ≥ 20 і npm (frontend та інструменти), Python ≥ 3.11 (backend), PostgreSQL 16 — локальний через скрипти (macOS/Linux, `brew install postgresql@16`) або Neon через `DATABASE_URL`.
 
