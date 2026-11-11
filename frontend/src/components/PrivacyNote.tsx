@@ -1,9 +1,10 @@
+import Alert from "../ui/Alert";
+
 /** Правила обробки даних до першого завантаження (US-02, НП-7). */
 export default function PrivacyNote() {
   return (
-    <section className="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900">
-      <h2 className="font-semibold">Як обробляються ваші дані</h2>
-      <ul className="mt-2 list-disc space-y-1 pl-5">
+    <Alert tone="info" icon="lock" title="Як обробляються ваші дані">
+      <ul className="mt-1 list-disc space-y-1 pl-[18px]">
         <li>
           З ІНП зчитуються лише назви дисциплін, їхні семестри й типи — щоб показати перелік дисциплін обраного
           семестру.
@@ -16,6 +17,6 @@ export default function PrivacyNote() {
         </li>
         <li>Записатися на дисципліни потрібно самостійно в САЗ: сервіс не знає про вільні місця.</li>
       </ul>
-    </section>
+    </Alert>
   );
 }

@@ -1,7 +1,12 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type FileDTO } from "../api";
-import { FILE_STATUS_LABELS } from "../lib/labels";
+import { fileStatusView } from "../lib/status";
+import Alert from "../ui/Alert";
+import Button, { buttonClass } from "../ui/Button";
+import Card from "../ui/Card";
+import Icon from "../ui/Icon";
+import StatusChip from "../ui/StatusChip";
 import ErrorNote from "./ErrorNote";
 
 interface Props {
@@ -9,13 +14,6 @@ interface Props {
   revision: number;
   onChanged: () => void;
 }
-
-const STATUS_STYLES: Record<string, string> = {
-  PROCESSED: "bg-green-100 text-green-800",
-  PROCESSED_WITH_WARNINGS: "bg-amber-100 text-amber-900",
-  FAILED: "bg-red-100 text-red-800",
-  PROCESSING: "bg-slate-100 text-slate-700",
-};
 
 /** Додавання ІНП і заміна файлу, який не вдалося опрацювати (US-04, US-05.1). */
 export default function InpUpload({ file, revision, onChanged }: Props) {
@@ -38,63 +36,72 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
   const canUpload = !file || file.status === "FAILED";
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-      <h2 className="text-lg font-semibold">Індивідуальний навчальний план</h2>
+    <Card className="space-y-3.5">
+      <h2 className="text-h3">Індивідуальний навчальний план</h2>
 
       {file && (
-        <div className="mt-3 text-sm">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{shownName ?? file.filename}</span>
-            <span className={`rounded px-2 py-0.5 text-xs ${STATUS_STYLES[file.status]}`}>
-              {FILE_STATUS_LABELS[file.status]}
-            </span>
-          </div>
-          {file.error && (
-            <p className="mt-2 text-red-800">
-              Причина: {file.error.message} Замініть файл текстовим PDF ІНП з САЗ.
-            </p>
-          )}
-          {file.warnings.length > 0 && (
-            <ul className="mt-2 list-disc pl-5 text-amber-900">
-              {file.warnings.map((w, i) => (
-                <li key={i}>
-                  {w.message}
-                  {w.location ? ` (${w.location})` : ""}
-                </li>
-              ))}
-            </ul>
-          )}
+        <div className="flex flex-wrap items-center gap-3">
+          <Icon name="file" size={20} className="text-accent" />
+          <span className="font-semibold">{shownName ?? file.filename}</span>
+          <StatusChip view={fileStatusView(file.status)} />
         </div>
+      )}
+
+      {file?.error && (
+        <Alert tone="err" title="Причина">
+          {file.error.message} Замініть файл текстовим PDF ІНП з САЗ.
+        </Alert>
+      )}
+
+      {file && file.warnings.length > 0 && (
+        <Alert tone="warn" title="Під час опрацювання є попередження">
+          <ul className="mt-1 list-disc pl-[18px]">
+            {file.warnings.map((w, i) => (
+              <li key={i}>
+                {w.message}
+                {w.location ? ` (${w.location})` : ""}
+              </li>
+            ))}
+          </ul>
+        </Alert>
       )}
 
       {canUpload && (
         <form
-          className="mt-3 flex flex-wrap items-center gap-3"
+          className="flex flex-wrap items-center gap-4 rounded-card border border-dashed border-line-strong bg-soft p-5"
           onSubmit={(e) => {
             e.preventDefault();
             if (selected) mutation.mutate(selected);
           }}
         >
-          <input
-            type="file"
-            accept="application/pdf,.pdf"
-            aria-label="Файл ІНП (PDF)"
-            onChange={(e) => setSelected(e.target.files?.[0] ?? null)}
-            className="text-sm"
-          />
-          <button
-            type="submit"
-            disabled={!selected || mutation.isPending}
-            className="rounded bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700 disabled:opacity-50"
+          <Icon name="upload" size={20} className="text-accent" />
+          <div className="min-w-0 flex-1 basis-60">
+            <p className="break-words text-small font-semibold">
+              {selected ? selected.name : file ? "Замініть файл" : "Оберіть PDF з експорту САЗ"}
+            </p>
+            <p className="text-small text-muted">
+              Лише текстовий PDF з експорту САЗ. Скани й фото не підтримуються. Розклади (XLSX, DOCX) — у наступній
+              версії.
+            </p>
+          </div>
+          <label
+            className={`${buttonClass({ variant: "secondary" })} cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
           >
+            Обрати файл
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              aria-label="Файл ІНП (PDF)"
+              className="sr-only"
+              onChange={(e) => setSelected(e.target.files?.[0] ?? null)}
+            />
+          </label>
+          <Button type="submit" disabled={!selected} loading={mutation.isPending}>
             {mutation.isPending ? "Обробляємо…" : file ? "Замінити файл" : "Додати ІНП"}
-          </button>
-          <p className="w-full text-xs text-slate-500">
-            Текстовий PDF з експорту САЗ. Скани й фото не підтримуються. Розклади (XLSX, DOCX) — у наступній версії.
-          </p>
+          </Button>
         </form>
       )}
       <ErrorNote error={mutation.error} />
-    </section>
+    </Card>
   );
 }
