@@ -61,3 +61,6 @@ export const dataCompleteView = (complete: boolean): StatusView =>
     : { tone: "warn", icon: "alert", label: "Дані неповні" };
 
 export const MANUAL_VIEW: StatusView = { tone: "man", icon: "pencil", label: "Додано вручну" };
+
+/** ІНП опрацьовано (з попередженнями чи без): можна переходити до перевірки даних. */
+export const isInpReady = (status: string | undefined) => status === "PROCESSED" || status === "PROCESSED_WITH_WARNINGS";

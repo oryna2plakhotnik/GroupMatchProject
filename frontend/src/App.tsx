@@ -1,23 +1,21 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-import PlanPage from "./pages/PlanPage";
+import Layout from "./Layout";
+import AddDataPage from "./pages/AddDataPage";
+import CheckPage from "./pages/CheckPage";
 import StartPage from "./pages/StartPage";
 
 export default function App() {
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <main className="mx-auto max-w-4xl space-y-6 px-4 py-8">
-        <header>
-          <h1 className="text-3xl font-bold">GroupMatch</h1>
-          <p className="mt-1 text-slate-700">
-            Підготовка вибору навчальних груп за ІНП. Запис у САЗ студент виконує самостійно.
-          </p>
-        </header>
-        <Routes>
-          <Route path="/" element={<StartPage />} />
-          <Route path="/plan" element={<PlanPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </main>
-    </div>
+    <Routes>
+      <Route element={<Layout />}>
+        <Route path="/" element={<StartPage />} />
+        {/* Крок 1 — додавання даних, крок 2 — перевірка даних (покроковий індикатор). */}
+        <Route path="/add" element={<AddDataPage />} />
+        <Route path="/check" element={<CheckPage />} />
+        {/* Раніше обидва кроки були однією сторінкою /plan. */}
+        <Route path="/plan" element={<Navigate to="/check" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
   );
 }
