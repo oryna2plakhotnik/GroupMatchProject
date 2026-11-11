@@ -32,6 +32,29 @@ def _count(db, table: str, session_id: str) -> int:
         ).scalar_one()
 
 
+def _wait_until(condition, timeout: float = 8.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if condition():
+            return True
+        time.sleep(0.1)
+    return condition()
+
+
+def _delete_is_waiting_for_lock(db) -> bool:
+    """Чи є в БД запит DELETE FROM sessions, що чекає на блокування (pg_stat_activity, той самий користувач БД)."""
+    with db.connect() as conn:
+        return (
+            conn.execute(
+                text(
+                    "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() "
+                    "AND pid <> pg_backend_pid() AND wait_event_type = 'Lock' AND query LIKE 'DELETE FROM sessions%'"
+                )
+            ).first()
+            is not None
+        )
+
+
 @pytest.fixture
 def purge(db):
     """Виклик очищення з власною сесією SQLAlchemy, як у застосунку."""
@@ -104,8 +127,8 @@ def test_session_extended_by_in_flight_request_is_not_deleted(new_session, db, p
     with db.connect() as conn, conn.begin():
         conn.execute(text("SELECT 1 FROM sessions WHERE id = CAST(:id AS uuid) FOR UPDATE"), {"id": s.id})
         cleaner.start()
-        cleaner.join(timeout=1.0)
-        assert cleaner.is_alive(), "очищення не чекало на блокування рядка сесії"
+        assert _wait_until(lambda: _delete_is_waiting_for_lock(db)), "DELETE не чекає на блокування рядка сесії"
+        assert cleaner.is_alive()
         conn.execute(
             text(
                 "UPDATE sessions SET last_activity_at = now(), expires_at = now() + interval '7 days' "
@@ -129,15 +152,6 @@ def test_log_contains_only_count_without_session_ids(new_session, db, purge, cap
 
     assert any("1" in record.getMessage() for record in caplog.records)
     assert s.id not in caplog.text
-
-
-def _wait_until(condition, timeout: float = 8.0) -> bool:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if condition():
-            return True
-        time.sleep(0.1)
-    return condition()
 
 
 def test_startup_purges_expired_sessions_without_blocking_startup(new_session, db, monkeypatch):
@@ -179,7 +193,7 @@ def test_background_task_purges_periodically_while_process_runs(new_session, db,
         assert _wait_until(lambda: _count(db, "sessions", s.id) == 0)
 
 
-def test_cleanup_failure_does_not_break_startup_and_logs_only_exception_type(monkeypatch, caplog):
+def test_cleanup_failure_does_not_break_startup_and_logs_only_exception_type(db, monkeypatch, caplog):
     import app.services.cleanup as cleanup
     from app.config import settings
     from app.main import app

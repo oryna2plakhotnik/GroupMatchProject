@@ -13,12 +13,14 @@ from sqlalchemy.orm import Session
 from app.repositories.sessions import delete_expired_sessions
 from app.services.access import now
 
-logger = logging.getLogger(__name__)
+# Логер Uvicorn: сервер сам налаштовує його вивід (INFO видно), тож глобальний логер застосунку не змінюється.
+logger = logging.getLogger("uvicorn.error")
 
 
 def purge_expired_sessions(db: Session, moment: datetime | None = None) -> int:
     """Видаляє прострочені на `moment` (за замовчуванням — зараз) сесії в одній транзакції; повертає їх кількість."""
     with db.begin():
         deleted = delete_expired_sessions(db, moment or now())
-    logger.info("Очищення прострочених сесій: видалено %d", deleted)
+    if deleted:
+        logger.info("Очищення прострочених сесій: видалено %d", deleted)
     return deleted

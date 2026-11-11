@@ -17,12 +17,6 @@ from app.services.health import DatabaseUnavailable
 
 logger = logging.getLogger(__name__)
 
-# Повідомлення застосунку рівня INFO (зокрема кількість видалених сесій) мають бути видимі в журналі Uvicorn.
-_app_logger = logging.getLogger("app")
-if not _app_logger.handlers:
-    _app_logger.setLevel(logging.INFO)
-    _app_logger.addHandler(logging.StreamHandler())
-
 
 def _purge_once() -> None:
     with SessionLocal() as db:
