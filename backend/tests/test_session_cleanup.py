@@ -1,0 +1,199 @@
+"""Очищення прострочених сесій (ADR-0005, data-model.md §11; епік: позиція «Бажано»).
+
+Прострочена сесія видаляється разом із workspaces і source_files (CASCADE) при запуску backend і періодично.
+Тести БД працюють лише на TEST_DATABASE_URL.
+"""
+import logging
+import threading
+import time
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+
+
+def _expire(db, session_id: str, expires_at: datetime | None = None) -> datetime:
+    """Робить сесію простроченою (з урахуванням CHECK expires_at > last_activity_at)."""
+    expires_at = expires_at or datetime.now(UTC) - timedelta(hours=1)
+    with db.begin() as conn:
+        conn.execute(
+            text("UPDATE sessions SET last_activity_at = :la, expires_at = :ea WHERE id = CAST(:id AS uuid)"),
+            {"la": expires_at - timedelta(days=7), "ea": expires_at, "id": session_id},
+        )
+    return expires_at
+
+
+def _count(db, table: str, session_id: str) -> int:
+    column = "id" if table == "sessions" else "session_id"
+    with db.connect() as conn:
+        return conn.execute(
+            text(f"SELECT count(*) FROM {table} WHERE {column} = CAST(:id AS uuid)"), {"id": session_id}
+        ).scalar_one()
+
+
+@pytest.fixture
+def purge(db):
+    """Виклик очищення з власною сесією SQLAlchemy, як у застосунку."""
+    from app.services.cleanup import purge_expired_sessions
+
+    from app.db.session import SessionLocal
+
+    def run(moment: datetime | None = None) -> int:
+        with SessionLocal() as session:
+            return purge_expired_sessions(session, moment)
+
+    return run
+
+
+def test_expired_session_is_deleted_with_its_data(session_with_inp, db, purge):
+    s = session_with_inp()
+    assert _count(db, "workspaces", s.id) == 1
+    assert _count(db, "source_files", s.id) == 1
+    _expire(db, s.id)
+
+    assert purge() == 1
+
+    assert _count(db, "sessions", s.id) == 0
+    assert _count(db, "workspaces", s.id) == 0
+    assert _count(db, "source_files", s.id) == 0
+
+
+def test_active_session_is_kept_and_only_expired_are_counted(session_with_inp, new_session, db, purge):
+    active = session_with_inp()
+    expired = new_session()
+    _expire(db, expired.id)
+
+    assert purge() == 1
+
+    assert _count(db, "sessions", active.id) == 1
+    assert _count(db, "workspaces", active.id) == 1
+    assert _count(db, "source_files", active.id) == 1
+    assert _count(db, "sessions", expired.id) == 0
+
+
+def test_session_expiring_exactly_now_is_deleted_and_repeat_is_idempotent(new_session, db, purge):
+    """Межа збігається з перевіркою доступу `expires_at <= now`: сесія видаляється, коли стає недоступною."""
+    s = new_session()
+    moment = datetime.now(UTC)
+    _expire(db, s.id, expires_at=moment)
+
+    assert purge(moment - timedelta(seconds=1)) == 0
+    assert _count(db, "sessions", s.id) == 1
+    assert purge(moment) == 1
+    assert purge(moment) == 0
+
+
+def test_deleted_session_gives_session_not_found(new_session, db, purge):
+    s = new_session()
+    _expire(db, s.id)
+    purge()
+
+    response = s.get("/input")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "SESSION_NOT_FOUND"
+
+
+def test_session_extended_by_in_flight_request_is_not_deleted(new_session, db, purge):
+    """Запит, що тримає рядок сесії й продовжує строк, виграє: очищення чекає і не видаляє продовжену сесію."""
+    s = new_session()
+    _expire(db, s.id)
+    result: dict = {}
+    cleaner = threading.Thread(target=lambda: result.update(deleted=purge()))
+
+    with db.connect() as conn, conn.begin():
+        conn.execute(text("SELECT 1 FROM sessions WHERE id = CAST(:id AS uuid) FOR UPDATE"), {"id": s.id})
+        cleaner.start()
+        cleaner.join(timeout=1.0)
+        assert cleaner.is_alive(), "очищення не чекало на блокування рядка сесії"
+        conn.execute(
+            text(
+                "UPDATE sessions SET last_activity_at = now(), expires_at = now() + interval '7 days' "
+                "WHERE id = CAST(:id AS uuid)"
+            ),
+            {"id": s.id},
+        )
+
+    cleaner.join(timeout=10)
+    assert not cleaner.is_alive()
+    assert result["deleted"] == 0
+    assert _count(db, "sessions", s.id) == 1
+
+
+def test_log_contains_only_count_without_session_ids(new_session, db, purge, caplog):
+    s = new_session()
+    _expire(db, s.id)
+    caplog.set_level(logging.INFO)
+
+    purge()
+
+    assert any("1" in record.getMessage() for record in caplog.records)
+    assert s.id not in caplog.text
+
+
+def test_startup_purges_expired_sessions(new_session, db, monkeypatch):
+    from app.config import settings
+    from app.main import app
+
+    s = new_session()
+    _expire(db, s.id)
+    monkeypatch.setattr(settings, "session_cleanup_enabled", True)
+
+    with TestClient(app):
+        pass
+
+    assert _count(db, "sessions", s.id) == 0
+
+
+def test_startup_does_not_purge_when_cleanup_is_disabled(new_session, db, monkeypatch):
+    from app.config import settings
+    from app.main import app
+
+    s = new_session()
+    _expire(db, s.id)
+    monkeypatch.setattr(settings, "session_cleanup_enabled", False)
+
+    with TestClient(app):
+        pass
+
+    assert _count(db, "sessions", s.id) == 1
+
+
+def test_background_task_purges_periodically_while_process_runs(new_session, db, monkeypatch):
+    from app.config import settings
+    from app.main import app
+
+    monkeypatch.setattr(settings, "session_cleanup_enabled", True)
+    monkeypatch.setattr(settings, "session_cleanup_interval_seconds", 1)
+
+    with TestClient(app):
+        s = new_session()
+        _expire(db, s.id)  # прострочується вже після старту: його має прибрати фонова задача
+        deadline = time.monotonic() + 8
+        while _count(db, "sessions", s.id) and time.monotonic() < deadline:
+            time.sleep(0.2)
+
+    assert _count(db, "sessions", s.id) == 0
+
+
+def test_cleanup_failure_does_not_break_startup_and_logs_only_exception_type(monkeypatch, caplog):
+    import app.services.cleanup as cleanup
+
+    from app.config import settings
+    from app.main import app
+
+    def boom(*_args, **_kwargs):
+        raise RuntimeError("secret-detail postgresql://user:password@host/db")
+
+    monkeypatch.setattr(cleanup, "delete_expired_sessions", boom)
+    monkeypatch.setattr(settings, "session_cleanup_enabled", True)
+    caplog.set_level(logging.ERROR)
+
+    with TestClient(app) as client:
+        response = client.get("/api/v1/health")
+
+    assert response.status_code == 200
+    assert "RuntimeError" in caplog.text
+    assert "secret-detail" not in caplog.text
+    assert "password" not in caplog.text
