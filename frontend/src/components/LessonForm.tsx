@@ -93,7 +93,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
         <p className="text-small text-muted">Лекція обов’язкова для всіх груп дисципліни.</p>
       )}
 
-      <div className="grid items-start gap-4 md:grid-cols-[180px_130px_130px_220px_minmax(0,1fr)]">
+      <div className="grid items-start gap-4 md:grid-cols-[180px_130px_130px_220px]">
         <Field label="День" htmlFor={`${uid}-day`}>
           <Select id={`${uid}-day`} value={day} onChange={(e) => setDay(Number(e.target.value))}>
             {DAY_LABELS.slice(1).map((label, i) => (

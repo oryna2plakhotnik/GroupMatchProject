@@ -10,7 +10,8 @@ interface StepperProps {
 
 /**
  * Покроковий індикатор: на desktop — п'ять кіл зі з'єднувачами, на mobile — компактний «Крок N з 5».
- * Кроки відповідають User Journey (крок 4 «Налаштування» поза MVP, тому окремого кроку для нього немає).
+ * Відповідність User Journey — у AGENTS.md §1: підписи скорочені, а «Крок N з 5» — лічильник етапів
+ * інтерфейсу, не нумерація User Journey (крок 4 «Налаштування» поза MVP).
  */
 export default function Stepper({ current }: StepperProps) {
   const name = STEPS[current - 1];

@@ -14,13 +14,14 @@ export default function HealthCheck() {
 
   return (
     <Card dashed className="space-y-3">
-      <div className="flex items-center justify-between gap-3" aria-live="polite">
+      <div className="flex items-center justify-between gap-3">
         <h2 className="text-h3">Перевірка зв’язку UI → API → БД (dev)</h2>
         <Button variant="secondary" size="sm" onClick={() => refetch()} disabled={isFetching}>
           Перевірити знову
         </Button>
       </div>
 
+      <div aria-live="polite" className="space-y-3">
       {isPending && <p className="text-small text-muted">Перевіряємо з’єднання…</p>}
 
       {data && (
@@ -39,6 +40,7 @@ export default function HealthCheck() {
           </Alert>
         </div>
       )}
+      </div>
     </Card>
   );
 }

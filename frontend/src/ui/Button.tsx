@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from "react";
 import Icon, { type IconName } from "./Icon";
 
-export type ButtonVariant = "primary" | "secondary" | "danger" | "link" | "onNavy";
+export type ButtonVariant = "primary" | "secondary" | "link" | "onNavy";
 export type ButtonSize = "md" | "sm";
 
 interface StyleOptions {
@@ -20,7 +20,6 @@ const VARIANTS: Record<ButtonVariant, string> = {
   // Колір межі задає сам варіант (border-transparent у спільній базі перебивав би border-line-strong тощо).
   primary: `border-transparent bg-accent text-white enabled:hover:bg-accent-hover ${DISABLED}`,
   secondary: `border-line-strong bg-white text-ink enabled:hover:border-accent enabled:hover:bg-soft ${DISABLED}`,
-  danger: `border-err-bd bg-white text-err-fg enabled:hover:bg-err-bg ${DISABLED}`,
   link: "rounded border-transparent p-0 text-[13px] leading-5 text-accent hover:underline",
   onNavy: "h-9 border-[#4A5C9A] px-[18px] text-[13px] leading-5 text-white hover:bg-[#1B2D75]",
 };

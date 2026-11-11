@@ -6,7 +6,6 @@ interface ConfirmDialogProps {
   title: string;
   confirmLabel: string;
   cancelLabel?: string;
-  tone?: "primary" | "danger";
   onConfirm: () => void;
   onCancel: () => void;
   children: ReactNode;
@@ -18,7 +17,6 @@ export default function ConfirmDialog({
   title,
   confirmLabel,
   cancelLabel = "Скасувати",
-  tone = "primary",
   onConfirm,
   onCancel,
   children,
@@ -43,9 +41,10 @@ export default function ConfirmDialog({
       onClick={(e) => {
         if (e.target === ref.current) onCancel();
       }}
-      className="m-auto w-[480px] max-w-[calc(100%-32px)] rounded-card border border-line bg-white p-6 text-ink backdrop:bg-ink/40"
+      // Відступ — на внутрішньому блоці: клік у padding самого <dialog> інакше вважався б кліком по фону й закривав діалог.
+      className="m-auto w-[480px] max-w-[calc(100%-32px)] rounded-card border border-line bg-white p-0 text-ink backdrop:bg-ink/40"
     >
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 p-6">
         <h2 id="confirm-title" className="text-h2">
           {title}
         </h2>
@@ -54,7 +53,7 @@ export default function ConfirmDialog({
           <Button variant="secondary" onClick={onCancel}>
             {cancelLabel}
           </Button>
-          <Button variant={tone === "danger" ? "danger" : "primary"} onClick={onConfirm}>
+          <Button onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </div>

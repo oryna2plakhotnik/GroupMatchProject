@@ -11,10 +11,11 @@ import Card from "../ui/Card";
 import { Field, Input, Select } from "../ui/Field";
 import Icon from "../ui/Icon";
 
-const DOES = [
-  "Збирає ІНП і розклади в одному місці",
-  "Показує накладки й допустимі альтернативи",
-  "Зберігає результат як HTML-звіт",
+// Призначення сервісу, а не перелік готових функцій: розклади, аналіз і звіт ще не реалізовані.
+const PURPOSE = [
+  "Збирати ІНП і розклади в одному місці",
+  "Показувати накладки й допустимі альтернативи",
+  "Зберігати результат як HTML-звіт",
 ];
 const DOES_NOT = [
   "Не записує на дисципліни: записуєтеся самі в САЗ",
@@ -69,8 +70,8 @@ export default function StartPage() {
             Перевірте накладки між групами до запису в САЗ
           </h1>
           <p className="max-w-[560px] text-body text-muted">
-            Додайте свій ІНП і розклади. Сервіс об’єднає їх, покаже всі заняття в одному календарі та пояснить, які групи
-            сумісні й від чого залежать заміни.
+            Додайте свій ІНП і перевірте розпізнані дисципліни. Згодом сервіс об’єднає їх із розкладами, покаже всі
+            заняття в одному календарі та пояснить, які групи сумісні й від чого залежать заміни.
           </p>
         </div>
 
@@ -124,15 +125,19 @@ export default function StartPage() {
         <div className="space-y-4 md:col-start-1 md:row-start-2">
           <div className="grid gap-4 md:grid-cols-2">
             <Card className="space-y-2.5">
-              <h2 className="text-h3">Що робить сервіс</h2>
+              <h2 className="text-h3">Для чого призначений сервіс</h2>
               <ul className="space-y-2 text-small">
-                {DOES.map((item) => (
+                {PURPOSE.map((item) => (
                   <li key={item} className="flex gap-2">
-                    <Icon name="check-circle" className="mt-0.5 text-ok-fg" />
+                    <Icon name="arrow-right" className="mt-0.5 text-accent" />
                     {item}
                   </li>
                 ))}
               </ul>
+              <p className="flex gap-2 pt-1 text-small font-medium text-info-fg">
+                <Icon name="info" className="mt-0.5" />
+                Поки доступно: імпорт ІНП і ручне додавання груп
+              </p>
             </Card>
             <Card className="space-y-2.5">
               <h2 className="text-h3">Чого сервіс не робить</h2>

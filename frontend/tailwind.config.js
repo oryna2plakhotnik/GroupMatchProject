@@ -10,7 +10,8 @@ export default {
         ink: "#14204A",
         muted: "#5A6585",
         line: "#DCE2F0",
-        "line-strong": "#B9C3E0",
+        // Межі полів, чекбоксів і кіл кроків: контраст ≥3:1 на білому й на soft (WCAG 1.4.11).
+        "line-strong": "#8390B8",
         bar: "#DCE6FA",
         "bar-bd": "#C3D3F4",
         "bar-fg": "#1F2F66",

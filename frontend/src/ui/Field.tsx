@@ -30,7 +30,7 @@ export function Field({ label, htmlFor, hint, error, children }: FieldProps) {
 }
 
 const CONTROL =
-  "h-10 w-full rounded-ctl border bg-white px-3 text-body placeholder:text-[#7C86A6] " +
+  "h-10 w-full rounded-ctl border bg-white px-3 text-body placeholder:text-[#6B7597] " +
   "focus:border-accent focus:outline focus:outline-2 focus:outline-halo disabled:bg-page disabled:text-[#8A94B3]";
 
 const controlClass = (invalid?: boolean) => `${CONTROL} ${invalid ? "border-err-line" : "border-line-strong"}`;
