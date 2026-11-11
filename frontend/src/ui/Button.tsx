@@ -11,16 +11,17 @@ interface StyleOptions {
 }
 
 const BASE =
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-ctl border border-transparent font-semibold " +
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-ctl border font-semibold " +
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed";
 
 const DISABLED = "disabled:border-line disabled:bg-line disabled:text-[#7C86A6]";
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: `bg-accent text-white enabled:hover:bg-accent-hover ${DISABLED}`,
+  // Колір межі задає сам варіант (border-transparent у спільній базі перебивав би border-line-strong тощо).
+  primary: `border-transparent bg-accent text-white enabled:hover:bg-accent-hover ${DISABLED}`,
   secondary: `border-line-strong bg-white text-ink enabled:hover:border-accent enabled:hover:bg-soft ${DISABLED}`,
   danger: `border-err-bd bg-white text-err-fg enabled:hover:bg-err-bg ${DISABLED}`,
-  link: "rounded p-0 text-[13px] leading-5 text-accent hover:underline",
+  link: "rounded border-transparent p-0 text-[13px] leading-5 text-accent hover:underline",
   onNavy: "h-9 border-[#4A5C9A] px-[18px] text-[13px] leading-5 text-white hover:bg-[#1B2D75]",
 };
 

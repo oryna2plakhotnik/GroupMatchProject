@@ -112,6 +112,8 @@ export default function DisciplineCard({ discipline, groups, lessons, revision, 
             );
           })}
         </ul>
+      ) : discipline.status === "NO_SCHEDULED_CLASSES" ? (
+        <p className="text-small text-muted">Регулярних занять немає: вибір групи не потрібен.</p>
       ) : (
         <p className="text-small text-muted">
           Груп і занять ще немає. Розклади додаються в наступній версії — поки що додайте їх вручну.

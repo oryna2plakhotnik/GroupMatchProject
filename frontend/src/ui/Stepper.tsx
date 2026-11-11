@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Icon from "./Icon";
 
 export const STEPS = ["Додавання даних", "Перевірка даних", "Аналіз", "Оцінка", "Збереження звіту"] as const;
@@ -18,7 +19,7 @@ export default function Stepper({ current }: StepperProps) {
   return (
     <>
       <nav aria-label="Кроки роботи" className="hidden rounded-card border border-line bg-white px-6 py-4 md:block">
-        <ol className="flex items-center">
+        <ol className="flex items-center gap-4">
           {STEPS.map((label, i) => {
             const n = i + 1;
             const state = n < current ? "done" : n === current ? "cur" : "todo";
@@ -33,24 +34,30 @@ export default function Stepper({ current }: StepperProps) {
               todo: "font-medium text-muted",
             }[state];
             return (
-              <li
-                key={label}
-                aria-current={state === "cur" ? "step" : undefined}
-                className={`flex items-center gap-2.5 whitespace-nowrap text-[14px] leading-5 ${n < STEPS.length ? "flex-1" : ""}`}
-              >
-                <span
-                  className={`inline-grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 text-[13px] font-semibold leading-none ${dot}`}
+              <Fragment key={label}>
+                <li
+                  aria-current={state === "cur" ? "step" : undefined}
+                  className="flex items-center gap-2.5 whitespace-nowrap text-[14px] leading-5"
                 >
-                  {state === "done" ? <Icon name="check" size={14} /> : n}
-                </span>
-                <span className={text}>
-                  {label}
-                  {state === "done" && <span className="sr-only"> (пройдено)</span>}
-                </span>
+                  <span
+                    className={`inline-grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 text-[13px] font-semibold leading-none ${dot}`}
+                  >
+                    {state === "done" ? <Icon name="check" size={14} /> : n}
+                  </span>
+                  <span className={text}>
+                    {label}
+                    {state === "done" && <span className="sr-only"> (пройдено)</span>}
+                  </span>
+                </li>
+                {/* З'єднувачі однакової довжини: окремі гнучкі елементи між кроками, а не частина підпису. */}
                 {n < STEPS.length && (
-                  <span aria-hidden="true" className={`mx-4 h-0.5 min-w-4 flex-1 ${n < current ? "bg-accent" : "bg-line"}`} />
+                  <li
+                    aria-hidden="true"
+                    role="presentation"
+                    className={`h-0.5 min-w-4 flex-1 ${n < current ? "bg-accent" : "bg-line"}`}
+                  />
                 )}
-              </li>
+              </Fragment>
             );
           })}
         </ol>
