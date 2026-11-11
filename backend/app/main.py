@@ -37,9 +37,11 @@ async def _purge_safely() -> None:
 
 
 async def _cleanup_loop() -> None:
+    # Перше очищення — одразу після запуску процесу, але поза lifespan: недоступна або «прокидається» БД (Neon)
+    # не затримує прийом запитів і не сповільнює перезапуски `uvicorn --reload`.
     while True:
-        await asyncio.sleep(settings.session_cleanup_interval_seconds)
         await _purge_safely()
+        await asyncio.sleep(settings.session_cleanup_interval_seconds)
 
 
 @asynccontextmanager
@@ -47,7 +49,6 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Очищення прострочених сесій при запуску й періодично, поки процес працює (ADR-0005)."""
     task: asyncio.Task[None] | None = None
     if settings.session_cleanup_enabled:
-        await _purge_safely()
         task = asyncio.create_task(_cleanup_loop())
     try:
         yield

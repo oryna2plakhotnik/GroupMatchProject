@@ -131,7 +131,16 @@ def test_log_contains_only_count_without_session_ids(new_session, db, purge, cap
     assert s.id not in caplog.text
 
 
-def test_startup_purges_expired_sessions(new_session, db, monkeypatch):
+def _wait_until(condition, timeout: float = 8.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if condition():
+            return True
+        time.sleep(0.1)
+    return condition()
+
+
+def test_startup_purges_expired_sessions_without_blocking_startup(new_session, db, monkeypatch):
     from app.config import settings
     from app.main import app
 
@@ -140,9 +149,7 @@ def test_startup_purges_expired_sessions(new_session, db, monkeypatch):
     monkeypatch.setattr(settings, "session_cleanup_enabled", True)
 
     with TestClient(app):
-        pass
-
-    assert _count(db, "sessions", s.id) == 0
+        assert _wait_until(lambda: _count(db, "sessions", s.id) == 0)
 
 
 def test_startup_does_not_purge_when_cleanup_is_disabled(new_session, db, monkeypatch):
@@ -154,7 +161,7 @@ def test_startup_does_not_purge_when_cleanup_is_disabled(new_session, db, monkey
     monkeypatch.setattr(settings, "session_cleanup_enabled", False)
 
     with TestClient(app):
-        pass
+        time.sleep(1.5)
 
     assert _count(db, "sessions", s.id) == 1
 
@@ -169,11 +176,7 @@ def test_background_task_purges_periodically_while_process_runs(new_session, db,
     with TestClient(app):
         s = new_session()
         _expire(db, s.id)  # прострочується вже після старту: його має прибрати фонова задача
-        deadline = time.monotonic() + 8
-        while _count(db, "sessions", s.id) and time.monotonic() < deadline:
-            time.sleep(0.2)
-
-    assert _count(db, "sessions", s.id) == 0
+        assert _wait_until(lambda: _count(db, "sessions", s.id) == 0)
 
 
 def test_cleanup_failure_does_not_break_startup_and_logs_only_exception_type(monkeypatch, caplog):
@@ -190,6 +193,7 @@ def test_cleanup_failure_does_not_break_startup_and_logs_only_exception_type(mon
 
     with TestClient(app) as client:
         response = client.get("/api/v1/health")
+        assert _wait_until(lambda: "RuntimeError" in caplog.text)
 
     assert response.status_code == 200
     assert "RuntimeError" in caplog.text
