@@ -139,7 +139,7 @@ Frontend/tooling runtime: Node.js і npm — лише для розробки, �
 
 ## 4. Встановлення, запуск і перевірки
 
-Поточний етап — перший робочий сценарій (`docs/epics/first-scenario.md`). Реалізовано позиції «Обов'язково»: сесія (`POST /sessions`, `GET /session`), імпорт ІНП (`POST /files`, `PUT /files/{id}` для FAILED), `GET /input`, ручні групи й заняття (`POST /disciplines/{id}/groups`, `/lessons`), міграції `0001`–`0003`, UI: старт сесії → ІНП → перелік дисциплін із формами. Позиції «Бажано» й «Якщо лишиться час» ще не реалізовані — перевіряй у репозиторії. Усі команди — з кореня репозиторію; на Windows лише з Git Bash (із PowerShell/cmd `bash` може запустити WSL).
+Поточний етап — перший робочий сценарій (`docs/epics/first-scenario.md`). Реалізовано позиції «Обов'язково»: сесія (`POST /sessions`, `GET /session`), імпорт ІНП (`POST /files`, `PUT /files/{id}` для FAILED), `GET /input`, ручні групи й заняття (`POST /disciplines/{id}/groups`, `/lessons`), міграції `0001`–`0003`, UI: старт сесії → ІНП → перелік дисциплін із формами. З «Бажано» реалізовано очищення прострочених сесій (ADR-0005; `SESSION_CLEANUP_ENABLED`, `SESSION_CLEANUP_INTERVAL_SECONDS`); решта «Бажано» й «Якщо лишиться час» ще не реалізовані — перевіряй у репозиторії. Усі команди — з кореня репозиторію; на Windows лише з Git Bash (із PowerShell/cmd `bash` може запустити WSL).
 
 Середовище: Node.js ≥ 20 і npm (frontend та інструменти), Python ≥ 3.11 (backend), PostgreSQL 16 — локальний через скрипти (macOS/Linux, `brew install postgresql@16`) або Neon через `DATABASE_URL`.
 
@@ -155,7 +155,7 @@ Frontend/tooling runtime: Node.js і npm — лише для розробки, �
 
 Перевірки якості: `npm run check` — одна команда для backend (`ruff check`, `ruff format --check app migrations`, `mypy`, pytest) і frontend (ESLint, typecheck, збірка) та перевірки, що `shared/` відповідає OpenAPI backend. `npm run lint` — лише ESLint frontend. Конфігурації — `backend/pyproject.toml` (`[tool.ruff]`, `[tool.mypy]`) і `frontend/eslint.config.js`. Тести епіка не форматуються ruff. CI — `.github/workflows/ci.yml` (pull request і push у `main`); не стверджуй, що CI запускали, якщо це не було зроблено на GitHub.
 
-Налаштування — кореневий `.env` (шаблон `.env.example`, у Git не потрапляє): `DATABASE_URL` (схема `postgresql+psycopg://`), `TEST_DATABASE_URL` (окрема база `test_<ім'я>`, `docs/dev/database.md`), `CORS_ORIGINS`, `DB_HEALTH_TIMEOUT_SECONDS`. `DATABASE_URL` із середовища має пріоритет над `.env`. У frontend адреса API задається `VITE_API_URL`; у dev-режимі запити `/api` проксуються Vite на `:8000`.
+Налаштування — кореневий `.env` (шаблон `.env.example`, у Git не потрапляє): `DATABASE_URL` (схема `postgresql+psycopg://`), `TEST_DATABASE_URL` (окрема база `test_<ім'я>`, `docs/dev/database.md`), `CORS_ORIGINS`, `DB_HEALTH_TIMEOUT_SECONDS`, `SESSION_CLEANUP_ENABLED` (за замовчуванням `true`), `SESSION_CLEANUP_INTERVAL_SECONDS` (за замовчуванням `3600`). `DATABASE_URL` із середовища має пріоритет над `.env`. У frontend адреса API задається `VITE_API_URL`; у dev-режимі запити `/api` проксуються Vite на `:8000`.
 
 Alembic: `backend/alembic.ini`, міграції — `backend/migrations/versions/`. Після зміни API backend виконай `npm run gen:api` і закоміть оновлені `shared/openapi.json` та `shared/src/api.d.ts`.
 
