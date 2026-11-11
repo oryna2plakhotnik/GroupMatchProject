@@ -35,9 +35,8 @@ def _count(db, table: str, session_id: str) -> int:
 @pytest.fixture
 def purge(db):
     """Виклик очищення з власною сесією SQLAlchemy, як у застосунку."""
-    from app.services.cleanup import purge_expired_sessions
-
     from app.db.session import SessionLocal
+    from app.services.cleanup import purge_expired_sessions
 
     def run(moment: datetime | None = None) -> int:
         with SessionLocal() as session:
@@ -179,7 +178,6 @@ def test_background_task_purges_periodically_while_process_runs(new_session, db,
 
 def test_cleanup_failure_does_not_break_startup_and_logs_only_exception_type(monkeypatch, caplog):
     import app.services.cleanup as cleanup
-
     from app.config import settings
     from app.main import app
 
