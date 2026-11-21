@@ -85,8 +85,9 @@ export default function TimeCombobox({ id, value, options, onType, onPick, listL
         aria-label={listLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-controls={listId}
+        aria-controls={open ? listId : undefined}
         onClick={() => (open ? setOpen(false) : openList())}
+        // Розміри (h-[38px] = h-10 мінус межі, rounded-r-[7px]) прив'язані до CONTROL у ui/Field.tsx: змінюючи висоту поля, змініть і їх.
         className="absolute right-px top-px grid h-[38px] w-9 place-items-center rounded-r-[7px] text-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
       >
         <Icon name={open ? "chevron-up" : "chevron-down"} />
@@ -105,7 +106,7 @@ export default function TimeCombobox({ id, value, options, onType, onPick, listL
               aria-selected={time === value}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => pick(time)}
-              className={`cursor-pointer rounded-md px-2.5 py-[7px] text-body tabular-nums ${
+              className={`cursor-pointer rounded-md px-2.5 py-[7px] text-body tabular-nums hover:bg-info-bg ${
                 i === active ? "bg-info-bg" : ""
               } ${time === value ? "font-semibold text-accent" : ""}`}
             >
