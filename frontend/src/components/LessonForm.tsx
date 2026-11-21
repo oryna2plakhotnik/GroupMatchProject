@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { api, type GroupDTO, type LessonCreateIn } from "../api";
 import { DAY_LABELS } from "../lib/labels";
+import { LESSON_DURATION_MIN, LESSON_START_PRESETS, addMinutes } from "../lib/lessonTime";
 import { parseWeeks } from "../lib/weeks";
 import Button from "../ui/Button";
 import { Field, Input, Option, Select } from "../ui/Field";
@@ -23,6 +24,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
   const [day, setDay] = useState(1);
   const [startTime, setStartTime] = useState("08:30");
   const [endTime, setEndTime] = useState("09:50");
+  const [endTouched, setEndTouched] = useState(false);
   const [weeksText, setWeeksText] = useState(`1-${weekLimit}`);
   const [room, setRoom] = useState("");
   const [teacher, setTeacher] = useState("");
@@ -36,6 +38,16 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
     },
     onError: onChanged,
   });
+
+  /** Початок змінено: кінець підставляється як +80 хв, доки студент не змінив його вручну. */
+  function changeStart(value: string, fromPreset = false) {
+    setStartTime(value);
+    if (fromPreset) setEndTouched(false);
+    if (fromPreset || !endTouched) {
+      const end = addMinutes(value, LESSON_DURATION_MIN);
+      if (end) setEndTime(end);
+    }
+  }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -93,6 +105,24 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
         <p className="text-small text-muted">Лекція обов’язкова для всіх груп дисципліни.</p>
       )}
 
+      <fieldset>
+        <legend className="mb-2 text-small font-medium">Типовий початок пари</legend>
+        <div className="flex flex-wrap gap-2">
+          {LESSON_START_PRESETS.map((time) => (
+            <Button
+              key={time}
+              size="sm"
+              variant={startTime === time ? "primary" : "secondary"}
+              aria-pressed={startTime === time}
+              onClick={() => changeStart(time, true)}
+            >
+              {time}
+            </Button>
+          ))}
+        </div>
+        <p className="mt-1.5 text-small text-muted">Або вкажіть власний час нижче.</p>
+      </fieldset>
+
       <div className="grid items-start gap-4 md:grid-cols-[180px_130px_130px_220px]">
         <Field label="День" htmlFor={`${uid}-day`}>
           <Select id={`${uid}-day`} value={day} onChange={(e) => setDay(Number(e.target.value))}>
@@ -105,10 +135,19 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
         </Field>
         <div className="grid grid-cols-2 items-start gap-3 md:contents">
           <Field label="Початок" htmlFor={`${uid}-start`}>
-            <Input id={`${uid}-start`} type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} required />
+            <Input id={`${uid}-start`} type="time" value={startTime} onChange={(e) => changeStart(e.target.value)} required />
           </Field>
-          <Field label="Кінець" htmlFor={`${uid}-end`}>
-            <Input id={`${uid}-end`} type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} required />
+          <Field label="Кінець" htmlFor={`${uid}-end`} hint={`Стандартна пара — ${LESSON_DURATION_MIN} хв`}>
+            <Input
+              id={`${uid}-end`}
+              type="time"
+              value={endTime}
+              onChange={(e) => {
+                setEndTouched(true);
+                setEndTime(e.target.value);
+              }}
+              required
+            />
           </Field>
         </div>
         <Field label={`Тижні (1–${weekLimit})`} htmlFor={`${uid}-weeks`} error={weeksError}>
