@@ -51,7 +51,7 @@ describe("nextEnd: підстановка кінця при зміні поча�
     expect(nextEnd({ start: "10:00", currentEnd: "12:30", endTouched: true, fromPreset: false })).toBe("12:30");
   });
 
-  it("вибір типового початку кнопкою перезаписує кінець завжди", () => {
+  it("вибір пункту зі списку типових початків перезаписує кінець завжди", () => {
     expect(nextEnd({ start: "10:00", currentEnd: "12:30", endTouched: true, fromPreset: true })).toBe("11:20");
     expect(nextEnd({ start: "10:00", currentEnd: "12:30", endTouched: false, fromPreset: true })).toBe("11:20");
   });
