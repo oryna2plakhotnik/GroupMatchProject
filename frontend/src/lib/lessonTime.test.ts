@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { LESSON_DURATION_MIN, LESSON_START_PRESETS, addMinutes, nextEnd } from "./lessonTime";
+import {
+  LESSON_DURATION_MIN,
+  LESSON_START_PRESETS,
+  addMinutes,
+  initialActiveIndex,
+  nextActiveIndex,
+  nextEnd,
+} from "./lessonTime";
 
 // Очікування виведено зі специфікації: docs/epics/08-data-corrections.md §6.7.
 
@@ -63,5 +70,35 @@ describe("nextEnd: підстановка кінця при зміні поча�
   it("не змінює кінець, якщо початок плюс 80 хв перевищує 23:59", () => {
     expect(nextEnd({ start: "22:40", currentEnd: "09:50", endTouched: false, fromPreset: false })).toBe("09:50");
     expect(nextEnd({ start: "22:40", currentEnd: "09:50", endTouched: false, fromPreset: true })).toBe("09:50");
+  });
+});
+
+describe("initialActiveIndex: який пункт підсвічено під час відкриття списку", () => {
+  it("підсвічує поточний початок, якщо він типовий", () => {
+    expect(initialActiveIndex("10:00")).toBe(1);
+    expect(initialActiveIndex("18:00")).toBe(6);
+  });
+
+  it("підсвічує перший пункт, якщо початок не типовий або порожній", () => {
+    expect(initialActiveIndex("09:15")).toBe(0);
+    expect(initialActiveIndex("")).toBe(0);
+  });
+});
+
+describe("nextActiveIndex: клавіатура у списку", () => {
+  it("стрілка вниз переходить до наступного пункту", () => {
+    expect(nextActiveIndex(0, "ArrowDown", 7)).toBe(1);
+  });
+
+  it("стрілка вгору переходить до попереднього пункту", () => {
+    expect(nextActiveIndex(3, "ArrowUp", 7)).toBe(2);
+  });
+
+  it("на останньому пункті стрілка вниз не переходить по колу", () => {
+    expect(nextActiveIndex(6, "ArrowDown", 7)).toBe(6);
+  });
+
+  it("на першому пункті стрілка вгору не переходить по колу", () => {
+    expect(nextActiveIndex(0, "ArrowUp", 7)).toBe(0);
   });
 });
