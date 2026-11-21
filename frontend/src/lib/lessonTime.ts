@@ -18,3 +18,22 @@ export function addMinutes(time: string, minutes: number): string | null {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
 }
+
+interface NextEndInput {
+  start: string;
+  currentEnd: string;
+  /** Студент уже змінив кінець вручну. */
+  endTouched: boolean;
+  /** Початок вибрано кнопкою типового початку. */
+  fromPreset: boolean;
+}
+
+/**
+ * Кінець заняття після зміни початку (специфікація: docs/epics/08-data-corrections.md §6.7).
+ * Кнопка типового початку перезаписує кінець завжди; введення початку — лише якщо кінець не змінювали вручну.
+ * Якщо початок некоректний або початок + 80 хв перевищує 23:59, кінець не змінюється.
+ */
+export function nextEnd({ start, currentEnd, endTouched, fromPreset }: NextEndInput): string {
+  if (endTouched && !fromPreset) return currentEnd;
+  return addMinutes(start, LESSON_DURATION_MIN) ?? currentEnd;
+}

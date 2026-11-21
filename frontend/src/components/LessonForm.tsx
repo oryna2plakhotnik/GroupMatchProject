@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { api, type GroupDTO, type LessonCreateIn } from "../api";
 import { DAY_LABELS } from "../lib/labels";
-import { LESSON_DURATION_MIN, LESSON_START_PRESETS, addMinutes } from "../lib/lessonTime";
+import { LESSON_DURATION_MIN, LESSON_START_PRESETS, nextEnd } from "../lib/lessonTime";
 import { parseWeeks } from "../lib/weeks";
 import Button from "../ui/Button";
 import { Field, Input, Option, Select } from "../ui/Field";
@@ -43,10 +43,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
   function changeStart(value: string, fromPreset = false) {
     setStartTime(value);
     if (fromPreset) setEndTouched(false);
-    if (fromPreset || !endTouched) {
-      const end = addMinutes(value, LESSON_DURATION_MIN);
-      if (end) setEndTime(end);
-    }
+    setEndTime(nextEnd({ start: value, currentEnd: endTime, endTouched, fromPreset }));
   }
 
   function submit(e: React.FormEvent) {
