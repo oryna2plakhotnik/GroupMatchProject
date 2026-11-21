@@ -157,7 +157,7 @@
 
 ## 10. Порядок реалізації
 
-Працюй через скіл `implement-story`; промпти — у `prompts/5.1_code_generation.md` і `prompts/5.2_fixing_and_refactoring.md` (`AGENTS.md` §7).
+Працюй через скіл `implement-story`; помилки ШІ — у `docs/demo/ai-reflection.md`, журнал `prompts/` не ведеться (`AGENTS.md` §7).
 
 1. Т1 вирішує питання §14 до 27.11 (за потреби оновлює `api.md`/`data-model.md` і `system.html`).
 2. Тести 8.0 — окремий перший коміт у гілці 8.1; Т2 рев'юїть і фіксує до 28.11, 12:00.

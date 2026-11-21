@@ -194,7 +194,7 @@
 
 ## 10. Порядок реалізації
 
-Працюй через скіл `implement-story` (`.claude/skills/implement-story/SKILL.md`). Промпти генерації коду фіксуй у `prompts/5.1_code_generation.md`, виправлень — у `prompts/5.2_fixing_and_refactoring.md` (`AGENTS.md` §7).
+Працюй через скіл `implement-story` (`.claude/skills/implement-story/SKILL.md`). Показові випадки помилок ШІ записуються в `docs/demo/ai-reflection.md` (`AGENTS.md` §7); журнал `prompts/` не ведеться.
 
 1. Тести за §11. Р1 пише, Т1 рев'юїть і фіксує до вечора 23.11 окремим першим комітом у гілці 2.1. До фіксації можна готувати лише frontend-методи `api.ts` на чернетці контракту.
 2. Схеми та `domain/`: чиста функція переліків і правила §6.1–§6.2.
