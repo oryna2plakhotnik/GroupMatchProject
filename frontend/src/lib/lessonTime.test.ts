@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LESSON_DURATION_MIN, LESSON_START_PRESETS, addMinutes } from "./lessonTime";
+import { LESSON_DURATION_MIN, LESSON_START_PRESETS, addMinutes, nextEnd } from "./lessonTime";
 
 // Очікування виведено зі специфікації: docs/epics/08-data-corrections.md §6.7.
 
@@ -39,5 +39,29 @@ describe("addMinutes: кінець не підставляється", () => {
 
   it.each(["", "abc", "24:00", "10:60"])("якщо початок %j не є коректним часом HH:MM", (start) => {
     expect(addMinutes(start, 80)).toBeNull();
+  });
+});
+
+describe("nextEnd: підстановка кінця при зміні початку", () => {
+  it("підставляє початок + 80 хв, якщо кінець не змінювали вручну", () => {
+    expect(nextEnd({ start: "13:30", currentEnd: "09:50", endTouched: false, fromPreset: false })).toBe("14:50");
+  });
+
+  it("не перезаписує кінець, змінений вручну, при зміні початку", () => {
+    expect(nextEnd({ start: "10:00", currentEnd: "12:30", endTouched: true, fromPreset: false })).toBe("12:30");
+  });
+
+  it("вибір типового початку кнопкою перезаписує кінець завжди", () => {
+    expect(nextEnd({ start: "10:00", currentEnd: "12:30", endTouched: true, fromPreset: true })).toBe("11:20");
+    expect(nextEnd({ start: "10:00", currentEnd: "12:30", endTouched: false, fromPreset: true })).toBe("11:20");
+  });
+
+  it("не змінює кінець, якщо початок не є коректним часом", () => {
+    expect(nextEnd({ start: "", currentEnd: "09:50", endTouched: false, fromPreset: false })).toBe("09:50");
+  });
+
+  it("не змінює кінець, якщо початок плюс 80 хв перевищує 23:59", () => {
+    expect(nextEnd({ start: "22:40", currentEnd: "09:50", endTouched: false, fromPreset: false })).toBe("09:50");
+    expect(nextEnd({ start: "22:40", currentEnd: "09:50", endTouched: false, fromPreset: true })).toBe("09:50");
   });
 });
