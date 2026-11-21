@@ -28,11 +28,11 @@
 | 2.2 Frontend «Обов’язково»: `api.ts`, кнопки, блок прогалин | Р1 | 25.11 | 2.1 (`npm run gen:api`) |
 | 2.3 ШІ-рев'ю PR | Р2 | протягом доби після відкриття PR, не пізніше ранку 26.11 | 2.1, 2.2 |
 | 2.4 Приймання і злиття | Т1 | **26.11** (КТ-1) | 2.3 |
-| 2.5 «Якщо лишиться час» | Р1 | окремими PR після злиття 2.4, до 30.11 | 2.4 |
+| 2.5 Хвиля 2: `PATCH /session`, `POST /disciplines` (§6.7) | Р1 | окремими PR після злиття 2.4, до 01.12 (PR до 18:00) | 2.4 |
 
 Злиття до 26.11 (КТ-1) обов’язкове: Епіки 4 і 8 теж змінюють `services/input.py` і `domain/effective.py`; Епік 4.2 стартує лише після 26.11. З 26.11 Р1 працює над дизайном і календарем (Епік 5). Тести 2.0 потрапляють у `main` разом із реалізацією 2.1, яка робить їх зеленими (`docs/epics/README.md` §6).
 
-`PATCH /session` і `POST /disciplines`, не злиті до feature freeze **30.11 23:59**, позначаються в Scope Status README як Post-MVP із причиною.
+`PATCH /session` і `POST /disciplines`, не злиті до feature freeze **02.12 23:59**, позначаються в Scope Status README як Post-MVP із причиною.
 
 ## 3. Обсяг і пріоритети
 
@@ -46,8 +46,8 @@
 | US-06, US-08 (частково) | `PATCH /disciplines/{id}` (`type`, `semester`), форма в картці дисципліни, позначка «Змінено вручну» для дисципліни. Єдиний шлях вирішення `DISCIPLINE_PERIOD_UNCONFIRMED` | Обов’язково |
 | US-10 (частково) | Блок прогалин до аналізу (§6.4). Лише огляд, без аналізу | Обов’язково |
 | domain-model §3.3–§3.4 | Додавання заняття скасовує підтвердження зачеплених груп і `NO_SCHEDULED_CLASSES` (§6.1, §6.2) | Обов’язково |
-| US-18 (частково) | `PATCH /session` (лише `weekCount`), поле в картці «Сесія» | Якщо лишиться час |
-| US-09.2 (частково) | `POST /disciplines`: відновлення пропущеного пункту ІНП із явним підтвердженням | Якщо лишиться час |
+| US-18 (частково) | `PATCH /session` (лише `weekCount`), поле в картці «Сесія» | Хвиля 2 |
+| US-09.2 (частково) | `POST /disciplines`: відновлення пропущеного пункту ІНП із явним підтвердженням | Хвиля 2 |
 
 Поза епіком:
 
@@ -80,8 +80,8 @@
 | `PATCH /disciplines/{id}` | Обов’язково | §6.6. Зміна `semester` скидає `planListConfirmed`, зміна лише `type` — ні |
 | `POST /disciplines/{id}/lessons` | уже є, змінюється | Скасовує підтвердження зачеплених груп і `NO_SCHEDULED_CLASSES` (§6.1, §6.2) |
 | `GET /input`, `GET /session` | уже є | Повертають збережене `planListConfirmed`. `readiness = FULL` стає досяжним |
-| `PATCH /session` | Якщо лишиться час | §6.7 |
-| `POST /disciplines` | Якщо лишиться час | §6.7 |
+| `PATCH /session` | Хвиля 2 | §6.7 |
+| `POST /disciplines` | Хвиля 2 | §6.7 |
 
 | Компонент UI | Що змінюється |
 | --- | --- |
@@ -155,7 +155,7 @@
 - `manuallyEditedFields` уже заповнює `_inp_disciplines`. UI показує «Змінено вручну» (US-08), якщо поле непорожнє.
 - Кнопки видалення дисципліни немає (US-08, сценарій «Спроба видалити дисципліну ІНП»). Межі пошуку дисципліни — відкрите питання 2.
 
-### 6.7. «Якщо лишиться час»
+### 6.7. «Хвиля 2»
 
 - `PATCH /session`: правила `api.md` §2. Значення, що збігається з поточним, — no-op. `effectiveWeekCount` не опускається нижче тижнів наявних занять. Повідомлення про розбіжність уже є в `CheckPage`.
 - `POST /disciplines`: зберігається `ManualDiscipline`, семестр береться із сесії, `planListConfirmed` скидається. В UI потрібна явна позначка «Ця дисципліна є в моєму ІНП» (US-09.2, НП-1). Правила назви — відкрите питання 3.
@@ -182,9 +182,9 @@
 
 | Шар | Файл | Вміст |
 | --- | --- | --- |
-| `api/` | `disciplines.py` (наявний) | `PUT /disciplines/{id}/attendance`, `PATCH /disciplines/{id}`; «Якщо лишиться час»: `POST /disciplines` |
+| `api/` | `disciplines.py` (наявний) | `PUT /disciplines/{id}/attendance`, `PATCH /disciplines/{id}`; «Хвиля 2»: `POST /disciplines` |
 | `api/` | `groups.py` (новий, підключити в `main.py`) | `PUT /groups/{id}/confirmation` |
-| `api/` | `sessions.py` (поруч із `GET /input`) | `POST /input/confirm`; «Якщо лишиться час»: `PATCH /session` |
+| `api/` | `sessions.py` (поруч із `GET /input`) | `POST /input/confirm`; «Хвиля 2»: `PATCH /session` |
 | `schemas/` | `confirmation.py` (новий) | Тіла запитів і відповідь `POST /input/confirm`. `MutationDTO` — з `schemas/common.py` |
 | `domain/` | `effective.py` | Чиста функція переліків (§6.3) і зміни статусів за §6.1–§6.2 |
 | `services/` | `confirmation.py` (новий) | Підтвердження групи, `attendance`, `POST /input/confirm` (зокрема відмова 422) через `run_mutation` |
@@ -202,7 +202,7 @@
 4. `npm run gen:api`; закомітити `shared/openapi.json` і `shared/src/api.d.ts`.
 5. Frontend: `api.ts` → кнопки й форма типу/семестру в `DisciplineCard` → блок прогалин і підтвердження переліку в `CheckPage`.
 6. `npm run check`, ручна перевірка (§12), PR. Тести й реалізація зливаються в `main` разом.
-7. Після злиття — позиції «Якщо лишиться час», кожна окремим PR зі своїми тестами. Тести так само фіксує Т1 першим комітом гілки до коду.
+7. Після злиття — позиції «Хвиля 2», кожна окремим PR зі своїми тестами. Тести так само фіксує Т1 першим комітом гілки до коду.
 
 ## 11. План тестування
 
@@ -220,7 +220,7 @@
 | API: скидання `planListConfirmed` | Після підтвердження: `PATCH` зі зміною `semester` → `false`; `PATCH` лише `type`, додавання групи й заняття, підтвердження групи, `attendance` → лишається `true` | еталон |
 | API: ізоляція | Сесія B отримує 404 для групи й дисципліни сесії A в усіх нових операціях | еталон |
 | Domain | Чиста функція переліків на синтетичному `EffectiveInput` без БД | — |
-| Якщо лишиться час | `PATCH /session`: no-op, зміна, `effectiveWeekCount` не менший за тижні наявних занять; `POST /disciplines`: створення, `planListConfirmed` скинуто, `confirmedPresentInInp` без `true` → 422; заміна FAILED-ІНП за підтвердженого переліку скидає `planListConfirmed` | — |
+| Хвиля 2 | `PATCH /session`: no-op, зміна, `effectiveWeekCount` не менший за тижні наявних занять; `POST /disciplines`: створення, `planListConfirmed` скинуто, `confirmedPresentInInp` без `true` → 422; заміна FAILED-ІНП за підтвердженого переліку скидає `planListConfirmed` | — |
 | Frontend | `npm run lint`, typecheck, `npm run build` без помилок | — |
 
 ## 12. Результат і критерії готовності
