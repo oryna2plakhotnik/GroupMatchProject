@@ -30,11 +30,29 @@ describe("parseWeeks", () => {
   it("повертає null для перевернутого діапазону", () => {
     expect(parseWeeks("5-3")).toBeNull();
   });
+
+  it("приймає однотижневий діапазон", () => {
+    expect(parseWeeks("1-1")).toEqual([1]);
+  });
+
+  it("не перевіряє межі семестру (це робить backend), але відхиляє числа понад дві цифри", () => {
+    expect(parseWeeks("0")).toEqual([0]);
+    expect(parseWeeks("123")).toBeNull();
+  });
+
+  it("не приймає інші роздільники", () => {
+    expect(parseWeeks("1;3")).toBeNull();
+  });
 });
 
 describe("formatWeeks", () => {
   it("стисло показує діапазони й окремі тижні", () => {
     expect(formatWeeks([1, 2, 3, 5])).toBe("1–3, 5");
+  });
+
+  it("показує один тиждень і окремі тижні через кому", () => {
+    expect(formatWeeks([5])).toBe("5");
+    expect(formatWeeks([1, 3])).toBe("1, 3");
   });
 
   it("пише, що тижні не вказано, для порожнього значення", () => {
