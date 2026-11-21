@@ -126,7 +126,7 @@ psql -h localhost -p 5433 -U groupmatch groupmatch -c "SELECT version_num FROM a
 
 | Команда | Дія |
 | --- | --- |
-| `npm test` | backend smoke-тести (pytest) + typecheck frontend |
+| `npm test` | backend smoke-тести (pytest) + vitest frontend + typecheck frontend |
 | `npm run build` | typecheck і збірка frontend |
 | `npm run gen:api` | оновити `shared/openapi.json` і `shared/src/api.d.ts` з OpenAPI backend |
 | `npm run db:up` / `db:down` | запустити / зупинити локальну БД |
