@@ -151,13 +151,13 @@ Frontend/tooling runtime: Node.js і npm — лише для розробки, �
 | --- | --- | --- |
 | Підготовка (одноразово) | `npm run setup` | venv `backend/.venv` і залежності з `backend/pyproject.toml`, `npm install` (workspaces `frontend`, `shared`), генерація типів API, `.env` з `.env.example` |
 | Спільний запуск | `npm run dev` | Локальна БД (якщо `DATABASE_URL` → `localhost:5433`), міграції Alembic, backend `:8000`, frontend `:5173` |
-| Тести | `npm test` | pytest backend (`scripts/test-backend.sh`) і typecheck frontend. Тести БД — лише на `TEST_DATABASE_URL`; без неї вони падають із поясненням |
+| Тести | `npm test` | pytest backend (`scripts/test-backend.sh`), vitest frontend (`npm run test:frontend`) і typecheck frontend. Тести БД — лише на `TEST_DATABASE_URL`; без неї вони падають із поясненням |
 | Збірка frontend | `npm run build` | typecheck і `vite build` |
 | Типи API | `npm run gen:api` | OpenAPI backend → `shared/openapi.json` → `shared/src/api.d.ts` |
 | Міграції | `npm run migrate` | `alembic upgrade head` у `backend/` |
 | Локальна БД | `npm run db:up` / `npm run db:down` | Запуск / зупинка PostgreSQL у `.pgdata/` (порт 5433) |
 
-Перевірки якості: `npm run check` — одна команда для backend (`ruff check`, `ruff format --check app migrations`, `mypy`, pytest) і frontend (ESLint, typecheck, збірка) та перевірки, що `shared/` відповідає OpenAPI backend. `npm run lint` — лише ESLint frontend. Конфігурації — `backend/pyproject.toml` (`[tool.ruff]`, `[tool.mypy]`) і `frontend/eslint.config.js`. Тести епіка не форматуються ruff. CI — `.github/workflows/ci.yml` (pull request і push у `main`); не стверджуй, що CI запускали, якщо це не було зроблено на GitHub.
+Перевірки якості: `npm run check` — одна команда для backend (`ruff check`, `ruff format --check app migrations`, `mypy`, pytest) і frontend (ESLint, typecheck, vitest, збірка) та перевірки, що `shared/` відповідає OpenAPI backend. `npm run lint` — лише ESLint frontend. Конфігурації — `backend/pyproject.toml` (`[tool.ruff]`, `[tool.mypy]`) і `frontend/eslint.config.js`. Тести епіка не форматуються ruff. CI — `.github/workflows/ci.yml` (pull request і push у `main`); не стверджуй, що CI запускали, якщо це не було зроблено на GitHub.
 
 Налаштування — кореневий `.env` (шаблон `.env.example`, у Git не потрапляє): `DATABASE_URL` (схема `postgresql+psycopg://`), `TEST_DATABASE_URL` (окрема база `test_<ім'я>`, `docs/dev/database.md`), `CORS_ORIGINS`, `DB_HEALTH_TIMEOUT_SECONDS`, `SESSION_CLEANUP_ENABLED` (за замовчуванням `true`), `SESSION_CLEANUP_INTERVAL_SECONDS` (за замовчуванням `3600`). `DATABASE_URL` із середовища має пріоритет над `.env`. У frontend адреса API задається `VITE_API_URL`; у dev-режимі запити `/api` проксуються Vite на `:8000`.
 
