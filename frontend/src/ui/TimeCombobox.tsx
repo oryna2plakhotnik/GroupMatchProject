@@ -25,6 +25,7 @@ export default function TimeCombobox({ id, value, options, onType, onPick, listL
   const [active, setActive] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
   const listId = `${id}-list`;
 
   useEffect(() => {
@@ -41,10 +42,11 @@ export default function TimeCombobox({ id, value, options, onType, onPick, listL
     setOpen(true);
   }
 
+  // Після вибору й Esc фокус лишається на стрілці: у полі часу браузер підсвічує частину значення при фокусі.
   function pick(time: string) {
     setOpen(false);
     onPick(time);
-    input.current?.focus();
+    toggle.current?.focus();
   }
 
   function onKeyDown(e: React.KeyboardEvent) {
@@ -52,7 +54,7 @@ export default function TimeCombobox({ id, value, options, onType, onPick, listL
       if (e.key === "Escape") {
         e.preventDefault();
         setOpen(false);
-        input.current?.focus();
+        toggle.current?.focus();
       } else if (e.key === "Enter") {
         e.preventDefault();
         pick(options[active]);
@@ -81,6 +83,7 @@ export default function TimeCombobox({ id, value, options, onType, onPick, listL
         className="pr-10 [&::-webkit-calendar-picker-indicator]:hidden"
       />
       <button
+        ref={toggle}
         type="button"
         aria-label={listLabel}
         aria-haspopup="listbox"

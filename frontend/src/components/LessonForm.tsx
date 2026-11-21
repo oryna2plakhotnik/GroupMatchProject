@@ -129,6 +129,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
             <Input
               id={`${uid}-end`}
               type="time"
+              className="[&::-webkit-calendar-picker-indicator]:hidden"
               value={endTime}
               onChange={(e) => {
                 setEndTouched(true);
