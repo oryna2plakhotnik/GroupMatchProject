@@ -63,13 +63,18 @@ describe("nextEnd: підстановка кінця при зміні поча�
     expect(nextEnd({ start: "10:00", currentEnd: "12:30", endTouched: false, fromPreset: true })).toBe("11:20");
   });
 
-  it("не змінює кінець, якщо початок не є коректним часом", () => {
-    expect(nextEnd({ start: "", currentEnd: "09:50", endTouched: false, fromPreset: false })).toBe("09:50");
+  it("очищує автоматично підставлений кінець, якщо початок не є коректним часом", () => {
+    expect(nextEnd({ start: "", currentEnd: "09:50", endTouched: false, fromPreset: false })).toBe("");
   });
 
-  it("не змінює кінець, якщо початок плюс 80 хв перевищує 23:59", () => {
-    expect(nextEnd({ start: "22:40", currentEnd: "09:50", endTouched: false, fromPreset: false })).toBe("09:50");
-    expect(nextEnd({ start: "22:40", currentEnd: "09:50", endTouched: false, fromPreset: true })).toBe("09:50");
+  it("очищує автоматично підставлений кінець, якщо початок плюс 80 хв перевищує 23:59", () => {
+    expect(nextEnd({ start: "22:40", currentEnd: "09:50", endTouched: false, fromPreset: false })).toBe("");
+    expect(nextEnd({ start: "22:40", currentEnd: "09:50", endTouched: false, fromPreset: true })).toBe("");
+  });
+
+  it("не очищує кінець, змінений вручну, навіть якщо початок порахувати не можна", () => {
+    expect(nextEnd({ start: "23:05", currentEnd: "12:30", endTouched: true, fromPreset: false })).toBe("12:30");
+    expect(nextEnd({ start: "", currentEnd: "12:30", endTouched: true, fromPreset: false })).toBe("12:30");
   });
 });
 
