@@ -61,6 +61,8 @@ jobs:
         run: npm run lint
       - name: typecheck
         run: npm run typecheck
+      - name: test
+        run: npm run test:frontend
       - name: build
         run: npm run build
 
