@@ -56,7 +56,7 @@
 | US-05.2: збереження інших правок | Незалежні записи залишаються | PUT /files/{id} | Атомарна зміна | source-scoped edits | покрито |
 | US-05.2: втрата правок самого джерела | Попередження й підтвердження | PUT /files/{id} | 409 або 200 | ReplacementImpact | покрито |
 | US-05.2: ІНП не опрацьовано | Розклади збережені | GET /input, POST /disciplines | Ручне відновлення можливе | manualDisciplines | покрито |
-| US-06: різні назви дисципліни | Підтвердження кандидата | PUT mapping | 200 | Mapping | покрито |
+| US-06: різні назви дисципліни | Підтвердження кандидата з видимою назвою курсу | GET /input, PUT mapping | 200 | scheduleCourses, mappingCandidates (matchKind), Mapping | покрито |
 | US-06: відсутній розклад | Перелік прогалин | GET /input | 200 | NOT_FOUND_IN_SCHEDULE | покрито |
 | US-06: неповна альтернативна група | Повні групи аналізуються | POST /analysis | PARTIAL | COMPLETE, uncheckedGroupIds | покрито |
 | US-06: практика без занять | Явне підтвердження | PUT attendance | 200 | NO_SCHEDULED_CLASSES | покрито |
@@ -66,6 +66,7 @@
 | US-04, US-06: розбір ІНП за семестрами | Перелік дисциплін обраного семестру | POST /files, GET /input | 200 | INPPayload; правила `data-model.md` §6.2 | частково покрито (еталон — одна форма ІНП) |
 | US-08: тип дисципліни | Форма виправлення | PATCH /disciplines/{id} | 200 | disciplineTypeEdits | покрито |
 | US-06, US-08: семестр дисципліни ІНП | Вибір або виправлення семестру | PATCH /disciplines/{id} | 200 | disciplineSemesterEdits | залежить від припущення (digest, Assumption 8) |
+| US-06, US-10: нерозпізнаний семестр і підтвердження переліку | Підтвердження недоступне, доки семестр не вказано; інші прогалини не блокують частковий аналіз | PATCH /disciplines/{id}, POST /input/confirm | 200 або 422 | DISCIPLINE_PERIOD_UNCONFIRMED, planListConfirmed | покрито |
 | US-08: час, тижні, тип і зв’язки | Форма заняття | PATCH /lessons/{id} | 200 або 422 | LessonPatch | покрито |
 | US-08: помилкова група або заняття | Видалення з підтвердженням | DELETE /groups, /lessons | 200 або 409 | suppressedRecords | покрито |
 | US-08: дисципліну ІНП не видалити | Дія відсутня | Немає DELETE discipline | — | Склад ІНП | покрито |
