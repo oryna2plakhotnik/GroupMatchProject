@@ -24,16 +24,28 @@ interface NextEndInput {
   currentEnd: string;
   /** Студент уже змінив кінець вручну. */
   endTouched: boolean;
-  /** Початок вибрано кнопкою типового початку. */
+  /** Початок вибрано зі списку типових початків. */
   fromPreset: boolean;
 }
 
 /**
  * Кінець заняття після зміни початку (специфікація: docs/epics/08-data-corrections.md §6.7).
- * Кнопка типового початку перезаписує кінець завжди; введення початку — лише якщо кінець не змінювали вручну.
+ * Вибір пункту зі списку типових початків перезаписує кінець завжди; введення початку — лише якщо кінець не змінювали вручну.
  * Якщо початок некоректний або початок + 80 хв перевищує 23:59, кінець не змінюється.
  */
 export function nextEnd({ start, currentEnd, endTouched, fromPreset }: NextEndInput): string {
   if (endTouched && !fromPreset) return currentEnd;
   return addMinutes(start, LESSON_DURATION_MIN) ?? currentEnd;
+}
+
+/** Який пункт списку підсвічено під час відкриття: поточний початок, якщо він типовий, інакше перший. */
+export function initialActiveIndex(value: string): number {
+  const index = (LESSON_START_PRESETS as readonly string[]).indexOf(value);
+  return index >= 0 ? index : 0;
+}
+
+/** Підсвічений пункт після стрілки у відкритому списку; на краях по колу не переходить. */
+export function nextActiveIndex(current: number, key: "ArrowDown" | "ArrowUp", length: number): number {
+  const next = key === "ArrowDown" ? current + 1 : current - 1;
+  return Math.max(0, Math.min(length - 1, next));
 }

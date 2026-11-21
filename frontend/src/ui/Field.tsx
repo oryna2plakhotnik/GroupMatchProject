@@ -1,3 +1,4 @@
+import { forwardRef } from "react";
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 import Icon from "./Icon";
 
@@ -35,9 +36,18 @@ const CONTROL =
 
 const controlClass = (invalid?: boolean) => `${CONTROL} ${invalid ? "border-err-line" : "border-line-strong"}`;
 
-export function Input({ invalid, ...rest }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
-  return <input className={controlClass(invalid)} aria-invalid={invalid || undefined} {...rest} />;
-}
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }>(
+  function Input({ invalid, className = "", ...rest }, ref) {
+    return (
+      <input
+        ref={ref}
+        className={`${controlClass(invalid)} ${className}`.trim()}
+        aria-invalid={invalid || undefined}
+        {...rest}
+      />
+    );
+  },
+);
 
 export function Select({ invalid, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }) {
   return <select className={controlClass(invalid)} aria-invalid={invalid || undefined} {...rest} />;

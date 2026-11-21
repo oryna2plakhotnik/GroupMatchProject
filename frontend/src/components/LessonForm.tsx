@@ -2,10 +2,11 @@ import { useMutation } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { api, type GroupDTO, type LessonCreateIn } from "../api";
 import { DAY_LABELS } from "../lib/labels";
-import { LESSON_DURATION_MIN, LESSON_START_PRESETS, nextEnd } from "../lib/lessonTime";
+import { LESSON_START_PRESETS, nextEnd } from "../lib/lessonTime";
 import { parseWeeks } from "../lib/weeks";
 import Button from "../ui/Button";
 import { Field, Input, Option, Select } from "../ui/Field";
+import TimeCombobox from "../ui/TimeCombobox";
 import ErrorNote from "./ErrorNote";
 
 interface Props {
@@ -102,24 +103,6 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
         <p className="text-small text-muted">Лекція обов’язкова для всіх груп дисципліни.</p>
       )}
 
-      <fieldset>
-        <legend className="mb-2 text-small font-medium">Типовий початок пари</legend>
-        <div className="flex flex-wrap gap-2">
-          {LESSON_START_PRESETS.map((time) => (
-            <Button
-              key={time}
-              size="sm"
-              variant={startTime === time ? "primary" : "secondary"}
-              aria-pressed={startTime === time}
-              onClick={() => changeStart(time, true)}
-            >
-              {time}
-            </Button>
-          ))}
-        </div>
-        <p className="mt-1.5 text-small text-muted">Або вкажіть власний час нижче.</p>
-      </fieldset>
-
       <div className="grid items-start gap-4 md:grid-cols-[180px_130px_130px_220px]">
         <Field label="День" htmlFor={`${uid}-day`}>
           <Select id={`${uid}-day`} value={day} onChange={(e) => setDay(Number(e.target.value))}>
@@ -132,9 +115,17 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
         </Field>
         <div className="grid grid-cols-2 items-start gap-3 md:contents">
           <Field label="Початок" htmlFor={`${uid}-start`}>
-            <Input id={`${uid}-start`} type="time" value={startTime} onChange={(e) => changeStart(e.target.value)} required />
+            <TimeCombobox
+              id={`${uid}-start`}
+              value={startTime}
+              options={LESSON_START_PRESETS}
+              onType={(time) => changeStart(time)}
+              onPick={(time) => changeStart(time, true)}
+              listLabel="Типові початки пар"
+              required
+            />
           </Field>
-          <Field label="Кінець" htmlFor={`${uid}-end`} hint={`Стандартна пара — ${LESSON_DURATION_MIN} хв`}>
+          <Field label="Кінець" htmlFor={`${uid}-end`}>
             <Input
               id={`${uid}-end`}
               type="time"
