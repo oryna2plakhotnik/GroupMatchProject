@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, type GroupDTO, type LessonCreateIn } from "../api";
+import { LESSON_FIELD_ORDER, nextFocusName } from "../lib/formNav";
 import { DAY_LABELS } from "../lib/labels";
 import { LESSON_START_PRESETS, nextEndState } from "../lib/lessonTime";
 import { parseWeeks } from "../lib/weeks";
@@ -96,6 +97,21 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
     setEndTouched(next.endTouched);
   }
 
+  /**
+   * Enter у полі переводить фокус до наступного (День → … → Викладач → кнопка), а не надсилає форму.
+   * Не втручається, якщо Enter уже оброблено (вибір пункту списку, додавання групи) або елемент поза порядком.
+   */
+  function onFormKeyDown(e: React.KeyboardEvent<HTMLFormElement>) {
+    if (e.key !== "Enter" || e.defaultPrevented || e.nativeEvent.isComposing) return;
+    const prefix = `${uid}-`;
+    const id = (e.target as HTMLElement).id;
+    if (!id.startsWith(prefix)) return;
+    const next = nextFocusName(LESSON_FIELD_ORDER, id.slice(prefix.length));
+    if (!next) return;
+    e.preventDefault();
+    document.getElementById(`${prefix}${next}`)?.focus();
+  }
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const weeks = parseWeeks(weeksText);
@@ -117,7 +133,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4 rounded-ctl border border-dashed border-line-strong bg-soft p-4 md:px-5">
+    <form onSubmit={submit} onKeyDown={onFormKeyDown} className="space-y-4 rounded-ctl border border-dashed border-line-strong bg-soft p-4 md:px-5">
       <p className="text-[14px] font-semibold leading-5">Додати заняття вручну</p>
 
       <div className="flex flex-wrap gap-6" role="radiogroup" aria-label="Тип заняття">
@@ -243,7 +259,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
         </Field>
       </div>
 
-      <Button type="submit" loading={mutation.isPending} className="w-full md:w-auto">
+      <Button id={`${uid}-submit`} type="submit" loading={mutation.isPending} className="w-full md:w-auto">
         Додати заняття
       </Button>
       <ErrorNote error={mutation.error} />
