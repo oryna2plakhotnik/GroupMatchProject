@@ -2,9 +2,12 @@ import { useMutation } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { api, type GroupDTO, type LessonCreateIn } from "../api";
 import { DAY_LABELS } from "../lib/labels";
+import { LESSON_START_PRESETS, nextEndState } from "../lib/lessonTime";
 import { parseWeeks } from "../lib/weeks";
 import Button from "../ui/Button";
 import { Field, Input, Option, Select } from "../ui/Field";
+import TimeCombobox from "../ui/TimeCombobox";
+import TimeInput from "../ui/TimeInput";
 import ErrorNote from "./ErrorNote";
 
 interface Props {
@@ -23,6 +26,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
   const [day, setDay] = useState(1);
   const [startTime, setStartTime] = useState("08:30");
   const [endTime, setEndTime] = useState("09:50");
+  const [endTouched, setEndTouched] = useState(false);
   const [weeksText, setWeeksText] = useState(`1-${weekLimit}`);
   const [room, setRoom] = useState("");
   const [teacher, setTeacher] = useState("");
@@ -36,6 +40,14 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
     },
     onError: onChanged,
   });
+
+  /** Початок змінено: кінець підставляється як +80 хв, доки студент не змінив його вручну. */
+  function changeStart(value: string, fromPreset = false) {
+    setStartTime(value);
+    const next = nextEndState({ start: value, currentEnd: endTime, endTouched, fromPreset });
+    setEndTime(next.endTime);
+    setEndTouched(next.endTouched);
+  }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -105,10 +117,26 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
         </Field>
         <div className="grid grid-cols-2 items-start gap-3 md:contents">
           <Field label="Початок" htmlFor={`${uid}-start`}>
-            <Input id={`${uid}-start`} type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} required />
+            <TimeCombobox
+              id={`${uid}-start`}
+              value={startTime}
+              options={LESSON_START_PRESETS}
+              onType={(time) => changeStart(time)}
+              onPick={(time) => changeStart(time, true)}
+              listLabel="Типові початки пар"
+              required
+            />
           </Field>
           <Field label="Кінець" htmlFor={`${uid}-end`}>
-            <Input id={`${uid}-end`} type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} required />
+            <TimeInput
+              id={`${uid}-end`}
+              value={endTime}
+              onValueChange={(time) => {
+                setEndTouched(true);
+                setEndTime(time);
+              }}
+              required
+            />
           </Field>
         </div>
         <Field label={`Тижні (1–${weekLimit})`} htmlFor={`${uid}-weeks`} error={weeksError}>
