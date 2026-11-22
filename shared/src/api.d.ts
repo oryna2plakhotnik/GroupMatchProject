@@ -140,10 +140,133 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Поточний запис аналізу (null — до першого запуску) */
+        get: operations["get_analysis_api_v1_analysis_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AnalysisCatalog
+         * @description Усі дисципліни, групи й заняття семестру — не звужується до області підбору (data-model.md §5.2).
+         */
+        AnalysisCatalog: {
+            /** Disciplines */
+            disciplines: components["schemas"]["DisciplineDTO"][];
+            /** Groups */
+            groups: components["schemas"]["GroupDTO"][];
+            /** Lessons */
+            lessons: components["schemas"]["LessonDTO"][];
+            /** Unresolvedrecords */
+            unresolvedRecords: components["schemas"]["UnresolvedRecordDTO"][];
+            /** Issues */
+            issues: components["schemas"]["InputIssue"][];
+        };
+        /** AnalysisDTO */
+        AnalysisDTO: {
+            /** Id */
+            id: string;
+            /** Inputrevision */
+            inputRevision: number;
+            /**
+             * Executionstatus
+             * @enum {string}
+             */
+            executionStatus: "NOT_CALCULATED" | "RUNNING" | "COMPLETED" | "TIMED_OUT" | "FAILED";
+            /** Coverage */
+            coverage: ("FULL" | "PARTIAL") | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "COMPATIBLE_SELECTION_FOUND" | "NO_COMPATIBLE_SOLUTION" | "UNDETERMINED";
+            /** Classificationcomplete */
+            classificationComplete: boolean;
+            /** Calculatedat */
+            calculatedAt: string | null;
+            error: components["schemas"]["ErrorObject"] | null;
+            details: components["schemas"]["AnalysisDetails"] | null;
+        };
+        /** AnalysisDetails */
+        AnalysisDetails: {
+            /**
+             * Schemaversion
+             * @constant
+             */
+            schemaVersion: 2;
+            period: components["schemas"]["PeriodDTO"];
+            scope: components["schemas"]["AnalysisScope"];
+            /** Disciplineanalysis */
+            disciplineAnalysis: components["schemas"]["DisciplineAnalysis"][];
+            /** Groupcategories */
+            groupCategories: components["schemas"]["GroupAnalysis"][];
+            /** Linkedpackages */
+            linkedPackages: components["schemas"]["ChangePackage"][];
+            catalog: components["schemas"]["AnalysisCatalog"];
+            /** Calendaroverlaps */
+            calendarOverlaps: components["schemas"]["CalendarOverlapDTO"][];
+            /** Overlapoverviewcomplete */
+            overlapOverviewComplete: boolean;
+            /** Registrationguide */
+            registrationGuide: components["schemas"]["RegistrationHint"][];
+            /** Warnings */
+            warnings: components["schemas"]["ResultWarning"][];
+        };
+        /** AnalysisScope */
+        AnalysisScope: {
+            /** Includeddisciplineids */
+            includedDisciplineIds: string[];
+            /** Includedgroupids */
+            includedGroupIds: string[];
+            /** Unaccounteddisciplineids */
+            unaccountedDisciplineIds: string[];
+            /** Uncheckedgroupids */
+            uncheckedGroupIds: string[];
+        };
+        /** CalendarOverlapDTO */
+        CalendarOverlapDTO: {
+            /** Lessonids */
+            lessonIds: [
+                string,
+                string
+            ];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "CROSS_DISCIPLINE" | "INTERNAL_GROUP" | "ALTERNATIVE_GROUPS";
+            /** Jointgroupids */
+            jointGroupIds: string[];
+            /** Day */
+            day: number;
+            /** Overlapstarttime */
+            overlapStartTime: string;
+            /** Overlapendtime */
+            overlapEndTime: string;
+            /** Weeks */
+            weeks: number[];
+            /** Isinevitable */
+            isInevitable: boolean | null;
+            /** Proofscope */
+            proofScope: ("FULL_PLAN" | "VERIFIED_SUBSET") | null;
+            /** Explanation */
+            explanation: string;
+        };
         /** CalendarPlacementDTO */
         CalendarPlacementDTO: {
             /**
@@ -153,6 +276,83 @@ export interface components {
             status: "PLACEABLE" | "UNPLACED";
             /** Reasons */
             reasons: ("MAPPING_UNCONFIRMED" | "PERIOD_UNCONFIRMED" | "UNRESOLVED_MEMBERSHIP" | "UNRESOLVED_DUPLICATE" | "UNSUPPORTED_LESSON_MODEL" | "MISSING_DAY" | "MISSING_TIME" | "INVALID_TIME" | "MISSING_WEEKS" | "AMBIGUOUS_DATA")[];
+        };
+        /** ChangePackage */
+        ChangePackage: {
+            /** Id */
+            id: string;
+            /** Targetdisciplineid */
+            targetDisciplineId: string;
+            /** Targetgroupid */
+            targetGroupId: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "GLOBAL" | "LOCAL";
+            /**
+             * Proofscope
+             * @enum {string}
+             */
+            proofScope: "FULL_PLAN" | "VERIFIED_SUBSET";
+            /** Changes */
+            changes: components["schemas"]["GroupChange"][];
+            /** Conditions */
+            conditions: components["schemas"]["SelectionCondition"][];
+            /** Remainingconflicts */
+            remainingConflicts: components["schemas"]["ConflictDTO"][];
+            /**
+             * Isexample
+             * @constant
+             */
+            isExample: true;
+            /** Explanation */
+            explanation: string;
+        };
+        /** ConflictDTO */
+        ConflictDTO: {
+            /** Lessonids */
+            lessonIds: [
+                string,
+                string
+            ];
+            /** Day */
+            day: number;
+            /** Overlapstarttime */
+            overlapStartTime: string;
+            /** Overlapendtime */
+            overlapEndTime: string;
+            /** Weeks */
+            weeks: number[];
+            /** Isinevitable */
+            isInevitable: boolean | null;
+            /**
+             * Proofscope
+             * @enum {string}
+             */
+            proofScope: "FULL_PLAN" | "VERIFIED_SUBSET";
+            /** Explanation */
+            explanation: string;
+        };
+        /** DisciplineAnalysis */
+        DisciplineAnalysis: {
+            /** Disciplineid */
+            disciplineId: string;
+            /**
+             * Classificationmode
+             * @enum {string}
+             */
+            classificationMode: "GLOBAL" | "LOCAL" | "NONE";
+            /** Category */
+            category: ("ONLY_COMPATIBLE" | "LINKED" | "INDEPENDENT" | "NO_CONFLICT_FREE_GROUP") | null;
+            /** Qualification */
+            qualification: ("ONLY_VERIFIED_OPTION" | "UNVERIFIED" | "NO_GROUP_CHOICE" | "NOT_FINISHED") | null;
+            /** Foundgroupcount */
+            foundGroupCount: number;
+            /** Admissiblegroupcount */
+            admissibleGroupCount: number | null;
+            /** Explanation */
+            explanation: string;
         };
         /** DisciplineDTO */
         DisciplineDTO: {
@@ -216,6 +416,11 @@ export interface components {
         /** Envelope[SessionStateDTO] */
         Envelope_SessionStateDTO_: {
             data: components["schemas"]["SessionStateDTO"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[Union[AnalysisDTO, NoneType]] */
+        Envelope_Union_AnalysisDTO__NoneType__: {
+            data: components["schemas"]["AnalysisDTO"] | null;
             meta: components["schemas"]["Meta"];
         };
         /** ErrorDetail */
@@ -311,6 +516,32 @@ export interface components {
             items: (components["schemas"]["FileCreatedItem"] | components["schemas"]["FileAlreadyPresentItem"])[];
             /** Inputchanged */
             inputChanged: boolean;
+        };
+        /** GroupAnalysis */
+        GroupAnalysis: {
+            /** Groupid */
+            groupId: string;
+            /** Disciplineid */
+            disciplineId: string;
+            /**
+             * Compatibility
+             * @enum {string}
+             */
+            compatibility: "FEASIBLE" | "NOT_FEASIBLE" | "UNCHECKED" | "UNDETERMINED";
+            /** Replacementtype */
+            replacementType: ("SINGLE" | "LINKED") | null;
+            singleReplacement: components["schemas"]["SingleReplacementContext"] | null;
+            /** Packageids */
+            packageIds: string[];
+        };
+        /** GroupChange */
+        GroupChange: {
+            /** Disciplineid */
+            disciplineId: string;
+            /** Fromgroupid */
+            fromGroupId: string;
+            /** Togroupid */
+            toGroupId: string;
         };
         /** GroupCreateIn */
         GroupCreateIn: {
@@ -519,6 +750,29 @@ export interface components {
             /** Location */
             location: string;
         };
+        /** RegistrationHint */
+        RegistrationHint: {
+            /** Disciplineid */
+            disciplineId: string;
+            /** Groupid */
+            groupId: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "FIRST_BY_LIMITED_CHOICE" | "OPTIONS_OVERVIEW";
+            /** Admissiblegroupcount */
+            admissibleGroupCount: number;
+            /** Reservetypes */
+            reserveTypes: ("SINGLE" | "LINKED")[];
+            /**
+             * Proofscope
+             * @enum {string}
+             */
+            proofScope: "FULL_PLAN" | "VERIFIED_SUBSET";
+            /** Message */
+            message: string;
+        };
         /** RemovedDependentChangesDTO */
         RemovedDependentChangesDTO: {
             /** Editcount */
@@ -529,6 +783,25 @@ export interface components {
             mappingDisciplineIds: string[];
             /** Duplicatedecisioncount */
             duplicateDecisionCount: number;
+        };
+        /** ResultWarning */
+        ResultWarning: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "PARTIAL_DATA" | "NO_SOLUTION_IN_SCOPE" | "LOCAL_CLASSIFICATION" | "TIME_LIMIT" | "SINGLE_REPLACEMENTS_NOT_COMPOSABLE" | "CHECK_INTERNAL_GROUP_CONFLICT" | "OVERLAP_OVERVIEW_NOT_FINISHED";
+            /** Disciplineids */
+            disciplineIds: string[];
+            /** Message */
+            message: string;
+        };
+        /** SelectionCondition */
+        SelectionCondition: {
+            /** Disciplineid */
+            disciplineId: string;
+            /** Groupid */
+            groupId: string;
         };
         /** SessionCreateIn */
         SessionCreateIn: {
@@ -561,6 +834,27 @@ export interface components {
              * @enum {string}
              */
             analysisState: "NOT_STARTED" | "NOT_CALCULATED" | "RUNNING" | "COMPLETED" | "TIMED_OUT" | "FAILED";
+        };
+        /** SingleReplacementContext */
+        SingleReplacementContext: {
+            /** Fromgroupid */
+            fromGroupId: string;
+            /** Togroupid */
+            toGroupId: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "GLOBAL" | "LOCAL";
+            /** Conditions */
+            conditions: components["schemas"]["SelectionCondition"][];
+            /**
+             * Proofscope
+             * @enum {string}
+             */
+            proofScope: "FULL_PLAN" | "VERIFIED_SUBSET";
+            /** Explanation */
+            explanation: string;
         };
         /** UnresolvedRecordDTO */
         UnresolvedRecordDTO: {
@@ -870,6 +1164,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_LessonCreatedDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_analysis_api_v1_analysis_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_Union_AnalysisDTO__NoneType__"];
                 };
             };
             /** @description ErrorObject (api.md §10) */
