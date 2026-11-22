@@ -455,6 +455,7 @@ groupRecordIds без повторів і посилаються на групи
 | `.doc`, PDF, інші байти | `UNSUPPORTED_FILE_FORMAT` |
 | Невідомий день, час або тиждень | `Warning MISSING_FIELD`, значення `null`; запис залишається |
 | Невизначена належність до групи | `unresolvedRecords.UNRESOLVED_MEMBERSHIP` |
+| Рядок із групою, тижнями чи аудиторією, але з порожньою клітинкою дисципліни (після поширення об'єднань). Рядок лише з днем і часом — порожній слот, а не запис | `unresolvedRecords.UNRESOLVED_MEMBERSHIP` з `courseId = null` (`04-schedules-mapping.md` §14 п.2: нерозпізнані записи не пропускаються мовчки) |
 | Ознака лабораторного заняття | `unresolvedRecords.UNSUPPORTED_LESSON_MODEL` |
 | Семестр відомий і ≠ семестру сесії | `FILE_PERIOD_MISMATCH` (визначає сервіс) |
 
