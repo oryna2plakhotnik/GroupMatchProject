@@ -26,8 +26,12 @@ describe("formatTimeInput: маска ГГ:ХХ під час введення",
     expect(formatTimeInput("08:")).toBe("08");
   });
 
-  it("однозначну годину з двокрапкою доповнює нулем (вставка «8:30»)", () => {
-    expect(formatTimeInput("8:30")).toBe("08:30");
+  it("Backspace посередині значення не дає мовчки валідного іншого часу", () => {
+    // «08:30» без «8» → «0:30»: за специфікацією лишаються цифри й двокрапка після другої, тобто неповне «03:0», яке блокує pattern.
+    expect(formatTimeInput("0:30")).toBe("03:0");
+    expect(isValidTime(formatTimeInput("0:30"))).toBe(false);
+    // «15:00» без «5» → «1:00» → «10:0».
+    expect(formatTimeInput("1:00")).toBe("10:0");
   });
 });
 
@@ -89,7 +93,7 @@ describe("comboboxKeyAction: клавіатура списку типових п
   const closed = { open: false, active: 0, length: 7 };
   const open = (active: number) => ({ open: true, active, length: 7 });
 
-  it("поки список закритий, стрілка вниз відкриває його (без Alt)", () => {
+  it("поки список закритий, стрілка вниз відкриває його", () => {
     expect(comboboxKeyAction({ ...closed, key: "ArrowDown" })).toEqual({ type: "open" });
   });
 
