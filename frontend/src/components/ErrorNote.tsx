@@ -1,4 +1,5 @@
 import { ApiError } from "../api";
+import { uniqueByMessage } from "../lib/errorDetails";
 import Alert from "../ui/Alert";
 
 /** Повідомлення про помилку без технічних подробиць: текст і деталі з ErrorObject. */
@@ -11,8 +12,8 @@ export default function ErrorNote({ error }: { error: unknown }) {
       <p>{message}</p>
       {apiError && apiError.details.length > 0 && (
         <ul className="mt-1 list-disc pl-[18px]">
-          {apiError.details.map((d) => (
-            <li key={`${d.path}-${d.code}`}>{d.message}</li>
+          {uniqueByMessage(apiError.details).map((d) => (
+            <li key={d.message}>{d.message}</li>
           ))}
         </ul>
       )}
