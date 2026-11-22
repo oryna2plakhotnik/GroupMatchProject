@@ -111,7 +111,7 @@
 ### 6.4. Категоризація (3.4)
 
 - Накладку груп визначає предикат `overlap.py` із 3.2, без власної копії.
-- Область перевірки — `domain-model.md` §6.1, §4: враховуються COMPLETE-групи; `NO_SCHEDULED_CLASSES` вибору не потребує; дисципліни без COMPLETE-груп — у `unaccountedDisciplineIds`; неповні групи — у `uncheckedGroupIds` з `UNCHECKED`; `coverage` — за `api.md` §7 «VERIFIED_SUBSET».
+- Область перевірки — `domain-model.md` §6.1, §4: враховуються COMPLETE-групи; `NO_SCHEDULED_CLASSES` вибору не потребує, а її групи (якщо є) не входять до `uncheckedGroupIds` і не отримують `UNCHECKED` (`domain-model.md` §3.5); дисципліни без COMPLETE-груп — у `unaccountedDisciplineIds`; неповні групи інших дисциплін — у `uncheckedGroupIds` з `UNCHECKED`; `coverage` — за `api.md` §7 «VERIFIED_SUBSET».
 - Пошук — backtracking з раннім відкиданням конфліктних часткових виборів (ADR-0006). Повний перебір декартового добутку не є вимогою. Перший знайдений вибір не завершує категоризацію: кожна COMPLETE-група отримує доведене `FEASIBLE` або `NOT_FEASIBLE` (US-17).
 - Категорії, `qualification`, `admissibleGroupCount` — `domain-model.md` §6.2 і `api.md` §8 `DisciplineAnalysis`. `ONLY_COMPATIBLE` лише за `FULL`. За `PARTIAL` одна допустима група має `category = null` і `ONLY_VERIFIED_OPTION`; правило діє для всього результату.
 - Типи замін і контекст — `domain-model.md` §6.3–§6.4, `api.md` §8. Опорний набір детермінований (НП-4; тест у §11.3). Група опорного набору має `replacementType = null`. `conditions` перелічує всі незмінювані враховані дисципліни із заняттями. Пакет — один перевірений приклад (`isExample = true`).
@@ -164,12 +164,12 @@
 
 | Міграція | Зміст |
 | --- | --- |
-| `0004` | Створює `analysis_results` за `data-model.md` §5: поля, `UNIQUE(session_id)`, `FK … ON DELETE CASCADE`, усі перелічені CHECK-обмеження станів. `downgrade` видаляє таблицю |
+| `0004` | Створює `analysis_results` за `data-model.md` §5: поля, `UNIQUE(session_id)`, `FK … ON DELETE CASCADE`, усі перелічені CHECK-обмеження станів. CHECK на шлях усередині JSONB (зокрема `details.overlapOverviewComplete`) серед обмежень немає (§14.5). `downgrade` видаляє таблицю |
 
 - Перед створенням перевірити `alembic heads` (одна голова; Епіки 2, 4 і 8 можуть додавати свої міграції — номер уточнюється під час злиття).
 - `db/models.py` доповнюється `AnalysisResultRow`; оновлюється коментар про відсутність таблиці.
 - Старих результатів немає, тому конвертація за `data-model.md` §5.3 не потрібна.
-- Перевірки всередині JSONB (структура `StoredAnalysisPayload` версії 2) виконує сервіс (`data-model.md` §10). Питання про CHECK на `details.overlapOverviewComplete` — §14.5.
+- Перевірки всередині JSONB (структура `StoredAnalysisPayload` версії 2) виконує сервіс (`data-model.md` §10). SQL CHECK на `details.overlapOverviewComplete` не додається (рішення §14.5).
 - Міграцію на спільну БД `dev` застосовує лише ГР.
 - Нових залежностей backend і frontend епік не вимагає.
 
@@ -251,7 +251,7 @@
 | API: lease і гонки | Рядок у `RUNNING` із чинним lease → `POST` дає 409 `ANALYSIS_IN_PROGRESS`. Lease у минулому → `GET /analysis` дає `FAILED` + `ANALYSIS_INTERRUPTED` при HTTP 200; `GET /session` — `analysisState = FAILED`; `POST` закриває старий запуск і стартує новий. Мутація під час підміненого `analyze` (окреме з'єднання) → 409 `INPUT_CHANGED_DURING_ANALYSIS`, запис `NOT_CALCULATED`, старий запуск нічого не записав | підміна `analyze` |
 | API: актуальність | Успішна мутація після `COMPLETED` → `resultReset = true`, `NOT_CALCULATED`, `AnalysisDTO.inputRevision` = нова ревізія, аналіз не запущено; no-op і 4xx результат не чіпають; сесія B не бачить результату A (404) | — |
 | API: приватність | Публічний JSON не містить `referenceSelection`, `currentSelection`, `exampleKind`, `resultingSelection`, секрету сесії | — |
-| Міграції (3.1) | Оновлений Т1 `test_head_schema`: `analysis_results` є в голові; `upgrade head` / `downgrade` для `0004`; одна голова; CHECK відхиляють `RUNNING` без `run_id`, `COMPLETED` з `classification_complete = false`, `FAILED` без `error`, `NOT_CALCULATED` з `payload`; каскадне видалення із сесією | — |
+| Міграції (3.1) | Оновлений Т1 `test_head_schema`: `analysis_results` є в голові; `upgrade head` / `downgrade` для `0004`; одна голова; CHECK відхиляють `RUNNING` без `run_id`, `COMPLETED` з `classification_complete = false`, `FAILED` без `error`, `NOT_CALCULATED` з `payload`; каскадне видалення із сесією; тест не перевіряє CHECK на JSONB (його немає, §14.5) | — |
 
 ## 12. Результат і критерії готовності
 
@@ -284,6 +284,6 @@
 2. **Власний сплив lease до «Завершення».** `api.md` §7 «Завершення», крок 4, вимагає чинний lease, але не визначає відповідь, якщо він сплив (бюджет 15 с < lease 20 с, тож це випадок зависання). **Пропозиція:** якщо рядок ще `RUNNING` з тим самим `run_id` — записати `FAILED` з `ANALYSIS_INTERRUPTED` і повернути 500 `ANALYSIS_INTERRUPTED` (`api.md` §11); якщо вже почато інший запуск — 409 `ANALYSIS_IN_PROGRESS`; результат не записується в жодному разі (ADR-0010). **Вирішує:** Т1 до 24.11.
 3. **`NO_COMPATIBLE_SOLUTION` за `PARTIAL`.** US-24.1 дозволяє статус «Сумісного рішення немає» лише за повних даних, а `api.md` §8 цю комбінацію не забороняє й має `NO_SOLUTION_IN_SCOPE`; П-1 описує гілку для часткових даних. **Пропозиція:** комбінація допустима й означає «немає в перевіреній частині»: попередження `NO_SOLUTION_IN_SCOPE`, локальні категорії з позначкою «лише для перевіреної частини», жодного `isInevitable = true`; UI показує «Частковий аналіз» (НП-4), а не безумовне «Сумісного рішення немає». **Вирішує:** Т1 до 24.11.
 4. **Канонічний порядок `lessonIds`.** `api.md` §8 вимагає «канонічно впорядковану» пару без визначення порядку. **Пропозиція:** за зростанням рядкового значення UUID; тести порівнюють пари як невпорядковані множини, а порядок перевіряють лише в інваріанті. **Вирішує:** Т1 до 24.11.
-5. **CHECK на JSONB.** `data-model.md` §5 перелічує «COMPLETED вимагає `details.overlapOverviewComplete = true`» серед обмежень таблиці, але там само сказано, що умови всередині JSONB перевіряє сервіс. **Пропозиція:** лише сервісна перевірка (`data-model.md` §10) і тест domain/service; SQL CHECK по шляху JSONB не додається, тест міграції його не перевіряє. **Вирішує:** Т1 до 23.11 (до злиття міграції `0004`).
+5. **CHECK на JSONB — закрито 22.11 (Т1).** `data-model.md` §5 перелічує «COMPLETED вимагає `details.overlapOverviewComplete = true`» серед обмежень таблиці, але там само сказано, що умови всередині JSONB перевіряє сервіс. **Рішення:** лише сервісна перевірка (`data-model.md` §10) і тест domain/service; SQL CHECK по шляху JSONB не додається, тест міграції його не перевіряє. Уточнення внесено в `data-model.md` §5. Міграція `0004` створює лише CHECK зі списку в `data-model.md` §5, без умов за шляхом усередині JSONB.
 6. **`isInevitable` для пар, не описаних у §6** (D1 після зміни, D2.1, D2.2). `domain-model.md` §9 допускає `false` за доведеної усувності. **Пропозиція:** `false` не обов'язкове; тести перевіряють лише «не `true`», а якщо встановлено `false`, інваріантний тест перевіряє наявність перевіреної комбінації без цієї пари. **Вирішує:** Т1 до 24.11.
 7. **`RegistrationHint` для `ONLY_VERIFIED_OPTION`** (Бажано). `api.md` §8 забороняє лише «безумовну» позначку `FIRST_BY_LIMITED_CHOICE`. **Пропозиція:** допустима з `proofScope = VERIFIED_SUBSET` і позначкою «лише для перевіреної частини» (`AGENTS.md` §6 «Орієнтири запису»). Обов'язкових тестів не стосується. **Вирішує:** Т1 до 27.11.

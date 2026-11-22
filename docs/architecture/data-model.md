@@ -164,7 +164,7 @@ Workspace читається й змінюється як агрегат сво�
 - RUNNING вимагає run_id і run_lease_until;
 - RUNNING має payload = NULL і calculated_at = NULL;
 - COMPLETED вимагає classification_complete = true, payload і calculated_at;
-- COMPLETED вимагає details.overlapOverviewComplete = true;
+- COMPLETED вимагає details.overlapOverviewComplete = true (перевіряє сервіс, а не SQL CHECK; див. нижче);
 - TIMED_OUT вимагає classification_complete = false;
 - TIMED_OUT допускає payload = NULL або попередній payload версії 2;
 - NOT_CALCULATED має outcome = UNDETERMINED, classification_complete = false, coverage = NULL, payload = NULL, error = NULL, calculated_at = NULL, run_id = NULL, run_lease_until = NULL;
@@ -172,6 +172,7 @@ Workspace читається й змінюється як агрегат сво�
 
 Умови всередині JSONB перевіряються сервісом.
 Вони не є автоматичним наслідком типу JSONB у SQLAlchemy.
+SQL CHECK за шляхом усередині JSONB (зокрема `details.overlapOverviewComplete`) не додається; міграція `0004` і її тести цього не перевіряють. Умову гарантують сервіс запису результату та тест domain/service (рішення від 22.11, `docs/epics/03-analysis.md` §14.5).
 
 run_id ідентифікує конкретний запуск.
 Це захист від старого обчислення, а не історія запусків.
@@ -442,6 +443,9 @@ groupRecordIds без повторів і посилаються на групи
   confirmedPresentInInp: true
 }
 ```
+
+`semester` ручної дисципліни завжди дорівнює семестру сесії.
+`DisciplineSemesterEdit` до неї не застосовується: `PATCH /disciplines/{id}` відхиляє інший семестр (`api.md` §6).
 
 Дозволено лише відновлення пункту свого ІНП.
 
