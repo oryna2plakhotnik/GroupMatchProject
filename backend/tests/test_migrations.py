@@ -20,7 +20,7 @@ def test_single_head():
 
 def test_head_schema(db_engine):
     assert {"sessions", "workspaces", "source_files"} <= _tables(db_engine)
-    assert "analysis_results" not in _tables(db_engine)
+    assert "analysis_results" in _tables(db_engine)
     assert "academic_year_start" not in _columns(db_engine, "sessions")
 
 
