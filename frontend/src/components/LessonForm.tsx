@@ -45,9 +45,14 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
   const nameInput = useRef<HTMLInputElement>(null);
   const addGroupLink = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
+  // Окремий від `addGroup.isPending` стан: `reset()` (Esc, «Скасувати», зміна типу) обнуляє `isPending`,
+  // хоча запит ще виконується, а дані не оновлено. Доки `syncing`, заняття не надсилається зі старою ревізією.
+  const [syncing, setSyncing] = useState(false);
 
   const addGroup = useMutation({
     mutationFn: (name: string) => api.addGroup(disciplineId, name, revision),
+    onMutate: () => setSyncing(true),
+    onSettled: () => setSyncing(false),
     // Мутація лишається в стані очікування, доки дані не оновлено: заняття не надсилається зі старою ревізією.
     onSuccess: async ({ data }) => {
       setGroupIds((ids) => [...ids, data.groupId]);
@@ -179,7 +184,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
                     if (e.key === "Enter") {
                       // Enter додає групу, а не надсилає форму заняття.
                       e.preventDefault();
-                      if (!addGroup.isPending) addGroup.mutate(groupName.trim());
+                      if (!syncing) addGroup.mutate(groupName.trim());
                     } else if (e.key === "Escape") {
                       e.preventDefault();
                       closeAddGroup();
@@ -266,7 +271,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
         </Field>
       </div>
 
-      <Button id={`${uid}-submit`} type="submit" loading={mutation.isPending} disabled={addGroup.isPending} className="w-full md:w-auto">
+      <Button id={`${uid}-submit`} type="submit" loading={mutation.isPending} disabled={syncing} className="w-full md:w-auto">
         Додати заняття
       </Button>
       <ErrorNote error={mutation.error} />

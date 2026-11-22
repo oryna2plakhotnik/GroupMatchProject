@@ -27,6 +27,7 @@ export default function Dropdown({ id, value, options, onChange, listLabel }: Pr
   const [active, setActive] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const swallowSpaceClick = useRef(false);
   const listId = `${id}-list`;
   const optionId = (i: number) => `${id}-option-${i}`;
   const current = options.find((o) => o.value === value);
@@ -46,6 +47,8 @@ export default function Dropdown({ id, value, options, onChange, listLabel }: Pr
     const action = dropdownKeyAction({ open, key: e.key, active, length: options.length });
     if (!action) return;
     e.preventDefault();
+    // Пробіл вибрав пункт на keydown; Firefox усе одно надсилає клік кнопки на keyup, тож його скасовує onKeyUp.
+    if (e.key === " ") swallowSpaceClick.current = true;
     if (action.type === "open") openList();
     else if (action.type === "close") {
       setOpen(false);
@@ -54,13 +57,20 @@ export default function Dropdown({ id, value, options, onChange, listLabel }: Pr
     else setActive(action.index);
   }
 
+  function onKeyUp(e: React.KeyboardEvent) {
+    if (e.key === " " && swallowSpaceClick.current) {
+      swallowSpaceClick.current = false;
+      e.preventDefault();
+    }
+  }
+
   // Список закривається, коли фокус залишає і кнопку, і список (Tab, клік поза компонентом).
   function onBlur(e: React.FocusEvent) {
     if (!root.current?.contains(e.relatedTarget as Node | null)) setOpen(false);
   }
 
   return (
-    <div ref={root} className="relative" onKeyDown={onKeyDown} onBlur={onBlur}>
+    <div ref={root} className="relative" onKeyDown={onKeyDown} onKeyUp={onKeyUp} onBlur={onBlur}>
       <button
         ref={trigger}
         id={id}
