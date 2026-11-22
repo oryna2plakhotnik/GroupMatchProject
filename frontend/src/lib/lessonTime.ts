@@ -18,11 +18,10 @@ export function isValidTime(time: string): boolean {
 
 /**
  * Маска текстового поля часу «ГГ:ХХ»: лишає цифри (не більше чотирьох) і ставить двокрапку після другої.
- * Однозначну годину з двокрапкою («8:30») доповнює нулем. Значення не перевіряє: неповний час під час введення — норма.
+ * Значення не перевіряє: неповний час під час введення (зокрема після Backspace посередині) — норма, його блокує pattern.
  */
 export function formatTimeInput(raw: string): string {
-  const padded = /^\d:/.test(raw) ? `0${raw}` : raw;
-  const digits = padded.replace(/\D/g, "").slice(0, 4);
+  const digits = raw.replace(/\D/g, "").slice(0, 4);
   return digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits;
 }
 
