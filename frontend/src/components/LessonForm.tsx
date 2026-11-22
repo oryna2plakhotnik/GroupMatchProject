@@ -195,7 +195,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
                   className="!h-8 !w-[130px] !px-2.5"
                   invalid={Boolean(addGroup.error)}
                 />
-                <Button size="sm" loading={addGroup.isPending} onClick={() => addGroup.mutate(groupName.trim())}>
+                <Button size="sm" loading={addGroup.isPending} disabled={syncing} onClick={() => addGroup.mutate(groupName.trim())}>
                   Додати групу
                 </Button>
                 <Button variant="link" onClick={closeAddGroup} className="!text-muted">
