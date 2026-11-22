@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import type { InputHTMLAttributes, ReactNode } from "react";
 import Icon from "./Icon";
 
 interface FieldProps {
@@ -34,7 +34,7 @@ const CONTROL =
   "h-10 w-full rounded-ctl border bg-white px-3 text-body placeholder:text-[#6B7597] " +
   "focus:border-accent focus:outline focus:outline-2 focus:outline-halo disabled:bg-page disabled:text-[#8A94B3]";
 
-const controlClass = (invalid?: boolean) => `${CONTROL} ${invalid ? "border-err-line" : "border-line-strong"}`;
+export const controlClass = (invalid?: boolean) => `${CONTROL} ${invalid ? "border-err-line" : "border-line-strong"}`;
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }>(
   function Input({ invalid, className = "", ...rest }, ref) {
@@ -48,10 +48,6 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
     );
   },
 );
-
-export function Select({ invalid, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }) {
-  return <select className={controlClass(invalid)} aria-invalid={invalid || undefined} {...rest} />;
-}
 
 /** Радіо або чекбокс із підписом. */
 export function Option({

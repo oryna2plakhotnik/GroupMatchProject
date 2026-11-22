@@ -8,7 +8,8 @@ import { SEMESTER_LABELS, STANDARD_WEEKS_HINT } from "../lib/labels";
 import Alert from "../ui/Alert";
 import Button from "../ui/Button";
 import Card from "../ui/Card";
-import { Field, Input, Select } from "../ui/Field";
+import Dropdown from "../ui/Dropdown";
+import { Field, Input } from "../ui/Field";
 import Icon from "../ui/Icon";
 
 // Призначення сервісу, а не перелік готових функцій: розклади, аналіз і звіт ще не реалізовані.
@@ -17,6 +18,7 @@ const PURPOSE = [
   "Показувати накладки й допустимі альтернативи",
   "Зберігати результат як HTML-звіт",
 ];
+const SEMESTER_OPTIONS = Object.entries(SEMESTER_LABELS).map(([value, label]) => ({ value, label }));
 const DOES_NOT = [
   "Не записує на дисципліни: записуєтеся самі в САЗ",
   "Не знає про вільні місця й не прогнозує конкуренцію",
@@ -96,13 +98,13 @@ export default function StartPage() {
             }}
           >
             <Field label="Семестр" htmlFor="semester">
-              <Select id="semester" value={semester} onChange={(e) => setSemester(e.target.value as Semester)}>
-                {Object.entries(SEMESTER_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
+              <Dropdown
+                id="semester"
+                value={semester}
+                options={SEMESTER_OPTIONS}
+                onChange={(value) => setSemester(value as Semester)}
+                listLabel="Семестр"
+              />
             </Field>
             <Field label="Кількість навчальних тижнів" htmlFor="weeks" hint="Необов’язково.">
               <Input
