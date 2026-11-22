@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { comboboxKeyAction, initialActiveIndex } from "../lib/lessonTime";
 import Icon from "./Icon";
+import ListboxPopup from "./ListboxPopup";
 import TimeInput from "./TimeInput";
 
 interface Props {
@@ -28,6 +29,7 @@ export default function TimeCombobox({ id, value, options, onType, onPick, listL
   const input = useRef<HTMLInputElement>(null);
   const listId = `${id}-list`;
   const optionId = (i: number) => `${id}-option-${i}`;
+  const listOptions = options.map((time) => ({ value: time, label: time }));
 
   function openList() {
     setActive(initialActiveIndex(value));
@@ -90,28 +92,16 @@ export default function TimeCombobox({ id, value, options, onType, onPick, listL
         <Icon name={open ? "chevron-up" : "chevron-down"} />
       </button>
       {open && (
-        <ul
+        <ListboxPopup
           id={listId}
-          role="listbox"
-          aria-label={listLabel}
-          className="absolute left-0 right-0 top-[calc(100%+4px)] z-20 flex min-w-[120px] flex-col gap-px rounded-ctl border border-line-strong bg-white p-1"
-        >
-          {options.map((time, i) => (
-            <li
-              key={time}
-              id={optionId(i)}
-              role="option"
-              aria-selected={time === value}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => pick(time)}
-              className={`cursor-pointer rounded-md px-2.5 py-[7px] text-body tabular-nums hover:bg-info-bg ${
-                i === active ? "bg-info-bg" : ""
-              } ${time === value ? "font-semibold text-accent" : ""}`}
-            >
-              {time}
-            </li>
-          ))}
-        </ul>
+          label={listLabel}
+          options={listOptions}
+          selected={value}
+          active={active}
+          optionId={optionId}
+          onPick={pick}
+          tabular
+        />
       )}
     </div>
   );

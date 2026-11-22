@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
-import { comboboxKeyAction } from "../lib/lessonTime";
+import { dropdownKeyAction } from "../lib/dropdownKeys";
 import { controlClass } from "./Field";
 import Icon from "./Icon";
+import ListboxPopup from "./ListboxPopup";
 
 export interface DropdownOption {
   value: string;
@@ -19,7 +20,7 @@ interface Props {
 /**
  * Випадаюче поле без введення тексту (наприклад, «День»). Вигляд і список такі самі, як у `TimeCombobox` («Початок»):
  * біле поле зі стрілкою праворуч. Замість нативного `<select>`, який на macOS має інший вигляд.
- * Клавіатура — та сама логіка, що в `TimeCombobox` (`comboboxKeyAction`); фокус увесь час лишається на кнопці.
+ * Клавіатура — логіка `TimeCombobox` плюс поведінка нативного select (`dropdownKeyAction`); фокус увесь час лишається на кнопці.
  */
 export default function Dropdown({ id, value, options, onChange, listLabel }: Props) {
   const [open, setOpen] = useState(false);
@@ -42,7 +43,7 @@ export default function Dropdown({ id, value, options, onChange, listLabel }: Pr
   }
 
   function onKeyDown(e: React.KeyboardEvent) {
-    const action = comboboxKeyAction({ open, key: e.key, active, length: options.length });
+    const action = dropdownKeyAction({ open, key: e.key, active, length: options.length });
     if (!action) return;
     e.preventDefault();
     if (action.type === "open") openList();
@@ -78,33 +79,21 @@ export default function Dropdown({ id, value, options, onChange, listLabel }: Pr
         className={`${controlClass()} relative flex items-center pr-10 text-left`}
       >
         <span className="truncate">{current?.label ?? ""}</span>
+        {/* Розміри (h-[38px] = h-10 мінус межі) прив'язані до CONTROL у ui/Field.tsx: змінюючи висоту поля, змініть і їх. */}
         <span className="pointer-events-none absolute right-px top-px grid h-[38px] w-9 place-items-center text-muted">
           <Icon name={open ? "chevron-up" : "chevron-down"} />
         </span>
       </button>
       {open && (
-        <ul
+        <ListboxPopup
           id={listId}
-          role="listbox"
-          aria-label={listLabel}
-          className="absolute left-0 right-0 top-[calc(100%+4px)] z-20 flex min-w-[120px] flex-col gap-px rounded-ctl border border-line-strong bg-white p-1"
-        >
-          {options.map((o, i) => (
-            <li
-              key={o.value}
-              id={optionId(i)}
-              role="option"
-              aria-selected={o.value === value}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => pick(o.value)}
-              className={`cursor-pointer rounded-md px-2.5 py-[7px] text-body hover:bg-info-bg ${
-                i === active ? "bg-info-bg" : ""
-              } ${o.value === value ? "font-semibold text-accent" : ""}`}
-            >
-              {o.label}
-            </li>
-          ))}
-        </ul>
+          label={listLabel}
+          options={options}
+          selected={value}
+          active={active}
+          optionId={optionId}
+          onPick={pick}
+        />
       )}
     </div>
   );

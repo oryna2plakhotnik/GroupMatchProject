@@ -1,8 +1,9 @@
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, type GroupDTO, type LessonCreateIn } from "../api";
-import { LESSON_FIELD_ORDER, nextFocusName } from "../lib/formNav";
+import { enterAction } from "../lib/formNav";
 import { DAY_LABELS } from "../lib/labels";
+import { existingGroupIds } from "../lib/lessonGroups";
 import { LESSON_START_PRESETS, nextEndState } from "../lib/lessonTime";
 import { parseWeeks } from "../lib/weeks";
 import Button from "../ui/Button";
@@ -17,7 +18,8 @@ interface Props {
   groups: GroupDTO[];
   revision: number;
   weekLimit: number;
-  onChanged: () => void;
+  /** Оновлення даних сесії; якщо повертає проміс, форма чекає на його завершення. */
+  onChanged: () => void | Promise<unknown>;
 }
 
 const DAY_OPTIONS = DAY_LABELS.slice(1).map((label, i) => ({ value: String(i + 1), label }));
@@ -46,12 +48,13 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
 
   const addGroup = useMutation({
     mutationFn: (name: string) => api.addGroup(disciplineId, name, revision),
-    onSuccess: ({ data }) => {
+    // Мутація лишається в стані очікування, доки дані не оновлено: заняття не надсилається зі старою ревізією.
+    onSuccess: async ({ data }) => {
       setGroupIds((ids) => [...ids, data.groupId]);
       returnFocus.current = true;
       setAddingGroup(false);
       setGroupName("");
-      onChanged();
+      await onChanged();
     },
     onError: onChanged,
   });
@@ -98,18 +101,22 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
   }
 
   /**
-   * Enter у полі переводить фокус до наступного (День → … → Викладач → кнопка), а не надсилає форму.
-   * Не втручається, якщо Enter уже оброблено (вибір пункту списку, додавання групи) або елемент поза порядком.
+   * Enter у полях форми переводить фокус до наступного (День → … → Викладач → кнопка), а на чекбоксах і радіо
+   * не надсилає форму (правила — `enterAction`). Надсилає форму лише кнопка «Додати заняття».
    */
   function onFormKeyDown(e: React.KeyboardEvent<HTMLFormElement>) {
-    if (e.key !== "Enter" || e.defaultPrevented || e.nativeEvent.isComposing) return;
+    const target = e.target as HTMLElement;
     const prefix = `${uid}-`;
-    const id = (e.target as HTMLElement).id;
-    if (!id.startsWith(prefix)) return;
-    const next = nextFocusName(LESSON_FIELD_ORDER, id.slice(prefix.length));
-    if (!next) return;
+    const action = enterAction({
+      key: e.key,
+      defaultPrevented: e.defaultPrevented,
+      composing: e.nativeEvent.isComposing,
+      name: target.id.startsWith(prefix) ? target.id.slice(prefix.length) : null,
+      inputType: target instanceof HTMLInputElement ? target.type : null,
+    });
+    if (!action) return;
     e.preventDefault();
-    document.getElementById(`${prefix}${next}`)?.focus();
+    if (action.type === "focus") document.getElementById(`${prefix}${action.name}`)?.focus();
   }
 
   function submit(e: React.FormEvent) {
@@ -122,7 +129,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
     setWeeksError(null);
     mutation.mutate({
       type,
-      groupIds: type === "PRACTICE" ? groupIds : [],
+      groupIds: type === "PRACTICE" ? existingGroupIds(groupIds, groups) : [],
       day,
       startTime,
       endTime,
@@ -259,7 +266,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
         </Field>
       </div>
 
-      <Button id={`${uid}-submit`} type="submit" loading={mutation.isPending} className="w-full md:w-auto">
+      <Button id={`${uid}-submit`} type="submit" loading={mutation.isPending} disabled={addGroup.isPending} className="w-full md:w-auto">
         Додати заняття
       </Button>
       <ErrorNote error={mutation.error} />

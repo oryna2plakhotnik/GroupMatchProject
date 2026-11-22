@@ -15,7 +15,7 @@ interface Props {
   lessons: LessonDTO[];
   revision: number;
   weekLimit: number;
-  onChanged: () => void;
+  onChanged: () => void | Promise<unknown>;
 }
 
 /** Рядок заняття: на desktop — таблична сітка, на mobile — тип і час окремими рядками, решта в рядок. */
