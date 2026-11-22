@@ -1,15 +1,12 @@
-import { useMutation } from "@tanstack/react-query";
-import { useId, useState } from "react";
-import { api, type DisciplineDTO, type GroupDTO, type LessonDTO } from "../api";
+import { useState } from "react";
+import type { DisciplineDTO, GroupDTO, LessonDTO } from "../api";
 import { DAY_LABELS, DISCIPLINE_TYPE_LABELS, LESSON_TYPE_LABELS } from "../lib/labels";
 import { dataCompleteView, disciplineStatusView, groupStatusView, MANUAL_VIEW } from "../lib/status";
 import { formatWeeks } from "../lib/weeks";
 import Button from "../ui/Button";
 import Card from "../ui/Card";
-import { Field, Input } from "../ui/Field";
 import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
-import ErrorNote from "./ErrorNote";
 import LessonForm from "./LessonForm";
 
 interface Props {
@@ -43,20 +40,9 @@ function LessonLine({ lesson }: { lesson: LessonDTO }) {
 }
 
 export default function DisciplineCard({ discipline, groups, lessons, revision, weekLimit, onChanged }: Props) {
-  const uid = useId();
-  const [groupName, setGroupName] = useState("");
   const [open, setOpen] = useState(false);
   const lessonById = new Map(lessons.map((l) => [l.id, l]));
   const lectures = lessons.filter((l) => l.type === "LECTURE");
-
-  const addGroup = useMutation({
-    mutationFn: (name: string) => api.addGroup(discipline.id, name, revision),
-    onSuccess: () => {
-      setGroupName("");
-      onChanged();
-    },
-    onError: onChanged,
-  });
 
   return (
     <Card as="li" className="space-y-3.5">
@@ -122,42 +108,18 @@ export default function DisciplineCard({ discipline, groups, lessons, revision, 
 
       <div>
         <Button variant="link" icon={open ? "chevron-up" : "plus"} onClick={() => setOpen(!open)} aria-expanded={open}>
-          {open ? "Сховати форми" : "Додати групу або заняття вручну"}
+          {open ? "Сховати форму" : "Додати групу або заняття вручну"}
         </Button>
       </div>
 
       {open && (
-        <div className="space-y-4">
-          <form
-            className="flex flex-wrap items-end gap-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              addGroup.mutate(groupName);
-            }}
-          >
-            <div className="w-full sm:w-60">
-              <Field label="Назва групи" htmlFor={`${uid}-group`}>
-                <Input
-                  id={`${uid}-group`}
-                  value={groupName}
-                  onChange={(e) => setGroupName(e.target.value)}
-                  placeholder="напр. 2"
-                />
-              </Field>
-            </div>
-            <Button type="submit" loading={addGroup.isPending}>
-              Додати групу
-            </Button>
-          </form>
-          <ErrorNote error={addGroup.error} />
-          <LessonForm
-            disciplineId={discipline.id}
-            groups={groups}
-            revision={revision}
-            weekLimit={weekLimit}
-            onChanged={onChanged}
-          />
-        </div>
+        <LessonForm
+          disciplineId={discipline.id}
+          groups={groups}
+          revision={revision}
+          weekLimit={weekLimit}
+          onChanged={onChanged}
+        />
       )}
     </Card>
   );

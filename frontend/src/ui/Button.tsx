@@ -1,3 +1,4 @@
+import { forwardRef } from "react";
 import type { ButtonHTMLAttributes } from "react";
 import Icon, { type IconName } from "./Icon";
 
@@ -41,21 +42,25 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, StyleOpti
   iconRight?: IconName;
 }
 
-export default function Button({
-  variant = "primary",
-  size = "md",
-  block,
-  loading,
-  icon,
-  iconRight,
-  type = "button",
-  disabled,
-  className = "",
-  children,
-  ...rest
-}: ButtonProps) {
+const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  {
+    variant = "primary",
+    size = "md",
+    block,
+    loading,
+    icon,
+    iconRight,
+    type = "button",
+    disabled,
+    className = "",
+    children,
+    ...rest
+  },
+  ref,
+) {
   return (
     <button
+      ref={ref}
       type={type}
       disabled={disabled || loading}
       className={`${buttonClass({ variant, size, block })} ${className}`.trim()}
@@ -66,4 +71,6 @@ export default function Button({
       {iconRight && !loading && <Icon name={iconRight} />}
     </button>
   );
-}
+});
+
+export default Button;
