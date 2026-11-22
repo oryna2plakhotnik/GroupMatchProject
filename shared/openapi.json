@@ -479,10 +479,424 @@
           }
         }
       }
+    },
+    "/api/v1/analysis": {
+      "get": {
+        "summary": "Поточний запис аналізу (null — до першого запуску)",
+        "operationId": "get_analysis_api_v1_analysis_get",
+        "parameters": [
+          {
+            "name": "X-Session-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Union_AnalysisDTO__NoneType__"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "ErrorObject (api.md §10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AnalysisCatalog": {
+        "properties": {
+          "disciplines": {
+            "items": {
+              "$ref": "#/components/schemas/DisciplineDTO"
+            },
+            "type": "array",
+            "title": "Disciplines"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupDTO"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "lessons": {
+            "items": {
+              "$ref": "#/components/schemas/LessonDTO"
+            },
+            "type": "array",
+            "title": "Lessons"
+          },
+          "unresolvedRecords": {
+            "items": {
+              "$ref": "#/components/schemas/UnresolvedRecordDTO"
+            },
+            "type": "array",
+            "title": "Unresolvedrecords"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/InputIssue"
+            },
+            "type": "array",
+            "title": "Issues"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "disciplines",
+          "groups",
+          "lessons",
+          "unresolvedRecords",
+          "issues"
+        ],
+        "title": "AnalysisCatalog",
+        "description": "Усі дисципліни, групи й заняття семестру — не звужується до області підбору (data-model.md §5.2)."
+      },
+      "AnalysisDTO": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "inputRevision": {
+            "type": "integer",
+            "title": "Inputrevision"
+          },
+          "executionStatus": {
+            "type": "string",
+            "enum": [
+              "NOT_CALCULATED",
+              "RUNNING",
+              "COMPLETED",
+              "TIMED_OUT",
+              "FAILED"
+            ],
+            "title": "Executionstatus"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "FULL",
+                  "PARTIAL"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "COMPATIBLE_SELECTION_FOUND",
+              "NO_COMPATIBLE_SOLUTION",
+              "UNDETERMINED"
+            ],
+            "title": "Outcome"
+          },
+          "classificationComplete": {
+            "type": "boolean",
+            "title": "Classificationcomplete"
+          },
+          "calculatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calculatedat"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorObject"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "inputRevision",
+          "executionStatus",
+          "coverage",
+          "outcome",
+          "classificationComplete",
+          "calculatedAt",
+          "error",
+          "details"
+        ],
+        "title": "AnalysisDTO"
+      },
+      "AnalysisDetails": {
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "const": 2,
+            "title": "Schemaversion"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodDTO"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/AnalysisScope"
+          },
+          "disciplineAnalysis": {
+            "items": {
+              "$ref": "#/components/schemas/DisciplineAnalysis"
+            },
+            "type": "array",
+            "title": "Disciplineanalysis"
+          },
+          "groupCategories": {
+            "items": {
+              "$ref": "#/components/schemas/GroupAnalysis"
+            },
+            "type": "array",
+            "title": "Groupcategories"
+          },
+          "linkedPackages": {
+            "items": {
+              "$ref": "#/components/schemas/ChangePackage"
+            },
+            "type": "array",
+            "title": "Linkedpackages"
+          },
+          "catalog": {
+            "$ref": "#/components/schemas/AnalysisCatalog"
+          },
+          "calendarOverlaps": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarOverlapDTO"
+            },
+            "type": "array",
+            "title": "Calendaroverlaps"
+          },
+          "overlapOverviewComplete": {
+            "type": "boolean",
+            "title": "Overlapoverviewcomplete"
+          },
+          "registrationGuide": {
+            "items": {
+              "$ref": "#/components/schemas/RegistrationHint"
+            },
+            "type": "array",
+            "title": "Registrationguide"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/ResultWarning"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "period",
+          "scope",
+          "disciplineAnalysis",
+          "groupCategories",
+          "linkedPackages",
+          "catalog",
+          "calendarOverlaps",
+          "overlapOverviewComplete",
+          "registrationGuide",
+          "warnings"
+        ],
+        "title": "AnalysisDetails"
+      },
+      "AnalysisScope": {
+        "properties": {
+          "includedDisciplineIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Includeddisciplineids"
+          },
+          "includedGroupIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Includedgroupids"
+          },
+          "unaccountedDisciplineIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unaccounteddisciplineids"
+          },
+          "uncheckedGroupIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Uncheckedgroupids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "includedDisciplineIds",
+          "includedGroupIds",
+          "unaccountedDisciplineIds",
+          "uncheckedGroupIds"
+        ],
+        "title": "AnalysisScope"
+      },
+      "CalendarOverlapDTO": {
+        "properties": {
+          "lessonIds": {
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Lessonids"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CROSS_DISCIPLINE",
+              "INTERNAL_GROUP",
+              "ALTERNATIVE_GROUPS"
+            ],
+            "title": "Kind"
+          },
+          "jointGroupIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Jointgroupids"
+          },
+          "day": {
+            "type": "integer",
+            "title": "Day"
+          },
+          "overlapStartTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Overlapstarttime"
+          },
+          "overlapEndTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Overlapendtime"
+          },
+          "weeks": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Weeks"
+          },
+          "isInevitable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isinevitable"
+          },
+          "proofScope": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "FULL_PLAN",
+                  "VERIFIED_SUBSET"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proofscope"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lessonIds",
+          "kind",
+          "jointGroupIds",
+          "day",
+          "overlapStartTime",
+          "overlapEndTime",
+          "weeks",
+          "isInevitable",
+          "proofScope",
+          "explanation"
+        ],
+        "title": "CalendarOverlapDTO"
+      },
       "CalendarPlacementDTO": {
         "properties": {
           "status": {
@@ -520,6 +934,240 @@
           "reasons"
         ],
         "title": "CalendarPlacementDTO"
+      },
+      "ChangePackage": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "targetDisciplineId": {
+            "type": "string",
+            "title": "Targetdisciplineid"
+          },
+          "targetGroupId": {
+            "type": "string",
+            "title": "Targetgroupid"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "GLOBAL",
+              "LOCAL"
+            ],
+            "title": "Mode"
+          },
+          "proofScope": {
+            "type": "string",
+            "enum": [
+              "FULL_PLAN",
+              "VERIFIED_SUBSET"
+            ],
+            "title": "Proofscope"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/GroupChange"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/SelectionCondition"
+            },
+            "type": "array",
+            "title": "Conditions"
+          },
+          "remainingConflicts": {
+            "items": {
+              "$ref": "#/components/schemas/ConflictDTO"
+            },
+            "type": "array",
+            "title": "Remainingconflicts"
+          },
+          "isExample": {
+            "type": "boolean",
+            "const": true,
+            "title": "Isexample"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "targetDisciplineId",
+          "targetGroupId",
+          "mode",
+          "proofScope",
+          "changes",
+          "conditions",
+          "remainingConflicts",
+          "isExample",
+          "explanation"
+        ],
+        "title": "ChangePackage"
+      },
+      "ConflictDTO": {
+        "properties": {
+          "lessonIds": {
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Lessonids"
+          },
+          "day": {
+            "type": "integer",
+            "title": "Day"
+          },
+          "overlapStartTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Overlapstarttime"
+          },
+          "overlapEndTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Overlapendtime"
+          },
+          "weeks": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Weeks"
+          },
+          "isInevitable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isinevitable"
+          },
+          "proofScope": {
+            "type": "string",
+            "enum": [
+              "FULL_PLAN",
+              "VERIFIED_SUBSET"
+            ],
+            "title": "Proofscope"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lessonIds",
+          "day",
+          "overlapStartTime",
+          "overlapEndTime",
+          "weeks",
+          "isInevitable",
+          "proofScope",
+          "explanation"
+        ],
+        "title": "ConflictDTO"
+      },
+      "DisciplineAnalysis": {
+        "properties": {
+          "disciplineId": {
+            "type": "string",
+            "title": "Disciplineid"
+          },
+          "classificationMode": {
+            "type": "string",
+            "enum": [
+              "GLOBAL",
+              "LOCAL",
+              "NONE"
+            ],
+            "title": "Classificationmode"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ONLY_COMPATIBLE",
+                  "LINKED",
+                  "INDEPENDENT",
+                  "NO_CONFLICT_FREE_GROUP"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "qualification": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ONLY_VERIFIED_OPTION",
+                  "UNVERIFIED",
+                  "NO_GROUP_CHOICE",
+                  "NOT_FINISHED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qualification"
+          },
+          "foundGroupCount": {
+            "type": "integer",
+            "title": "Foundgroupcount"
+          },
+          "admissibleGroupCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admissiblegroupcount"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "disciplineId",
+          "classificationMode",
+          "category",
+          "qualification",
+          "foundGroupCount",
+          "admissibleGroupCount",
+          "explanation"
+        ],
+        "title": "DisciplineAnalysis"
       },
       "DisciplineDTO": {
         "properties": {
@@ -732,6 +1380,30 @@
           "meta"
         ],
         "title": "Envelope[SessionStateDTO]"
+      },
+      "Envelope_Union_AnalysisDTO__NoneType__": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[Union[AnalysisDTO, NoneType]]"
       },
       "ErrorDetail": {
         "properties": {
@@ -984,6 +1656,95 @@
           "inputChanged"
         ],
         "title": "FilesUploadedDTO"
+      },
+      "GroupAnalysis": {
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "title": "Groupid"
+          },
+          "disciplineId": {
+            "type": "string",
+            "title": "Disciplineid"
+          },
+          "compatibility": {
+            "type": "string",
+            "enum": [
+              "FEASIBLE",
+              "NOT_FEASIBLE",
+              "UNCHECKED",
+              "UNDETERMINED"
+            ],
+            "title": "Compatibility"
+          },
+          "replacementType": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "SINGLE",
+                  "LINKED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replacementtype"
+          },
+          "singleReplacement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SingleReplacementContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "packageIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Packageids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "groupId",
+          "disciplineId",
+          "compatibility",
+          "replacementType",
+          "singleReplacement",
+          "packageIds"
+        ],
+        "title": "GroupAnalysis"
+      },
+      "GroupChange": {
+        "properties": {
+          "disciplineId": {
+            "type": "string",
+            "title": "Disciplineid"
+          },
+          "fromGroupId": {
+            "type": "string",
+            "title": "Fromgroupid"
+          },
+          "toGroupId": {
+            "type": "string",
+            "title": "Togroupid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "disciplineId",
+          "fromGroupId",
+          "toGroupId"
+        ],
+        "title": "GroupChange"
       },
       "GroupCreateIn": {
         "properties": {
@@ -1645,6 +2406,72 @@
         ],
         "title": "ProvenanceSourceDTO"
       },
+      "RegistrationHint": {
+        "properties": {
+          "disciplineId": {
+            "type": "string",
+            "title": "Disciplineid"
+          },
+          "groupId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FIRST_BY_LIMITED_CHOICE",
+              "OPTIONS_OVERVIEW"
+            ],
+            "title": "Kind"
+          },
+          "admissibleGroupCount": {
+            "type": "integer",
+            "title": "Admissiblegroupcount"
+          },
+          "reserveTypes": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "SINGLE",
+                "LINKED"
+              ]
+            },
+            "type": "array",
+            "title": "Reservetypes"
+          },
+          "proofScope": {
+            "type": "string",
+            "enum": [
+              "FULL_PLAN",
+              "VERIFIED_SUBSET"
+            ],
+            "title": "Proofscope"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "disciplineId",
+          "groupId",
+          "kind",
+          "admissibleGroupCount",
+          "reserveTypes",
+          "proofScope",
+          "message"
+        ],
+        "title": "RegistrationHint"
+      },
       "RemovedDependentChangesDTO": {
         "properties": {
           "editCount": {
@@ -1679,6 +2506,61 @@
           "duplicateDecisionCount"
         ],
         "title": "RemovedDependentChangesDTO"
+      },
+      "ResultWarning": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "PARTIAL_DATA",
+              "NO_SOLUTION_IN_SCOPE",
+              "LOCAL_CLASSIFICATION",
+              "TIME_LIMIT",
+              "SINGLE_REPLACEMENTS_NOT_COMPOSABLE",
+              "CHECK_INTERNAL_GROUP_CONFLICT",
+              "OVERLAP_OVERVIEW_NOT_FINISHED"
+            ],
+            "title": "Code"
+          },
+          "disciplineIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Disciplineids"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "disciplineIds",
+          "message"
+        ],
+        "title": "ResultWarning"
+      },
+      "SelectionCondition": {
+        "properties": {
+          "disciplineId": {
+            "type": "string",
+            "title": "Disciplineid"
+          },
+          "groupId": {
+            "type": "string",
+            "title": "Groupid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "disciplineId",
+          "groupId"
+        ],
+        "title": "SelectionCondition"
       },
       "SessionCreateIn": {
         "properties": {
@@ -1770,6 +2652,56 @@
           "analysisState"
         ],
         "title": "SessionStateDTO"
+      },
+      "SingleReplacementContext": {
+        "properties": {
+          "fromGroupId": {
+            "type": "string",
+            "title": "Fromgroupid"
+          },
+          "toGroupId": {
+            "type": "string",
+            "title": "Togroupid"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "GLOBAL",
+              "LOCAL"
+            ],
+            "title": "Mode"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/SelectionCondition"
+            },
+            "type": "array",
+            "title": "Conditions"
+          },
+          "proofScope": {
+            "type": "string",
+            "enum": [
+              "FULL_PLAN",
+              "VERIFIED_SUBSET"
+            ],
+            "title": "Proofscope"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fromGroupId",
+          "toGroupId",
+          "mode",
+          "conditions",
+          "proofScope",
+          "explanation"
+        ],
+        "title": "SingleReplacementContext"
       },
       "UnresolvedRecordDTO": {
         "properties": {

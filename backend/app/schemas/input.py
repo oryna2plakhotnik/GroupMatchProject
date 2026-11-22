@@ -17,6 +17,7 @@ WarningCode = Literal[
 ]
 DisciplineStatus = Literal["NEEDS_MATCHING_CONFIRMATION", "NOT_FOUND_IN_SCHEDULE", "NO_SCHEDULED_CLASSES", "CONFIRMED"]
 GroupStatus = Literal["COMPLETE", "UNCHECKED_MISSING_DATA"]
+PlacementStatus = Literal["PLACEABLE", "UNPLACED"]
 PlacementReason = Literal[
     "MAPPING_UNCONFIRMED",
     "PERIOD_UNCONFIRMED",
@@ -93,7 +94,7 @@ class GroupDTO(ApiModel):
 
 
 class CalendarPlacementDTO(ApiModel):
-    status: Literal["PLACEABLE", "UNPLACED"]
+    status: PlacementStatus
     reasons: list[PlacementReason]
 
 
