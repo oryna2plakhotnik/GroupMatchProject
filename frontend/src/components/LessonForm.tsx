@@ -2,11 +2,12 @@ import { useMutation } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { api, type GroupDTO, type LessonCreateIn } from "../api";
 import { DAY_LABELS } from "../lib/labels";
-import { LESSON_START_PRESETS, nextEnd } from "../lib/lessonTime";
+import { LESSON_START_PRESETS, nextEndState } from "../lib/lessonTime";
 import { parseWeeks } from "../lib/weeks";
 import Button from "../ui/Button";
 import { Field, Input, Option, Select } from "../ui/Field";
 import TimeCombobox from "../ui/TimeCombobox";
+import TimeInput from "../ui/TimeInput";
 import ErrorNote from "./ErrorNote";
 
 interface Props {
@@ -43,8 +44,9 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
   /** Початок змінено: кінець підставляється як +80 хв, доки студент не змінив його вручну. */
   function changeStart(value: string, fromPreset = false) {
     setStartTime(value);
-    if (fromPreset) setEndTouched(false);
-    setEndTime(nextEnd({ start: value, currentEnd: endTime, endTouched, fromPreset }));
+    const next = nextEndState({ start: value, currentEnd: endTime, endTouched, fromPreset });
+    setEndTime(next.endTime);
+    setEndTouched(next.endTouched);
   }
 
   function submit(e: React.FormEvent) {
@@ -126,14 +128,12 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
             />
           </Field>
           <Field label="Кінець" htmlFor={`${uid}-end`}>
-            <Input
+            <TimeInput
               id={`${uid}-end`}
-              type="time"
-              className="[&::-webkit-calendar-picker-indicator]:hidden"
               value={endTime}
-              onChange={(e) => {
+              onValueChange={(time) => {
                 setEndTouched(true);
-                setEndTime(e.target.value);
+                setEndTime(time);
               }}
               required
             />
