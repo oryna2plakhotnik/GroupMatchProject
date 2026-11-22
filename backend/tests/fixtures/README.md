@@ -18,7 +18,7 @@
 
 Макет А — таблиця з шістьма колонками (День, Час, Дисципліна/викладач, Група, Тижні, Аудиторія), підтримується в XLSX і DOCX; макет Б — альбомна сітка DOCX без заголовків колонок, не підтримується (`data-model.md` §6.3.1).
 
-`schedule_sample.docx` містить **ті самі дані**, але в іншому написанні, щоб перевіряти нормалізацію: інші заголовки колонок (`Назва дисципліни, викладач`, `Група №`, `Ауд-ія`, порожній «День»), день великими літерами та з різними апострофами, час через крапку й тире `–`, тижні з пробілами навколо тире, друга таблиця поза розкладом. Обидва файли дають **один** `schedule_sample.expected.json`.
+`schedule_sample.docx` містить **ті самі дані**, але в іншому написанні, щоб перевіряти нормалізацію: інші заголовки колонок (`Назва дисципліни, викладач`, `Група №`, `Ауд-ія`, порожній «День»), день великими літерами (`ВІВТОРОК`, `СУБОТА`) і з типографським апострофом (`П’ятниця`), час через крапку й тире `–`, тижні з пробілами навколо тире, друга таблиця поза розкладом. Обидва файли дають **один** `schedule_sample.expected.json`.
 
 | Файл | Призначення | Очікуваний результат розбору |
 | --- | --- | --- |
@@ -28,10 +28,10 @@
 | `schedule_autumn.xlsx` | Той самий розклад із шапкою «осінній семестр» | `periodEvidence.semester = AUTUMN`; для сесії зі весною — `FILE_PERIOD_MISMATCH` |
 | `schedule_summer.xlsx` | Той самий розклад із шапкою «додатковий період весняного семестру» | `periodEvidence.semester = SUMMER` (а не `SPRING`) |
 | `schedule_unrecognized_weeks.xlsx` | Два заняття з тижнями `1-13 (1)` (зміст дужок невідомий) і `5-3` (перевернутий діапазон) | `weeks = null` для двох занять, два `Warning MISSING_FIELD`, решта даних без змін |
-| `schedule_lab.xlsx` | Одне заняття з групою `Лабораторна` | Заняття не потрапляє в `lessons`, а лишається в `unresolvedRecords` із `UNSUPPORTED_LESSON_MODEL` |
+| `schedule_lab.xlsx` | Одне заняття з групою `Лабораторна` | Заняття не потрапляє в `lessons`, а лишається в `unresolvedRecords` із `UNSUPPORTED_LESSON_MODEL`; те саме `Warning` (файл матиме статус `PROCESSED_WITH_WARNINGS`) |
 | `schedule_not_a_template.xlsx` | Таблиця без заголовків шаблону | `FILE_PARSE_FAILED` |
 | `schedule_docx_grid.docx` | Альбомна сітка DOCX без заголовків колонок (непідтримуваний макет) | `FILE_PARSE_FAILED` |
-| `schedule_corrupted.xlsx`, `schedule_corrupted.docx` | Обірваний ZIP (без центрального каталогу) | `FILE_PARSE_FAILED` |
+| `schedule_corrupted.xlsx`, `schedule_corrupted.docx` | Обірваний ZIP (без центрального каталогу) | `FILE_PARSE_FAILED`, `FileDTO.format = OTHER` |
 | `schedule_xml_entities.xlsx`, `schedule_xml_entities.docx` | Вкладені XML-сутності (`DOCTYPE` + `ENTITY`) | `FILE_PARSE_FAILED`, сутності не розгортаються |
 | `schedule_oversized.xlsx`, `schedule_oversized.docx` | Розпакований вміст понад 50 MiB (≈ 51 MiB нулів, архів ≈ 60–90 КБ) | `IMPORT_LIMIT_EXCEEDED` |
 | `schedule_legacy.doc` | Бінарний DOC (заголовок OLE2) | `UNSUPPORTED_FILE_FORMAT` |
