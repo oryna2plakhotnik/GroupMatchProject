@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import type { InputHTMLAttributes, ReactNode } from "react";
 import Icon from "./Icon";
 
 interface FieldProps {
@@ -48,10 +48,6 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
     );
   },
 );
-
-export function Select({ invalid, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }) {
-  return <select className={controlClass(invalid)} aria-invalid={invalid || undefined} {...rest} />;
-}
 
 /** Радіо або чекбокс із підписом. */
 export function Option({
