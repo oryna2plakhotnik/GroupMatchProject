@@ -93,10 +93,22 @@ def test_domain_entry_point_signature():
 
 
 def test_domain_has_no_infrastructure_imports():
-    """domain/analysis — чисті функції: без БД, сервісів і HTTP (Епік 3 §6.2)."""
+    """domain/analysis — чисті функції: без БД, сервісів і HTTP (Епік 3 §6.2).
+
+    Перевіряються саме імпорти (через ast), а не текст: згадка в коментарі чи docstring тест не ламає.
+    """
+    import ast
     from pathlib import Path
 
+    forbidden = ("sqlalchemy", "app.repositories", "app.services", "fastapi")
     package = Path(__file__).resolve().parents[1] / "app" / "domain" / "analysis"
-    sources = "\n".join(p.read_text(encoding="utf-8") for p in package.rglob("*.py"))
-    for forbidden in ("sqlalchemy", "app.repositories", "app.services", "fastapi"):
-        assert forbidden not in sources, forbidden
+    imported: set[str] = set()
+    for path in package.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                imported.update(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imported.add(node.module)
+    assert imported, "domain/analysis має містити модулі з імпортами"
+    for module in imported:
+        assert not any(module == f or module.startswith(f"{f}.") for f in forbidden), module

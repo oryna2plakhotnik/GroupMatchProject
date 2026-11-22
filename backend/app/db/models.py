@@ -92,7 +92,10 @@ class SourceFileRow(Base):
 
 
 class AnalysisResultRow(Base):
-    """Один поточний запис аналізу на сесію (data-model.md §5, ADR-0005)."""
+    """Один поточний запис аналізу на сесію (data-model.md §5, ADR-0005).
+
+    Модель не повторює жодного CHECK станів: усі вони визначені лише в міграції 0004.
+    """
 
     __tablename__ = "analysis_results"
     __table_args__ = (UniqueConstraint("session_id", name="uq_analysis_results_session"),)

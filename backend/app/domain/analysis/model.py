@@ -5,7 +5,7 @@
 """
 
 from dataclasses import dataclass, field
-from typing import Literal, Protocol
+from typing import Protocol
 
 from app.schemas.analysis import (
     AnalysisScope,
@@ -19,14 +19,14 @@ from app.schemas.analysis import (
     RegistrationHint,
     ResultWarning,
 )
-
-PlacementStatus = Literal["PLACEABLE", "UNPLACED"]
+from app.schemas.common import LessonType
+from app.schemas.input import DisciplineStatus, GroupStatus, PlacementStatus
 
 
 @dataclass(frozen=True)
 class DisciplineSnapshot:
     id: str
-    status: str
+    status: DisciplineStatus
     data_complete: bool
 
 
@@ -34,7 +34,7 @@ class DisciplineSnapshot:
 class GroupSnapshot:
     id: str
     discipline_id: str
-    status: str
+    status: GroupStatus
     # Обов'язкові заняття групи: її практичні та всі спільні лекції дисципліни (НП-2).
     lesson_ids: tuple[str, ...]
 
@@ -43,7 +43,7 @@ class GroupSnapshot:
 class LessonSnapshot:
     id: str
     discipline_id: str
-    type: str | None
+    type: LessonType | None
     group_ids: tuple[str, ...]
     day: int | None
     start_time: str | None
