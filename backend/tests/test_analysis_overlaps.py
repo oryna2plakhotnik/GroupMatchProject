@@ -239,3 +239,10 @@ def test_several_unknown_coordinates_at_once_never_produce_an_overlap(unknown):
     assert lessons_overlap(partial, known) is None
     assert lessons_overlap(known, partial) is None
     assert lessons_overlap(partial, lesson("other", discipline="d3", **unknown)) is None
+
+
+@pytest.mark.parametrize("bad", ["", "9", "09:5", "ab:cd", "09-30"])
+def test_malformed_time_raises_instead_of_silent_wrong_answer(bad):
+    """Некоректний рядок часу не дає мовчки хибного результату (docstring `overlap.py`)."""
+    with pytest.raises(ValueError):
+        lessons_overlap(lesson("a", start=bad), lesson("b", discipline="d2"))
