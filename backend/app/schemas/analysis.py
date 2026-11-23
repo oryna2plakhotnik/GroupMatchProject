@@ -23,6 +23,9 @@ ClassificationMode = Literal["GLOBAL", "LOCAL", "NONE"]
 ProofScope = Literal["FULL_PLAN", "VERIFIED_SUBSET"]
 ContextMode = Literal["GLOBAL", "LOCAL"]
 ReplacementType = Literal["SINGLE", "LINKED"]
+Compatibility = Literal["FEASIBLE", "NOT_FEASIBLE", "UNCHECKED", "UNDETERMINED"]
+DisciplineCategory = Literal["ONLY_COMPATIBLE", "LINKED", "INDEPENDENT", "NO_CONFLICT_FREE_GROUP"]
+Qualification = Literal["ONLY_VERIFIED_OPTION", "UNVERIFIED", "NO_GROUP_CHOICE", "NOT_FINISHED"]
 
 
 class AnalysisStartIn(ApiModel):
@@ -41,8 +44,8 @@ class AnalysisScope(ApiModel):
 class DisciplineAnalysis(ApiModel):
     discipline_id: str
     classification_mode: ClassificationMode
-    category: Literal["ONLY_COMPATIBLE", "LINKED", "INDEPENDENT", "NO_CONFLICT_FREE_GROUP"] | None
-    qualification: Literal["ONLY_VERIFIED_OPTION", "UNVERIFIED", "NO_GROUP_CHOICE", "NOT_FINISHED"] | None
+    category: DisciplineCategory | None
+    qualification: Qualification | None
     found_group_count: int
     admissible_group_count: int | None
     explanation: str
@@ -65,7 +68,7 @@ class SingleReplacementContext(ApiModel):
 class GroupAnalysis(ApiModel):
     group_id: str
     discipline_id: str
-    compatibility: Literal["FEASIBLE", "NOT_FEASIBLE", "UNCHECKED", "UNDETERMINED"]
+    compatibility: Compatibility
     replacement_type: ReplacementType | None
     single_replacement: SingleReplacementContext | None
     package_ids: list[str]
