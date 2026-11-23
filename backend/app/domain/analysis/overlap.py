@@ -6,6 +6,11 @@
 Правило: однаковий день, `max(start) < min(end)`, хоча б один спільний тиждень. Суміжні заняття не конфліктують,
 час переходу не враховується. Заняття з невідомими день/час/тижні або не розміщені (`UNPLACED`) не
 порівнюються: ні наявність, ні відсутність перетину для них не стверджується.
+
+Час порівнюється за хвилинами від півночі, тож «9:00» і «09:00» рівнозначні; у вікні перетину час повертається
+як `HH:mm`. Заняття з `end <= start` (нульова чи від'ємна тривалість) перетину не дають. Дублікати в `weeks`
+згортаються; допустимий діапазон тижнів предикат не перевіряє — це відповідальність побудови знімка.
+Рядок часу, що не є `H:mm`/`HH:mm`, спричиняє `ValueError`: некоректні дані не мовчать.
 """
 
 from dataclasses import dataclass
@@ -36,13 +41,24 @@ def lessons_overlap(a: LessonSnapshot, b: LessonSnapshot) -> Overlap | None:
     if a.weeks is None or b.weeks is None:
         return None
 
-    # Час у форматі HH:mm із ведучим нулем: лексикографічне порівняння збігається з хронологічним.
-    start = max(a.start_time, b.start_time)
-    end = min(a.end_time, b.end_time)
+    start = max(_minutes(a.start_time), _minutes(b.start_time))
+    end = min(_minutes(a.end_time), _minutes(b.end_time))
     if not start < end:
         return None
 
     shared_weeks = tuple(sorted(set(a.weeks) & set(b.weeks)))
     if not shared_weeks:
         return None
-    return Overlap(day=a.day, start_time=start, end_time=end, weeks=shared_weeks)
+    return Overlap(day=a.day, start_time=_format(start), end_time=_format(end), weeks=shared_weeks)
+
+
+def _minutes(value: str) -> int:
+    """Хвилини від півночі для `H:mm` або `HH:mm`."""
+    hours, separator, minutes = value.partition(":")
+    if not separator or not hours.isdigit() or not minutes.isdigit() or len(minutes) != 2:
+        raise ValueError(f"Некоректний час заняття: {value!r}; очікується HH:mm")
+    return int(hours) * 60 + int(minutes)
+
+
+def _format(total_minutes: int) -> str:
+    return f"{total_minutes // 60:02d}:{total_minutes % 60:02d}"
