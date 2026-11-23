@@ -329,12 +329,13 @@
 
 1. **Вибір `scope`** (§6.1). `api.md` §7 і §11 описують `FULL`/`VERIFIED_SUBSET` та `INPUT_INCOMPLETE`, але не кажуть, коли клієнт обирає кожне значення.
    - **Пропозиція:** правило за `readiness`: `FULL` за `readiness = FULL`, інакше `VERIFIED_SUBSET` із текстом про часткове покриття (US-10). Це узгоджується з `api.md` §3 (будь-який issue блокує лише `readiness = FULL`, а підтвердження переліку — тільки `DISCIPLINE_PERIOD_UNCONFIRMED`) і з порядком перевірок `api.md` §7: `INPUT_INCOMPLETE` за `FULL` лишається запасним шляхом.
-   - **Вирішує:** Т1 до 24.11.
+   - **Закрито 23.11 (Т1):** пропозицію прийнято; внесено в `api.md` §7 («VERIFIED_SUBSET»).
 2. **Тексти, яких немає у вимогах:**
    - `compatibility` FEASIBLE і UNDETERMINED;
    - `qualification` UNVERIFIED, NOT_FINISHED, NO_GROUP_CHOICE;
    - 10 кодів `CalendarPlacementDTO.reasons`;
    - `proofScope` FULL_PLAN / VERIFIED_SUBSET;
-   - стани FAILED і RUNNING.
+   - стани FAILED і RUNNING;
+   - стан `COMPLETED` + `NO_COMPATIBLE_SOLUTION` + `coverage = PARTIAL` (§6.4: окремого рядка немає; за Епіком 3 §14.3 це «Немає в перевіреній частині» / «Частковий аналіз», а не безумовне «Сумісного рішення немає»).
    - **Пропозиція:** Р1 готує тексти в дизайні 5.0, а Р2 вносить їх у `analysisLabels.ts` (§6.9); формулювання не мають суперечити НП-3, НП-4, НП-10 і `AGENTS.md` §6.
    - **Вирішує:** Т1 до 26.11 (затвердження дизайну 5.0).
