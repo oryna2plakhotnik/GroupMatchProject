@@ -48,19 +48,22 @@ SCHEDULE_SLOTS = 20  # data-model.md §3: слоти розкладів 1..20
 INP_FILENAME = "ІНП.pdf"  # нейтральне ім'я: назва файлу може містити ПІБ (епік §5.2)
 ACTIVE_STATUSES = ("PROCESSED", "PROCESSED_WITH_WARNINGS")
 
+# Спільні тексти для ІНП і розкладів.
+_OPEN_FAILED = "Файл не вдається відкрити."
+_STRUCTURE_NOT_RECOGNISED = "Структуру таблиці не розпізнано."
+
 # Повідомлення студенту для FileDTO.error (епік §5.2).
 FILE_ERROR_MESSAGES = {
     "UNSUPPORTED_FILE_FORMAT": "Формат не підтримується. Завантажте ІНП у форматі PDF.",
     "PDF_TEXT_LAYER_MISSING": "У PDF немає текстового шару. Завантажте текстовий PDF з САЗ, а не скан.",
-    "FILE_OPEN_FAILED": "Файл не вдається відкрити.",
-    "FILE_PARSE_FAILED": "Структуру таблиці не розпізнано.",
+    "FILE_OPEN_FAILED": _OPEN_FAILED,
+    "FILE_PARSE_FAILED": _STRUCTURE_NOT_RECOGNISED,
     "IMPORT_LIMIT_EXCEEDED": "Забагато записів у файлі.",
     "PAYLOAD_TOO_LARGE": "Файл завеликий (понад 10 МБ).",
 }
-# Повідомлення для розкладів (епік 4 §6.3). Ключі — код або `reason` парсера: причини, що описують ту саму
-# ситуацію студента, мають спільний текст; нова причина без запису тут ламає тест `test_schedule_file_parsing`.
-_OPEN_FAILED = "Файл не вдається відкрити."
-_STRUCTURE_NOT_RECOGNISED = "Структуру таблиці не розпізнано."
+# Повідомлення для розкладів (епік 4 §6.3). Ключі — код або `reason` парсера; причина без власного запису
+# отримує текст свого коду. Тест `test_schedule_file_parsing` перевіряє, що кожна причина парсера має зрозумілий
+# студентові текст із цього набору.
 SCHEDULE_ERROR_MESSAGES = {
     "UNSUPPORTED_FILE_FORMAT": "Формат не підтримується. Завантажте розклад у форматі XLSX.",
     "DOCX_NOT_SUPPORTED": "DOCX поки не підтримується.",  # до злиття 4.7 (епік 4 §6.3)
@@ -172,6 +175,8 @@ def parse_schedule_file(upload: UploadedFile, session_semester: str) -> ParsedFi
         payload, warnings = parse_schedule_xlsx(upload.content)
     except ScheduleParseError as exc:
         return failed(exc.code, exc.reason)
+    except Exception:  # noqa: BLE001 — збій парсера на одному файлі не має зривати весь пакет (api.md §5)
+        return failed("FILE_PARSE_FAILED", "FILE_OPEN_FAILED")
     semester = payload["periodEvidence"]["semester"]
     if semester is not None and semester != session_semester:
         return failed("FILE_PERIOD_MISMATCH")
@@ -380,8 +385,8 @@ def replace_file(
 
     with db.begin():
         locked = load_active(db, session_id)
-        source_type = check(locked).source_type
-        session_semester = locked.semester
+        source_type, session_semester = check(locked).source_type, locked.semester
+    del locked  # об'єкт сесії не має жити до `run_mutation`: там блокувальне читання бачить актуальну ревізію
 
     if source_type == "SCHEDULE":
         parsed = parse_schedule_file(content, session_semester)

@@ -14,7 +14,9 @@ from app.db.models import SessionRow, WorkspaceRow
 def get_session(db: Session, session_id: uuid.UUID, *, for_update: bool = False) -> SessionRow | None:
     stmt = select(SessionRow).where(SessionRow.id == session_id)
     if for_update:
-        stmt = stmt.with_for_update()
+        # populate_existing: `with_for_update` не оновлює об'єкт, який уже є в identity map (expire_on_commit=False),
+        # тож без цього повторне блокувальне читання повертало б застарілу ревізію (api.md §5 «Атомарність»).
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
     return db.execute(stmt).scalar_one_or_none()
 
 

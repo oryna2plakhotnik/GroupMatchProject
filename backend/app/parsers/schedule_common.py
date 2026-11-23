@@ -104,8 +104,8 @@ def detect_schedule_format(content: bytes) -> str:
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
             names = set(archive.namelist())
-    except (zipfile.BadZipFile, OSError, EOFError, RuntimeError, NotImplementedError):
-        return "OTHER"
+    except (zipfile.BadZipFile, OSError, EOFError, RuntimeError, NotImplementedError, ValueError):
+        return "OTHER"  # ValueError охоплює UnicodeDecodeError для імені запису не в UTF-8
     if "xl/workbook.xml" in names:
         return "XLSX"
     if "word/document.xml" in names:
