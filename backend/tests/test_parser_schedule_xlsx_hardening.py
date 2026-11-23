@@ -150,3 +150,23 @@ def test_rows_with_the_same_unknown_value_are_not_merged(unknown):
 def test_rows_with_the_same_known_values_are_still_merged():
     payload, warnings = parse_schedule_xlsx(build_xlsx([row(), row()]))
     assert len(payload["lessons"]) == 1 and warnings == []
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Пошкоджений контейнер не виходить за межі ScheduleParseError
+# ---------------------------------------------------------------------------------------------------------------
+
+
+def zip_with_invalid_utf8_name(content: bytes) -> bytes:
+    """Той самий ZIP, але в central directory ім'я першого запису позначено як UTF-8 (біт 0x800) із байтом 0xFF."""
+    data = bytearray(content)
+    start = bytes(data).index(b"PK\x01\x02")
+    data[start + 9] |= 0x08  # прапорці загальної мети (2 байти): біт 11 — ім'я в UTF-8
+    data[start + 46] = 0xFF
+    return bytes(data)
+
+
+def test_zip_with_invalid_utf8_name_is_a_file_error_not_an_exception():
+    """`zipfile` кидає UnicodeDecodeError, коли ім'я не є коректним UTF-8: це помилка файлу, а не збій запиту."""
+    broken = zip_with_invalid_utf8_name(build_xlsx([row()]))
+    assert rejected(broken) == "FILE_PARSE_FAILED"
