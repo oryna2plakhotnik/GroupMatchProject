@@ -1126,6 +1126,8 @@ VERIFIED_SUBSET:
 
 Якщо фактично всі дані повні, coverage = FULL навіть за scope = VERIFIED_SUBSET.
 
+Вибір `scope` клієнтом (рішення Т1, 23.11): `FULL`, якщо `InputDTO.readiness = FULL`; інакше `VERIFIED_SUBSET` з текстом про часткове покриття. `INPUT_INCOMPLETE` за `FULL` лишається запасним шляхом (стан гонки або застарілий клієнт).
+
 Область підбору не звужує каталог календаря.
 
 ### Початок
@@ -1181,6 +1183,12 @@ VERIFIED_SUBSET:
 Інший активний запуск:
 
 409 ANALYSIS_IN_PROGRESS.
+
+Власний lease сплив до «Завершення» (рішення Т1, 23.11; бюджет 15 с менший за lease 20 с, тож це випадок зависання):
+
+- рядок ще `RUNNING` з тим самим `run_id` — атомарно записати FAILED з `error.code = ANALYSIS_INTERRUPTED` і повернути 500 `ANALYSIS_INTERRUPTED`;
+- уже почато інший запуск (інший `run_id`) — 409 `ANALYSIS_IN_PROGRESS`;
+- результат не записується в жодному разі (ADR-0010).
 
 Якщо lease завершився без термінального стану, наступне звернення (`POST /analysis`, `GET /analysis` або `GET /session`) атомарно переводить старий запуск у FAILED з кодом ANALYSIS_INTERRUPTED.
 
@@ -1536,7 +1544,7 @@ resultingSelection у публічному DTO відсутній.
 Правила:
 
 - lessonIds містить два різні канонічні ID;
-- пара канонічно впорядкована й не дублюється;
+- пара канонічно впорядкована (за зростанням рядкового значення UUID, рішення Т1, 23.11) і не дублюється;
 - обидва заняття є в catalog.lessons;
 - day однаковий для обох;
 - overlapStartTime < overlapEndTime;
@@ -1578,6 +1586,8 @@ ALTERNATIVE_GROUPS:
 
 За PARTIAL proofScope не може бути FULL_PLAN.
 За PARTIAL isInevitable не може бути true: неперевірена група могла б дозволити уникнути пари. false допустимий з proofScope = VERIFIED_SUBSET.
+
+Встановлення `false` не обов'язкове (рішення Т1, 23.11): для пар, неминучість яких не доведена, допустимо `null`. Якщо `false` встановлено, має існувати перевірена повна комбінація без цієї пари.
 
 Сам факт існування календарного перетину не визначає outcome.
 Сам факт NO_COMPATIBLE_SOLUTION не робить усі пари неминучими.
@@ -1654,7 +1664,19 @@ ONLY_VERIFIED_OPTION не отримує безумовної позначки F
 }
 ```
 
-OVERLAP_OVERVIEW_NOT_FINISHED використовується, якщо перевірку всіх придатних календарних пар не завершено.
+Умови кодів (рішення Т1, 23.11):
+
+| Код | Умова | `disciplineIds` |
+| --- | --- | --- |
+| PARTIAL_DATA | `coverage = PARTIAL` | невраховані дисципліни й дисципліни з `UNCHECKED`-групами |
+| NO_SOLUTION_IN_SCOPE | `outcome = NO_COMPATIBLE_SOLUTION` за `coverage = PARTIAL` | дисципліни без допустимої групи в перевіреній частині (за потреби порожній перелік) |
+| LOCAL_CLASSIFICATION | є дисципліни з `classificationMode = LOCAL` | ці дисципліни |
+| TIME_LIMIT | `executionStatus = TIMED_OUT` | `[]` |
+| SINGLE_REPLACEMENTS_NOT_COMPOSABLE | `SINGLE`-альтернативи мають щонайменше дві різні дисципліни | дисципліни з `SINGLE`-альтернативами |
+| CHECK_INTERNAL_GROUP_CONFLICT | є пара `kind = INTERNAL_GROUP` | дисципліни цих пар |
+| OVERLAP_OVERVIEW_NOT_FINISHED | перевірку всіх придатних календарних пар не завершено | `[]` |
+
+Для `NO_COMPATIBLE_SOLUTION` за `PARTIAL` див. `domain-model.md` §8.
 
 ## 9. Приклади складних операцій
 
