@@ -169,3 +169,73 @@ def test_predicate_does_not_mutate_or_depend_on_input_order_of_arguments():
     second = lessons_overlap(a, b)
     assert first == second
     assert a.weeks == (1, 2, 3) and b.weeks == (3, 4)
+
+
+# --- Доповнення за рев'ю PR #132 (окремий коміт: нові тести, наявні не змінюються) ---
+
+
+def test_time_without_leading_zero_is_compared_by_clock():
+    """Рев'ю #132 п. 1: «9:00» без ведучого нуля не ламає порівняння (лексикографічно «9:00» > «10:00»)."""
+    a = lesson("a", start="9:00", end="10:20")
+    b = lesson("b", start="10:00", end="11:20", discipline="d2")
+    assert lessons_overlap(a, b) == Overlap(day=1, start_time="10:00", end_time="10:20", weeks=ALL_WEEKS)
+    assert lessons_overlap(b, a) == lessons_overlap(a, b)
+
+
+def test_time_without_leading_zero_does_not_create_false_adjacency_or_overlap():
+    """«9:00–9:50» і «09:50–11:10» — суміжні: перетину немає, формат запису не має значення."""
+    a = lesson("a", start="9:00", end="9:50")
+    b = lesson("b", start="09:50", end="11:10", discipline="d2")
+    assert lessons_overlap(a, b) is None
+    assert lessons_overlap(b, a) is None
+
+
+def test_result_window_times_are_normalized_to_hh_mm():
+    """Вікно перетину повертається у форматі HH:mm (CalendarOverlapDTO), навіть якщо вхід без ведучого нуля."""
+    a = lesson("a", start="9:00", end="10:20")
+    b = lesson("b", start="9:30", end="11:00", discipline="d2")
+    assert lessons_overlap(a, b) == Overlap(day=1, start_time="09:30", end_time="10:20", weeks=ALL_WEEKS)
+
+
+def test_zero_length_lesson_does_not_overlap():
+    """Рев'ю #132 п. 2: заняття з end == start має нульову тривалість і перетину не дає."""
+    zero = lesson("zero", start="09:00", end="09:00")
+    long = lesson("long", start="08:30", end="09:50", discipline="d2")
+    assert lessons_overlap(zero, long) is None
+    assert lessons_overlap(long, zero) is None
+    assert lessons_overlap(zero, lesson("zero2", start="09:00", end="09:00", discipline="d2")) is None
+
+
+def test_reversed_interval_does_not_overlap():
+    """Рев'ю #132 п. 2: end < start — некоректний інтервал; перетин не стверджується."""
+    reversed_ = lesson("rev", start="10:00", end="09:00")
+    long = lesson("long", start="08:30", end="11:00", discipline="d2")
+    assert lessons_overlap(reversed_, long) is None
+    assert lessons_overlap(long, reversed_) is None
+
+
+def test_duplicate_weeks_are_collapsed():
+    """Рев'ю #132 п. 3: дублікати в `weeks` не дають дублікатів у спільних тижнях."""
+    a = lesson("a", weeks=(1, 1, 2))
+    b = lesson("b", weeks=(1, 2, 2, 3), discipline="d2")
+    result = lessons_overlap(a, b)
+    assert result is not None
+    assert result.weeks == (1, 2)
+
+
+@pytest.mark.parametrize(
+    "unknown",
+    [
+        {"day": None, "weeks": None},
+        {"start": None, "end": None},
+        {"day": None, "start": None, "end": None, "weeks": None},
+    ],
+    ids=["day+weeks", "start+end", "all"],
+)
+def test_several_unknown_coordinates_at_once_never_produce_an_overlap(unknown):
+    """Рев'ю #132 п. 4: кілька невідомих координат одночасно також не дають перетину."""
+    known = lesson("known", discipline="d2")
+    partial = lesson("partial", **unknown)
+    assert lessons_overlap(partial, known) is None
+    assert lessons_overlap(known, partial) is None
+    assert lessons_overlap(partial, lesson("other", discipline="d3", **unknown)) is None
