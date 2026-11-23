@@ -1,4 +1,4 @@
-"""Імпорт ІНП: POST /files, PUT /files/{id} (api.md §5; епік §5.2).
+"""Імпорт ІНП і розкладів: POST /files, PUT /files/{id} (api.md §5; епіки першого сценарію §5.2 і 4 §6.3).
 
 Оригінал обробляється лише в пам'яті (усі частини запиту — разом до 50 МіБ,
 один файл — до 10 MiB) і не зберігається; зберігаються SHA-256, нейтральне ім'я та знімок.
@@ -15,6 +15,13 @@ from sqlalchemy.orm import Session
 
 from app.db.models import SessionRow, SourceFileRow
 from app.parsers.inp import InpParseError, is_pdf, parse_inp
+from app.parsers.schedule_common import (
+    MAX_GROUP_RECORDS,
+    MAX_LESSON_RECORDS,
+    ScheduleParseError,
+    detect_schedule_format,
+)
+from app.parsers.schedule_xlsx import parse_schedule_xlsx
 from app.repositories.files import add_file, get_file, list_files
 from app.schemas.common import Meta, MutationDTO
 from app.schemas.files import (
@@ -37,7 +44,9 @@ from app.services.errors import ApiError, detail, not_found, validation_failed
 from app.services.input import file_dto
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
+SCHEDULE_SLOTS = 20  # data-model.md §3: слоти розкладів 1..20
 INP_FILENAME = "ІНП.pdf"  # нейтральне ім'я: назва файлу може містити ПІБ (епік §5.2)
+ACTIVE_STATUSES = ("PROCESSED", "PROCESSED_WITH_WARNINGS")
 
 # Повідомлення студенту для FileDTO.error (епік §5.2).
 FILE_ERROR_MESSAGES = {
@@ -48,12 +57,31 @@ FILE_ERROR_MESSAGES = {
     "IMPORT_LIMIT_EXCEEDED": "Забагато записів у файлі.",
     "PAYLOAD_TOO_LARGE": "Файл завеликий (понад 10 МБ).",
 }
+# Повідомлення для розкладів (епік 4 §6.3). Ключі — код або `reason` парсера: причини, що описують ту саму
+# ситуацію студента, мають спільний текст; нова причина без запису тут ламає тест `test_schedule_file_parsing`.
+_OPEN_FAILED = "Файл не вдається відкрити."
+_STRUCTURE_NOT_RECOGNISED = "Структуру таблиці не розпізнано."
+SCHEDULE_ERROR_MESSAGES = {
+    "UNSUPPORTED_FILE_FORMAT": "Формат не підтримується. Завантажте розклад у форматі XLSX.",
+    "DOCX_NOT_SUPPORTED": "DOCX поки не підтримується.",  # до злиття 4.7 (епік 4 §6.3)
+    "FILE_PARSE_FAILED": _STRUCTURE_NOT_RECOGNISED,
+    "FILE_OPEN_FAILED": _OPEN_FAILED,
+    "XML_ENTITIES": _OPEN_FAILED,
+    "INVALID_MERGE": _OPEN_FAILED,
+    "HORIZONTAL_MERGE": _STRUCTURE_NOT_RECOGNISED,
+    "TEMPLATE_NOT_RECOGNISED": _STRUCTURE_NOT_RECOGNISED,
+    "NO_LESSON_ROWS": _STRUCTURE_NOT_RECOGNISED,
+    "IMPORT_LIMIT_EXCEEDED": "Забагато даних у файлі.",
+    "FILE_PERIOD_MISMATCH": "Семестр розкладу не збігається із семестром сесії.",
+    "PAYLOAD_TOO_LARGE": FILE_ERROR_MESSAGES["PAYLOAD_TOO_LARGE"],
+}
 FILE_ERROR_STATUS = {
     "UNSUPPORTED_FILE_FORMAT": 415,
     "PAYLOAD_TOO_LARGE": 413,
     "PDF_TEXT_LAYER_MISSING": 422,
     "FILE_PARSE_FAILED": 422,
     "IMPORT_LIMIT_EXCEEDED": 422,
+    "FILE_PERIOD_MISMATCH": 422,
 }
 
 
@@ -85,8 +113,12 @@ def _invalid_multipart(message: str = "Некоректний запит із ф
     return ApiError(400, "INVALID_MULTIPART", message)
 
 
-def _error_object(code: str, reason: str | None = None) -> dict[str, Any]:
-    return {"code": code, "message": FILE_ERROR_MESSAGES[reason or code], "details": []}
+def error_object(code: str, reason: str | None = None, source_type: str = "INP") -> dict[str, Any]:
+    if source_type == "SCHEDULE":
+        message = SCHEDULE_ERROR_MESSAGES.get(reason or "") or SCHEDULE_ERROR_MESSAGES[code]
+    else:
+        message = FILE_ERROR_MESSAGES[reason or code]
+    return {"code": code, "message": message, "details": []}
 
 
 def _missing_field_warnings(payload: dict[str, Any]) -> list[dict[str, Any]]:
@@ -111,15 +143,59 @@ def parse_inp_file(upload: UploadedFile) -> ParsedFile:
     content_hash = upload.content_hash
     if upload.oversized:
         file_format = "PDF" if is_pdf(upload.head) else "OTHER"
-        return ParsedFile(content_hash, file_format, "FAILED", None, [], _error_object("PAYLOAD_TOO_LARGE"))
+        return ParsedFile(content_hash, file_format, "FAILED", None, [], error_object("PAYLOAD_TOO_LARGE"))
     file_format = "PDF" if is_pdf(content) else "OTHER"
     try:
         payload = parse_inp(content)
     except InpParseError as exc:
-        return ParsedFile(content_hash, file_format, "FAILED", None, [], _error_object(exc.code, exc.reason))
+        return ParsedFile(content_hash, file_format, "FAILED", None, [], error_object(exc.code, exc.reason))
     warnings = _missing_field_warnings(payload)
     status = "PROCESSED_WITH_WARNINGS" if warnings else "PROCESSED"
     return ParsedFile(content_hash, file_format, status, payload, warnings, None)
+
+
+def parse_schedule_file(upload: UploadedFile, session_semester: str) -> ParsedFile:
+    """Розбір розкладу: формат за вмістом, шаблон, семестр. Не звертається до БД і не логує вміст файлу."""
+    content_hash = upload.content_hash
+    if upload.oversized:
+        return ParsedFile(
+            content_hash, "OTHER", "FAILED", None, [], error_object("PAYLOAD_TOO_LARGE", None, "SCHEDULE")
+        )
+    file_format = detect_schedule_format(upload.content)
+
+    def failed(code: str, reason: str | None = None) -> ParsedFile:
+        return ParsedFile(content_hash, file_format, "FAILED", None, [], error_object(code, reason, "SCHEDULE"))
+
+    if file_format == "DOCX":
+        return failed("UNSUPPORTED_FILE_FORMAT", "DOCX_NOT_SUPPORTED")
+    try:
+        payload, warnings = parse_schedule_xlsx(upload.content)
+    except ScheduleParseError as exc:
+        return failed(exc.code, exc.reason)
+    semester = payload["periodEvidence"]["semester"]
+    if semester is not None and semester != session_semester:
+        return failed("FILE_PERIOD_MISMATCH")
+    status = "PROCESSED_WITH_WARNINGS" if warnings else "PROCESSED"
+    return ParsedFile(content_hash, file_format, status, payload, warnings, None)
+
+
+def allocate_schedule_slots(used: set[int], count: int) -> list[int] | None:
+    """Найменші вільні слоти розкладів 1..20 або None, якщо їх бракує (api.md §5: 409 FILE_LIMIT_EXCEEDED)."""
+    free = [number for number in range(1, SCHEDULE_SLOTS + 1) if number not in used]
+    return free[:count] if len(free) >= count else None
+
+
+def schedule_filename(slot: int, file_format: str) -> str:
+    """Нейтральне ім'я за слотом і форматом: оригінальна назва може містити ПІБ (епік 4 §6.3)."""
+    extension = {"XLSX": ".xlsx", "DOCX": ".docx"}.get(file_format, "")
+    return f"Розклад {slot}{extension}"
+
+
+def exceeds_record_limits(active_payloads: list[dict[str, Any]], payload: dict[str, Any]) -> bool:
+    """Чи перевищить файл сумарні ліміти записів у всіх розкладах (overview.md §8)."""
+    groups = sum(len(p["groups"]) for p in active_payloads) + len(payload["groups"])
+    lessons = sum(len(p["lessons"]) for p in active_payloads) + len(payload["lessons"])
+    return groups > MAX_GROUP_RECORDS or lessons > MAX_LESSON_RECORDS
 
 
 def _read_manifest(manifest_raw: str | None, parts: dict[str, UploadedFile]) -> list[ManifestItem]:
@@ -149,6 +225,17 @@ def _check_session_and_revision(db: Session, session_id: uuid.UUID, raw_if_match
     return row
 
 
+def _limit_failure(parsed: ParsedFile) -> ParsedFile:
+    return ParsedFile(
+        parsed.content_hash,
+        parsed.format,
+        "FAILED",
+        None,
+        [],
+        error_object("IMPORT_LIMIT_EXCEEDED", None, "SCHEDULE"),
+    )
+
+
 def upload_files(
     db: Session,
     raw_session_id: str | None,
@@ -159,58 +246,101 @@ def upload_files(
     session_id = parse_session_id(raw_session_id)
     # Сесія й ревізія — до форми запиту й розбору (api.md §2), щоб недоступна сесія давала 404/410.
     with db.begin():
-        _check_session_and_revision(db, session_id, raw_if_match)
+        session_semester = _check_session_and_revision(db, session_id, raw_if_match).semester
     items = _read_manifest(manifest_raw, parts)
 
-    schedule_details = [
-        detail(f"/manifest/{i}/sourceType", "INCONSISTENT_VALUE", "Розклади поки не підтримуються.")
-        for i, item in enumerate(items)
-        if item.source_type == "SCHEDULE"
-    ]
-    if schedule_details:
-        raise validation_failed(schedule_details, "Розклади поки не підтримуються. Додайте лише ІНП.")
-    if len(items) > 1:
+    if sum(1 for item in items if item.source_type == "INP") > 1:
         raise ApiError(409, "FILE_SLOT_EXISTS", "У сесії може бути лише один ІНП.")
 
-    item = items[0]
-    content = parts[f"file_{item.client_file_id}"]
-    parsed = parse_inp_file(content)
+    # Розбір — поза транзакцією (api.md §5 «Атомарність»).
+    parsed_items: list[tuple[ManifestItem, ParsedFile]] = []
+    for item in items:
+        upload = parts[f"file_{item.client_file_id}"]
+        if item.source_type == "INP":
+            parsed_items.append((item, parse_inp_file(upload)))
+        else:
+            parsed_items.append((item, parse_schedule_file(upload, session_semester)))
 
     def action(row: SessionRow) -> Mutation:
-        existing = [f for f in list_files(db, row.id) if f.source_type == "INP"]
-        duplicate = next((f for f in existing if f.content_hash == parsed.content_hash), None)
-        if duplicate is not None:
-            result = FileAlreadyPresentItem(
-                client_file_id=item.client_file_id,
-                outcome="ALREADY_PRESENT",
-                existing_file_id=str(duplicate.id),
-                warning=DuplicateWarningDTO(code="DUPLICATE_FILE", message="Цей файл уже додано."),
-            )
-            return Mutation(value=result, changed=False, affected_ids=[])
-        if existing:
-            raise ApiError(409, "FILE_SLOT_EXISTS", "ІНП уже додано. Замініть його, якщо потрібно.")
-        file_row = SourceFileRow(
-            id=uuid.uuid4(),
-            session_id=row.id,
-            source_type="INP",
-            slot_number=1,
-            filename=INP_FILENAME,
-            format=parsed.format,
-            generation=1,
-            content_hash=parsed.content_hash,
-            status=parsed.status,
-            payload=parsed.payload,
-            warnings=parsed.warnings,
-            error=parsed.error,
+        existing = list_files(db, row.id)
+        known = {(f.source_type, f.content_hash): str(f.id) for f in existing}
+        has_inp = any(f.source_type == "INP" for f in existing)
+
+        # Крок 1: що з кожним файлом — повтор чи новий; слоти розподіляються на весь запит.
+        plan: list[tuple[ManifestItem, ParsedFile, str | None, uuid.UUID]] = []
+        for item, parsed in parsed_items:
+            duplicate_of = known.get((item.source_type, parsed.content_hash))
+            file_id = uuid.uuid4()
+            if duplicate_of is None:
+                if item.source_type == "INP" and has_inp:
+                    raise ApiError(409, "FILE_SLOT_EXISTS", "ІНП уже додано. Замініть його, якщо потрібно.")
+                known[(item.source_type, parsed.content_hash)] = str(file_id)
+            plan.append((item, parsed, duplicate_of, file_id))
+        new_schedules = sum(
+            1 for item, _, duplicate_of, _ in plan if item.source_type == "SCHEDULE" and not duplicate_of
         )
-        add_file(db, file_row)
-        db.flush()
-        created = FileCreatedItem(client_file_id=item.client_file_id, outcome="CREATED", file=file_dto(file_row))
-        # FAILED-файл займає слот, але не змінює вхід і ревізію (api.md §5 «Атомарність»).
-        return Mutation(value=created, changed=parsed.status != "FAILED", affected_ids=[str(file_row.id)])
+        slots = allocate_schedule_slots({f.slot_number for f in existing if f.source_type == "SCHEDULE"}, new_schedules)
+        if slots is None:
+            raise ApiError(409, "FILE_LIMIT_EXCEEDED", "Немає вільних слотів: можна додати до 20 розкладів.")
+        free_slots = iter(slots)
+
+        # Крок 2: запис. Файл, що перевищує сумарні ліміти записів, стає FAILED (епік 4 §6.3).
+        active_payloads = [
+            f.payload
+            for f in existing
+            if f.source_type == "SCHEDULE" and f.status in ACTIVE_STATUSES and f.payload is not None
+        ]
+        results: list[FileCreatedItem | FileAlreadyPresentItem] = []
+        created_ids: list[str] = []
+        changed = False
+        for item, parsed, duplicate_of, file_id in plan:
+            if duplicate_of is not None:
+                results.append(
+                    FileAlreadyPresentItem(
+                        client_file_id=item.client_file_id,
+                        outcome="ALREADY_PRESENT",
+                        existing_file_id=duplicate_of,
+                        warning=DuplicateWarningDTO(code="DUPLICATE_FILE", message="Цей файл уже додано."),
+                    )
+                )
+                continue
+            if item.source_type == "SCHEDULE":
+                slot = next(free_slots)
+                if parsed.payload is not None and exceeds_record_limits(active_payloads, parsed.payload):
+                    parsed = _limit_failure(parsed)
+                if parsed.payload is not None:
+                    active_payloads.append(parsed.payload)
+                filename = schedule_filename(slot, parsed.format)
+            else:
+                slot, filename = 1, INP_FILENAME
+            file_row = SourceFileRow(
+                id=file_id,
+                session_id=row.id,
+                source_type=item.source_type,
+                slot_number=slot,
+                filename=filename,
+                format=parsed.format,
+                generation=1,
+                content_hash=parsed.content_hash,
+                status=parsed.status,
+                payload=parsed.payload,
+                warnings=parsed.warnings,
+                error=parsed.error,
+            )
+            add_file(db, file_row)
+            db.flush()
+            results.append(
+                FileCreatedItem(
+                    client_file_id=item.client_file_id, outcome="CREATED", file=file_dto(file_row, row.semester)
+                )
+            )
+            created_ids.append(str(file_row.id))
+            # FAILED-файл займає слот, але не змінює вхід і ревізію (api.md §5 «Атомарність»).
+            changed = changed or parsed.status != "FAILED"
+        return Mutation(value=results, changed=changed, affected_ids=created_ids)
 
     mutation, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
-    return FilesUploadedDTO(items=[mutation.value], input_changed=mutation.changed), response_meta  # type: ignore[list-item]
+    return FilesUploadedDTO(items=mutation.value, input_changed=mutation.changed), response_meta  # type: ignore[arg-type]
 
 
 def replace_file(
@@ -240,23 +370,39 @@ def replace_file(
         if file_row.generation != expected_generation:
             raise ApiError(409, "FILE_GENERATION_CONFLICT", "Файл уже змінено. Оновіть сторінку.")
         if file_row.status != "FAILED":
-            # Заміна опрацьованого ІНП у першому епіку не реалізована (епік §4, рішення 7).
+            # Заміна опрацьованого файлу з правилами залежних правок — Епік 8 (епік 4 §3, «Поза епіком»).
+            what = "розкладу" if file_row.source_type == "SCHEDULE" else "ІНП"
             raise validation_failed(
                 [detail("/file", "INCONSISTENT_VALUE", "Замінити можна лише файл, який не вдалося опрацювати.")],
-                "Заміна опрацьованого ІНП поки не підтримується.",
+                f"Заміна опрацьованого {what} поки не підтримується.",
             )
         return file_row
 
     with db.begin():
-        check(load_active(db, session_id))
+        locked = load_active(db, session_id)
+        source_type = check(locked).source_type
+        session_semester = locked.semester
 
-    parsed = parse_inp_file(content)
+    if source_type == "SCHEDULE":
+        parsed = parse_schedule_file(content, session_semester)
+    else:
+        parsed = parse_inp_file(content)
     if parsed.error is not None:
         code = parsed.error["code"]
         raise ApiError(FILE_ERROR_STATUS[code], code, parsed.error["message"])
 
     def action(row: SessionRow) -> Mutation:
         file_row = check(row)
+        if file_row.source_type == "SCHEDULE":
+            others = [
+                f.payload
+                for f in list_files(db, row.id)
+                if f.source_type == "SCHEDULE" and f.id != file_row.id and f.status in ACTIVE_STATUSES and f.payload
+            ]
+            if parsed.payload is not None and exceeds_record_limits(others, parsed.payload):
+                error = error_object("IMPORT_LIMIT_EXCEEDED", None, "SCHEDULE")
+                raise ApiError(FILE_ERROR_STATUS["IMPORT_LIMIT_EXCEEDED"], error["code"], error["message"])
+            file_row.filename = schedule_filename(file_row.slot_number, parsed.format)
         file_row.format = parsed.format
         file_row.content_hash = parsed.content_hash
         file_row.status = parsed.status
@@ -266,7 +412,7 @@ def replace_file(
         file_row.generation += 1
         file_row.updated_at = now()
         db.flush()
-        return Mutation(value=file_dto(file_row), changed=True, affected_ids=[str(file_row.id)])
+        return Mutation(value=file_dto(file_row, row.semester), changed=True, affected_ids=[str(file_row.id)])
 
     mutation, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
     return (

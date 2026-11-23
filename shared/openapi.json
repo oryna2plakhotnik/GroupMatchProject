@@ -165,7 +165,7 @@
     },
     "/api/v1/files": {
       "post": {
-        "summary": "Додавання файлів (у першому епіку — лише ІНП)",
+        "summary": "Додавання файлів (ІНП і розклади)",
         "operationId": "upload_files_api_v1_files_post",
         "parameters": [
           {
@@ -238,7 +238,7 @@
     },
     "/api/v1/files/{file_id}": {
       "put": {
-        "summary": "Заміна файлу (у першому епіку — лише ІНП у стані FAILED)",
+        "summary": "Заміна файлу в стані FAILED (ІНП або розклад)",
         "operationId": "replace_file_api_v1_files__file_id__put",
         "parameters": [
           {
