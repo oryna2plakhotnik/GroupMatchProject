@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 from conftest import fixture_bytes
 from test_parser_schedule_xlsx import build_xlsx, row
+from test_parser_schedule_xlsx_hardening import zip_with_invalid_utf8_name
 
 from app.parsers.schedule_common import MAX_GROUP_RECORDS, MAX_LESSON_RECORDS, detect_schedule_format
 from app.services import files
@@ -77,6 +78,27 @@ def test_format_is_detected_by_content(fixture, expected):
 @pytest.mark.parametrize("content", [b"", "Просто текст".encode(), b"PK\x03\x04 not a zip", b"%PDF-1.4"])
 def test_other_bytes_are_other_format(content):
     assert detect_schedule_format(content) == "OTHER"
+
+
+def test_container_with_invalid_utf8_name_is_other_format_and_a_file_error():
+    """`zipfile` кидає UnicodeDecodeError для такого імені: це помилка файлу, а не збій усього запиту."""
+    broken = zip_with_invalid_utf8_name(build_xlsx([row()]))
+    assert detect_schedule_format(broken) == "OTHER"
+    parsed = parse(broken)
+    assert (parsed.status, parsed.format, parsed.payload) == ("FAILED", "OTHER", None)
+    assert parsed.error == {"code": "FILE_PARSE_FAILED", "message": OPEN_MESSAGE, "details": []}
+
+
+def test_unexpected_parser_exception_is_a_file_error(monkeypatch):
+    """Страхівка: будь-який виняток парсера, окрім ScheduleParseError, не виходить за межі файлу пакета."""
+
+    def boom(content):
+        raise ValueError("несподіваний збій")
+
+    monkeypatch.setattr(files, "parse_schedule_xlsx", boom)
+    parsed = parse(fixture_bytes("schedule_sample.xlsx"))
+    assert (parsed.status, parsed.payload) == ("FAILED", None)
+    assert parsed.error == {"code": "FILE_PARSE_FAILED", "message": OPEN_MESSAGE, "details": []}
 
 
 def test_zip_without_workbook_or_document_is_other_format():

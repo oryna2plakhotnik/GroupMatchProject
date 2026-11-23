@@ -237,13 +237,17 @@ def test_unsupported_lesson_model_is_a_warning_referring_to_the_record(new_sessi
 # ---------------------------------------------------------------------------------------------------------------
 
 
-def fill_slots(s, count: int) -> None:
-    """Зберігає `count` різних коректних розкладів пакетами по 10 (ліміт файлів в одному запиті)."""
-    created = 0
-    while created < count:
-        batch = min(10, count - created)
-        items(s.upload([("SCHEDULE", f"{n}.xlsx", other_schedule(n)) for n in range(created, created + batch)]))
-        created += batch
+def fill_slots(s, count: int) -> list[bytes]:
+    """Зберігає `count` різних коректних розкладів пакетами по 10 (ліміт файлів в одному запиті).
+
+    Повертає збережені вмісти: файл, зібраний удруге, має інший хеш (openpyxl вбудовує час створення), тож
+    «повтор» у тестах потрібно брати з цього переліку, а не збирати заново.
+    """
+    contents = [other_schedule(n) for n in range(count)]
+    for start in range(0, count, 10):
+        batch = contents[start : start + 10]
+        items(s.upload([("SCHEDULE", f"{start + n}.xlsx", content) for n, content in enumerate(batch)]))
+    return contents
 
 
 def test_twenty_first_schedule_is_rejected(new_session, db):
@@ -266,8 +270,8 @@ def test_request_needing_more_slots_than_free_is_rejected_as_a_whole(new_session
 
 def test_duplicate_does_not_need_a_slot(new_session, db):
     s = new_session("SPRING")
-    fill_slots(s, 19)
-    r = s.upload([("SCHEDULE", "dup.xlsx", other_schedule(0)), ("SCHEDULE", "new.xlsx", other_schedule(100))])
+    saved = fill_slots(s, 19)
+    r = s.upload([("SCHEDULE", "dup.xlsx", saved[0]), ("SCHEDULE", "new.xlsx", other_schedule(100))])
     assert [i["outcome"] for i in items(r)] == ["ALREADY_PRESENT", "CREATED"]
     assert len(schedule_rows(db, s.id)) == 20
 
@@ -415,3 +419,110 @@ def test_replace_does_not_reach_files_of_another_session(new_session):
     )
     assert r.status_code == 404 and r.json()["error"]["code"] == "RESOURCE_NOT_FOUND"
     assert owner.input()["files"][0]["status"] == "FAILED"
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Правки за ШІ-рев'ю B2b
+# ---------------------------------------------------------------------------------------------------------------
+
+
+def test_locked_session_read_is_fresh_even_when_the_row_is_still_held(new_session, db_engine):
+    """Блокувальне читання сесії завжди бачить актуальну ревізію, навіть якщо виклик тримає старий об'єкт.
+
+    Без цього `run_mutation` порівнює If-Match із застарілим значенням і дозволяє перезапис новішої редакції
+    (`AGENTS.md` §6; `api.md` §5 «Атомарність»).
+    """
+    import uuid
+
+    from sqlalchemy.orm import sessionmaker
+
+    from app.repositories.sessions import get_session
+
+    s = new_session("SPRING")
+    maker = sessionmaker(bind=db_engine, expire_on_commit=False)
+    holder, other = maker(), maker()
+    try:
+        with holder.begin():
+            held = get_session(holder, uuid.UUID(s.id), for_update=True)
+            assert held is not None and held.input_revision == 0
+        with other.begin():
+            other.execute(text("UPDATE sessions SET input_revision = 5 WHERE id = :id"), {"id": s.id})
+        with holder.begin():
+            fresh = get_session(holder, uuid.UUID(s.id), for_update=True)
+            assert fresh is held
+            assert fresh.input_revision == 5
+    finally:
+        holder.close()
+        other.close()
+
+
+def test_container_with_invalid_utf8_name_fails_only_its_own_file(new_session):
+    from test_parser_schedule_xlsx_hardening import zip_with_invalid_utf8_name
+
+    s = new_session("SPRING")
+    broken = zip_with_invalid_utf8_name(other_schedule(1))
+    r = s.upload([("SCHEDULE", "a.xlsx", broken), ("SCHEDULE", "b.xlsx", SCHEDULE)])
+    result = items(r)
+    assert [i["file"]["status"] for i in result] == ["FAILED", "PROCESSED"]
+    assert result[0]["file"]["error"]["code"] == "FILE_PARSE_FAILED"
+    assert r.json()["data"]["inputChanged"] is True
+
+
+def test_failed_file_uploaded_again_is_already_present(new_session, db):
+    """Повтор FAILED-файлу не займає новий слот: його виправляють заміною (`PUT /files/{id}`)."""
+    s = new_session("SPRING")
+    first = failed_schedule(s)
+    item = items(s.upload([("SCHEDULE", "again.xlsx", NOT_A_TEMPLATE)]))[0]
+    assert item["outcome"] == "ALREADY_PRESENT" and item["existingFileId"] == first["id"]
+    assert len(schedule_rows(db, s.id)) == 1
+
+
+def test_existing_inp_again_with_a_new_schedule_in_one_request(new_session, db):
+    s = new_session("SPRING")
+    items(s.upload([("INP", "inp.pdf", INP)]))
+    r = s.upload([("INP", "again.pdf", INP), ("SCHEDULE", "a.xlsx", SCHEDULE)])
+    assert [i["outcome"] for i in items(r)] == ["ALREADY_PRESENT", "CREATED"]
+    assert r.json()["data"]["inputChanged"] is True
+    assert r.json()["meta"]["inputRevision"] == 2
+    assert len(schedule_rows(db, s.id)) == 1
+
+
+def test_same_file_in_two_sessions_is_created_in_both(new_session, db):
+    first, second = new_session("SPRING"), new_session("SPRING")
+    assert items(first.upload([("SCHEDULE", "a.xlsx", SCHEDULE)]))[0]["outcome"] == "CREATED"
+    assert items(second.upload([("SCHEDULE", "a.xlsx", SCHEDULE)]))[0]["outcome"] == "CREATED"
+    assert len(schedule_rows(db, first.id)) == len(schedule_rows(db, second.id)) == 1
+
+
+def test_replace_renames_the_file_after_its_new_format(new_session):
+    s = new_session("SPRING")
+    failed = items(s.upload([("SCHEDULE", "x.xlsx", fixture_bytes("schedule_corrupted.xlsx"))]))[0]["file"]
+    assert (failed["format"], failed["filename"]) == ("OTHER", "Розклад 1")
+    r = s.replace(failed["id"], "fixed.xlsx", SCHEDULE, expected_generation=1)
+    assert r.status_code == 200, r.text
+    assert (r.json()["data"]["file"]["format"], r.json()["data"]["file"]["filename"]) == ("XLSX", "Розклад 1.xlsx")
+
+
+def test_replace_is_limited_by_total_records(new_session, db):
+    s = new_session("SPRING")
+    items(s.upload([("SCHEDULE", "a.xlsx", many_groups_schedule("А", 3000))]))
+    failed = failed_schedule(s)
+    before = revision(s)
+    r = s.replace(failed["id"], "b.xlsx", many_groups_schedule("Б", 3000), expected_generation=1)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "IMPORT_LIMIT_EXCEEDED"
+    assert [row_["status"] for row_ in schedule_rows(db, s.id)] == ["PROCESSED", "FAILED"]
+    assert revision(s) == before
+
+
+def test_replace_processed_files_messages_name_the_source(session_with_inp, new_session):
+    inp_session = session_with_inp("SPRING")
+    inp_file = inp_session.input()["files"][0]
+    r = inp_session.replace(inp_file["id"], "x.pdf", INP, expected_generation=1)
+    assert r.status_code == 422
+    assert r.json()["error"]["message"] == "Заміна опрацьованого ІНП поки не підтримується."
+
+    s = new_session("SPRING")
+    file = items(s.upload([("SCHEDULE", "a.xlsx", SCHEDULE)]))[0]["file"]
+    r = s.replace(file["id"], "b.xlsx", other_schedule(), expected_generation=1)
+    assert r.status_code == 422
+    assert r.json()["error"]["message"] == "Заміна опрацьованого розкладу поки не підтримується."
