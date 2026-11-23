@@ -1190,6 +1190,8 @@ VERIFIED_SUBSET:
 - уже почато інший запуск (інший `run_id`) — 409 `ANALYSIS_IN_PROGRESS`;
 - результат не записується в жодному разі (ADR-0010).
 
+Умова атомарності: перехід у `FAILED` виконується одним умовним оновленням «лише якщо рядок усе ще `RUNNING` із цим `run_id`». Якщо його вже виконало інше звернення (`GET`/`POST`, що закриває прострочений запуск), друге оновлення не змінює жодного рядка, і відповідь визначається вже записаним станом без повторного запису.
+
 Якщо lease завершився без термінального стану, наступне звернення (`POST /analysis`, `GET /analysis` або `GET /session`) атомарно переводить старий запуск у FAILED з кодом ANALYSIS_INTERRUPTED.
 
 Новий запуск отримує новий run_id.
@@ -1669,7 +1671,7 @@ ONLY_VERIFIED_OPTION не отримує безумовної позначки F
 | Код | Умова | `disciplineIds` |
 | --- | --- | --- |
 | PARTIAL_DATA | `coverage = PARTIAL` | невраховані дисципліни й дисципліни з `UNCHECKED`-групами |
-| NO_SOLUTION_IN_SCOPE | `outcome = NO_COMPATIBLE_SOLUTION` за `coverage = PARTIAL` | дисципліни без допустимої групи в перевіреній частині (за потреби порожній перелік) |
+| NO_SOLUTION_IN_SCOPE | `outcome = NO_COMPATIBLE_SOLUTION` за `coverage = PARTIAL` | усі враховані дисципліни, що потребують вибору групи (у перевіреній частині жодна їхня група не входить до спільного набору); порожній перелік — лише коли таких дисциплін немає |
 | LOCAL_CLASSIFICATION | є дисципліни з `classificationMode = LOCAL` | ці дисципліни |
 | TIME_LIMIT | `executionStatus = TIMED_OUT` | `[]` |
 | SINGLE_REPLACEMENTS_NOT_COMPOSABLE | `SINGLE`-альтернативи мають щонайменше дві різні дисципліни | дисципліни з `SINGLE`-альтернативами |
