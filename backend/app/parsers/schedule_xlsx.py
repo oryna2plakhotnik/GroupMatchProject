@@ -14,11 +14,39 @@ import openpyxl  # type: ignore[import-untyped]  # пакет не постач�
 from app.parsers.schedule_common import RawRow, ScheduleParseError, build_schedule, cell_text, recognise_header
 
 MAX_UNPACKED_BYTES = 50 * 1024 * 1024  # overview.md §8
+# Розмір аркуша: до 20 000 записів занять (overview.md §8), шаблон має шість колонок. Без цих меж один файл малого
+# розміру з клітинкою в далекому рядку чи діапазоном об'єднання на мільйон рядків вичерпує пам'ять процесу.
+MAX_SHEET_ROWS = 20_000
+MAX_SHEET_COLUMNS = 100
+MAX_MERGED_CELLS = 100_000
 _PROLOG_BYTES = 64 * 1024
 _CHUNK_BYTES = 64 * 1024
 _XML_DECLARATION_RE = re.compile(rb"<!\s*(?:DOCTYPE|ENTITY)", re.IGNORECASE)
+_MERGE_TAG_RE = re.compile(rb"<(?:\w+:)?mergeCell\b")
+_MERGE_REF_RE = re.compile(rb"<(?:\w+:)?mergeCell\b[^>]*?\bref=[\"']([A-Z]{1,5})(\d{1,9}):([A-Z]{1,5})(\d{1,9})[\"']")
 
 _CONTAINER_ERRORS = (zipfile.BadZipFile, zlib.error, OSError, EOFError, RuntimeError, NotImplementedError)
+
+
+def _column_number(letters: bytes) -> int:
+    number = 0
+    for letter in letters:
+        number = number * 26 + letter - ord("A") + 1
+    return number
+
+
+def _merged_cells_area(sheet_xml: bytes) -> int:
+    """Загальна кількість клітинок у діапазонах об'єднання аркуша. Перевіряється до openpyxl: він створює об'єкт
+    для кожної клітинки діапазону вже під час завантаження книги."""
+    refs = _MERGE_REF_RE.findall(sheet_xml)
+    if len(refs) != len(_MERGE_TAG_RE.findall(sheet_xml)):
+        raise ScheduleParseError("FILE_PARSE_FAILED", reason="INVALID_MERGE")
+    area = 0
+    for first_col, first_row, last_col, last_row in refs:
+        columns = abs(_column_number(last_col) - _column_number(first_col)) + 1
+        rows = abs(int(last_row) - int(first_row)) + 1
+        area += columns * rows
+    return area
 
 
 def _check_container(content: bytes) -> None:
@@ -36,12 +64,15 @@ def _check_container(content: bytes) -> None:
         if sum(info.file_size for info in infos) > MAX_UNPACKED_BYTES:
             raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED")
         total = 0
+        merged_cells = 0
         try:
             for info in infos:
                 if info.is_dir():
                     continue
                 prolog = b""
                 is_xml = info.filename.endswith((".xml", ".rels"))
+                is_sheet = info.filename.startswith("xl/worksheets/") and info.filename.endswith(".xml")
+                sheet_xml = bytearray()
                 with archive.open(info) as member:
                     while chunk := member.read(_CHUNK_BYTES):
                         total += len(chunk)  # заявлений розмір у заголовку архіву може не збігатися з реальним
@@ -49,8 +80,14 @@ def _check_container(content: bytes) -> None:
                             raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED")
                         if is_xml and len(prolog) < _PROLOG_BYTES:
                             prolog += chunk[: _PROLOG_BYTES - len(prolog)]
+                        if is_sheet:
+                            sheet_xml += chunk
                 if _XML_DECLARATION_RE.search(prolog):
                     raise ScheduleParseError("FILE_PARSE_FAILED", reason="XML_ENTITIES")
+                if is_sheet:
+                    merged_cells += _merged_cells_area(bytes(sheet_xml))
+                    if merged_cells > MAX_MERGED_CELLS:
+                        raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="MERGED_RANGE_TOO_LARGE")
         except _CONTAINER_ERRORS as exc:
             raise ScheduleParseError("FILE_PARSE_FAILED", reason="FILE_OPEN_FAILED") from exc
 
@@ -101,6 +138,8 @@ def parse_schedule_xlsx(content: bytes) -> tuple[dict[str, Any], list[dict[str, 
 
     try:
         for sheet_number, sheet in enumerate(workbook.worksheets, start=1):
+            if sheet.max_row > MAX_SHEET_ROWS or sheet.max_column > MAX_SHEET_COLUMNS:
+                raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="SHEET_TOO_LARGE")
             grid = [list(values) for values in sheet.iter_rows(values_only=True)]
             found = _find_header(grid)
             if found is None:

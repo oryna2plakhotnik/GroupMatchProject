@@ -38,13 +38,21 @@ _WEEKS_RANGE_RE = re.compile(rf"^(\d+)\s*[{re.escape(_DASHES)}]\s*(\d+)$")
 _YEAR_RE = re.compile(r"(?<!\d)(\d{4})(?!\d)")
 
 # Викладач — фрагмент наприкінці клітинки: (науковий ступінь чи посада) прізвище з ініціалами або заглушка фікстур.
+# Ступінь чи посада — слово з короткого переліку або скорочення з кількох частин (`к.ф.-м.н.`): будь-яке слово з
+# крапкою в назві курсу ступенем не вважається. Подвійне прізвище пишеться через дефіс.
 _UP = "А-ЯІЇЄҐ"
 _LOW = "а-яіїєґ"
-_TEACHER_RE = re.compile(
-    rf"^(?P<course>.+?)\s*[,.]\s*"
-    rf"(?:[{_UP}{_LOW}][{_LOW}]*\.-?\s*)*"
-    rf"(?P<teacher>[{_UP}][{_LOW}’ʼ'\-]+\s+[{_UP}]\.\s?(?:[{_UP}]\.)?|\[ВИКЛАДАЧ\s+\d+\])$"
+_TITLE_TOKEN_RE = re.compile(r"(?i:(?:доц|проф|ас|асист|ст|викл|докт|канд|акад)\.|(?:[а-яіїєґ]{1,4}\.-?){2,})\s*")
+_TEACHER_NAME_RE = re.compile(
+    rf"[{_UP}][{_LOW}’ʼ']+(?:-[{_UP}]?[{_LOW}’ʼ']+)*\s+[{_UP}]\.\s?(?:[{_UP}]\.)?|\[ВИКЛАДАЧ\s+\d+\]"
 )
+_SEPARATOR_RE = re.compile(r"\s*[,.]\s*")
+MAX_COURSE_CELL_CHARS = 500  # довша клітинка не розбивається: уся вона — назва курсу
+
+# Кількісні межі (overview.md §8): перевищення не обрізається мовчки.
+MAX_LESSON_RECORDS = 20_000
+MAX_GROUP_RECORDS = 5_000
+MAX_NUMBER_DIGITS = 3  # номер тижня 1..30: довше число точно не тиждень, а int() від тисяч цифр кидає ValueError
 
 # Маркер типу заняття в назві групи: `(с)` / `(пр)` (кириличні й схожі латинські c/p) і `гр.` після числа.
 _TYPE_MARKER_RE = re.compile(r"\(\s*(?:[сc]|п[рp])\s*\)\s*$", re.IGNORECASE)
@@ -183,11 +191,15 @@ def parse_weeks(text: str | None) -> list[int] | None:
     for part in parts:
         range_match = _WEEKS_RANGE_RE.match(part)
         if range_match:
+            if max(len(range_match.group(1)), len(range_match.group(2))) > MAX_NUMBER_DIGITS:
+                return None
             first, last = int(range_match.group(1)), int(range_match.group(2))
             if not 1 <= first <= last <= MAX_WEEK:
                 return None
             weeks.update(range(first, last + 1))
         elif part.isascii() and part.isdigit():
+            if len(part) > MAX_NUMBER_DIGITS:
+                return None
             value = int(part)
             if not 1 <= value <= MAX_WEEK:
                 return None
@@ -200,10 +212,23 @@ def parse_weeks(text: str | None) -> list[int] | None:
 def split_course_teacher(text: str) -> tuple[str, str | None]:
     """«Курс, викладач» → (назва, викладач). Якщо викладача не розпізнано, уся клітинка — назва курсу."""
     flat = squash(text)
-    match = _TEACHER_RE.match(flat)
-    if not match:
+    if len(flat) > MAX_COURSE_CELL_CHARS:
         return flat, None
-    return match.group("course").strip(), match.group("teacher").strip()
+    for separator in _SEPARATOR_RE.finditer(flat):
+        course = flat[: separator.start()]
+        teacher = _teacher_at(flat, separator.end())
+        if course and teacher:
+            return course, teacher
+    return flat, None
+
+
+def _teacher_at(text: str, start: int) -> str | None:
+    """Викладач, якщо текст від `start` до кінця — (ступінь чи посада) і прізвище з ініціалами або заглушка."""
+    position = start
+    while title := _TITLE_TOKEN_RE.match(text, position):
+        position = title.end()
+    name = _TEACHER_NAME_RE.fullmatch(text, position)
+    return name.group(0) if name else None
 
 
 def _group_name(label: str) -> str:
@@ -271,6 +296,8 @@ def build_schedule(
     def group_record(course_id: str, name: str, location: str) -> str:
         key = (course_id, name)
         if key not in groups:
+            if len(groups) >= MAX_GROUP_RECORDS:
+                raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="TOO_MANY_GROUPS")
             groups[key] = {"id": _new_id(), "courseId": course_id, "name": name, "sourceLocation": location}
         return str(groups[key]["id"])
 
@@ -320,6 +347,7 @@ def build_schedule(
         room = squash(room) if room else None
         start, end = parsed_time if parsed_time else (None, None)
         lesson_type = "LECTURE" if kind == "LECTURE" else "PRACTICE"
+        missing = [label for label, value in (("day", day), ("time", start), ("weeks", weeks)) if value is None]
         key = (
             course_id,
             lesson_type,
@@ -329,10 +357,13 @@ def build_schedule(
             end,
             tuple(weeks) if weeks else weeks,
             room,
+            # Невідоме значення не доводить, що рядки однакові: такі рядки не зливаються (§6.3.1).
+            row.location if missing else None,
         )
         if key in lessons:
             continue  # однаковий рядок нічого не додає (§6.3.1)
-        missing = [label for label, value in (("day", day), ("time", start), ("weeks", weeks)) if value is None]
+        if len(lessons) >= MAX_LESSON_RECORDS:
+            raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="TOO_MANY_LESSONS")
         lessons[key] = {
             "id": _new_id(),
             "courseId": course_id,
