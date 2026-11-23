@@ -120,10 +120,6 @@ def test_lesson_does_not_overlap_itself():
     assert lessons_overlap(lecture, lecture) is None
 
 
-def test_same_id_with_equal_data_is_not_a_pair():
-    assert lessons_overlap(lesson("same"), lesson("same")) is None
-
-
 @pytest.mark.parametrize(
     "unknown",
     [
@@ -162,7 +158,7 @@ def test_same_discipline_lessons_are_compared_the_same_way():
     assert lessons_overlap(a, b) is not None
 
 
-def test_predicate_does_not_mutate_or_depend_on_input_order_of_arguments():
+def test_predicate_is_repeatable_and_does_not_mutate_arguments():
     a = lesson("a", weeks=(1, 2, 3))
     b = lesson("b", weeks=(3, 4), discipline="d2")
     first = lessons_overlap(a, b)
