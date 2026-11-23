@@ -22,7 +22,8 @@ class Scope:
 
     def dto(self) -> AnalysisScope:
         return AnalysisScope(
-            included_discipline_ids=list(self.included),
+            # NO_SCHEDULED_CLASSES врахована, але вибору не потребує: її груп у includedGroupIds немає (§4).
+            included_discipline_ids=sorted({*self.included, *self.no_choice}),
             included_group_ids=[g for d in self.included for g in self.complete_groups[d]],
             unaccounted_discipline_ids=list(self.unaccounted),
             unchecked_group_ids=list(self.unchecked_groups),
