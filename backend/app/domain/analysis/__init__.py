@@ -12,6 +12,7 @@ from app.domain.analysis.scope import Scope, build_scope
 from app.domain.analysis.search import DeadlineExceeded, SelectionSearch
 from app.schemas.analysis import (
     AnalysisScopeKind,
+    Compatibility,
     DisciplineAnalysis,
     GroupAnalysis,
     ReferenceSelectionItem,
@@ -22,6 +23,10 @@ __all__ = ["AnalysisResult", "AnalysisSnapshot", "Deadline", "analyze"]
 
 
 def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Deadline) -> AnalysisResult:
+    # `scope` (FULL / VERIFIED_SUBSET) обирає студент, а відмову INPUT_INCOMPLETE для FULL за неповних даних
+    # перевіряє сервіс до виклику ядра (3.6, api.md §7). Ядро однаково будує область перевірки з даних знімка:
+    # у межі висновку потрапляють лише повні підтверджені групи, тож параметр на обчислення не впливає.
+    del scope
     area = build_scope(snapshot)
     group_discipline = {g.id: g.discipline_id for g in snapshot.groups}
     found_groups: dict[str, int] = {}
@@ -74,6 +79,7 @@ def _outside_search(snapshot: AnalysisSnapshot, area: Scope) -> dict[str, GroupA
     no_choice = set(area.no_choice)
     result: dict[str, GroupAnalysis] = {}
     for group in snapshot.groups:
+        compatibility: Compatibility
         if group.id in unchecked:
             compatibility = "UNCHECKED"
         elif group.discipline_id in no_choice:
@@ -83,7 +89,7 @@ def _outside_search(snapshot: AnalysisSnapshot, area: Scope) -> dict[str, GroupA
         result[group.id] = GroupAnalysis(
             group_id=group.id,
             discipline_id=group.discipline_id,
-            compatibility=compatibility,  # type: ignore[arg-type]
+            compatibility=compatibility,
             replacement_type=None,
             single_replacement=None,
             package_ids=[],
@@ -160,21 +166,25 @@ def _timed_out(
     found: dict[str, int],
 ) -> AnalysisResult:
     """Бюджет вичерпано: публікуються лише доведені знахідки (api.md §8 «TIMED_OUT»). Повний варіант — 3.5."""
-    feasible = search.feasible if search else set()
-    not_feasible = search.not_feasible if search else set()
+    # search = None, якщо бюджет вичерпано ще під час підготовки пошуку: доведених знахідок тоді немає.
+    found_any = search.found_any if search is not None else False
+    feasible = search.feasible if search is not None else set()
+    # NOT_FEASIBLE публікується лише за доведеного існування спільного рішення.
+    not_feasible = search.not_feasible if search is not None and found_any else set()
     groups: dict[str, GroupAnalysis] = _outside_search(snapshot, area)
     for discipline in area.included:
         for group in area.complete_groups[discipline]:
+            compatibility: Compatibility
             if group in feasible:
                 compatibility = "FEASIBLE"
-            elif group in not_feasible and search is not None and search.found_any:
+            elif group in not_feasible:
                 compatibility = "NOT_FEASIBLE"
             else:
                 compatibility = "UNDETERMINED"
             groups[group] = GroupAnalysis(
                 group_id=group,
                 discipline_id=discipline,
-                compatibility=compatibility,  # type: ignore[arg-type]
+                compatibility=compatibility,
                 replacement_type=None,
                 single_replacement=None,
                 package_ids=[],
@@ -194,7 +204,7 @@ def _timed_out(
     warnings = _common_warnings(area, group_discipline)
     warnings.append(ResultWarning(code="TIME_LIMIT", discipline_ids=[], message="Час обчислення вичерпано."))
     return AnalysisResult(
-        outcome="COMPATIBLE_SELECTION_FOUND" if search is not None and search.found_any else "UNDETERMINED",
+        outcome="COMPATIBLE_SELECTION_FOUND" if found_any else "UNDETERMINED",
         coverage=area.coverage,
         classification_complete=False,
         timed_out=True,

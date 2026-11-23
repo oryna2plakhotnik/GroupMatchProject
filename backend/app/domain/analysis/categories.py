@@ -13,11 +13,15 @@ from app.domain.analysis.scope import Scope
 from app.domain.analysis.search import Selection, SelectionSearch
 from app.schemas.analysis import (
     ChangePackage,
+    Compatibility,
     DisciplineAnalysis,
+    DisciplineCategory,
     GroupAnalysis,
     GroupChange,
     ProofScope,
+    Qualification,
     ReferenceSelectionItem,
+    ReplacementType,
     SelectionCondition,
     SingleReplacementContext,
 )
@@ -85,8 +89,8 @@ def categorize(
 def _group(
     group: str,
     discipline: str,
-    compatibility: str,
-    replacement: str | None = None,
+    compatibility: Compatibility,
+    replacement: ReplacementType | None = None,
     *,
     single: SingleReplacementContext | None = None,
     packages: list[str] | None = None,
@@ -94,8 +98,8 @@ def _group(
     return GroupAnalysis(
         group_id=group,
         discipline_id=discipline,
-        compatibility=compatibility,  # type: ignore[arg-type]
-        replacement_type=replacement,  # type: ignore[arg-type]
+        compatibility=compatibility,
+        replacement_type=replacement,
         single_replacement=single,
         package_ids=packages or [],
     )
@@ -108,9 +112,13 @@ def _conditions(selection: Selection, exclude: set[str]) -> list[SelectionCondit
 def _package(
     search: SelectionSearch, reference: Selection, discipline: str, group: str, proof: ProofScope
 ) -> ChangePackage:
-    """Один перевірений пакет: повний сумісний вибір із цільовою групою, найближчий до опорного в порядку пошуку."""
+    """Один перевірений пакет: повний сумісний вибір із цільовою групою.
+
+    Пошук лише спершу пробує групи опорного вибору; найменша кількість змін чи єдиність пакета не стверджуються.
+    """
     target = search.find(fixed={discipline: group}, prefer=reference)
-    if target is None:  # група FEASIBLE, тож вибір існує; інше означало б помилку пошуку
+    # Група FEASIBLE, тож сумісний вибір із нею доведено існує: None тут означав би помилку пошуку, а не висновок.
+    if target is None:
         raise RuntimeError("Для допустимої групи не знайдено сумісного вибору")
     changed = sorted(d for d in target if target[d] != reference[d])
     changes = [GroupChange(discipline_id=d, from_group_id=reference[d], to_group_id=target[d]) for d in changed]
@@ -126,8 +134,8 @@ def _package(
         remaining_conflicts=[],
         is_example=True,
         explanation=(
-            "Групу можна обрати лише разом зі змінами груп інших дисциплін із пакета; "
-            "пакет перевірено цілком за умови груп, зазначених у поясненні."
+            "Приклад перевіреного пакета: щоб обрати цю групу за опорного контексту, достатньо змінити групи "
+            "інших дисциплін із пакета; пакет перевірено цілком за умови груп, зазначених у поясненні."
         ),
     )
 
@@ -136,6 +144,8 @@ def _discipline_analysis(
     discipline: str, admissible: int, has_linked: bool, scope: Scope, found: int
 ) -> DisciplineAnalysis:
     partial = scope.coverage == "PARTIAL"
+    category: DisciplineCategory | None
+    qualification: Qualification | None
     if admissible == 1:
         category, qualification = (None, "ONLY_VERIFIED_OPTION") if partial else ("ONLY_COMPATIBLE", None)
         explanation = (
@@ -156,8 +166,8 @@ def _discipline_analysis(
     return DisciplineAnalysis(
         discipline_id=discipline,
         classification_mode="GLOBAL",
-        category=category,  # type: ignore[arg-type]
-        qualification=qualification,  # type: ignore[arg-type]
+        category=category,
+        qualification=qualification,
         found_group_count=found,
         admissible_group_count=admissible,
         explanation=explanation,

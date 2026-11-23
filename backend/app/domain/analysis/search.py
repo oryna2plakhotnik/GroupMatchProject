@@ -26,9 +26,13 @@ class SelectionSearch:
         self._scope = scope
         self._deadline = deadline
         lessons: dict[str, LessonSnapshot] = {lesson.id: lesson for lesson in snapshot.lessons}
-        self._lessons_of = {
-            g.id: tuple(lessons[i] for i in sorted(set(g.lesson_ids)) if i in lessons) for g in snapshot.groups
-        }
+        self._lessons_of: dict[str, tuple[LessonSnapshot, ...]] = {}
+        for g in snapshot.groups:
+            unknown = sorted(set(g.lesson_ids) - lessons.keys())
+            if unknown:
+                # Мовчки пропущене заняття могло б приховати накладку: неузгоджений знімок — помилка, не висновок.
+                raise ValueError(f"Неузгоджений знімок: група {g.id} посилається на невідомі заняття {unknown}")
+            self._lessons_of[g.id] = tuple(lessons[i] for i in sorted(set(g.lesson_ids)))
         self._pair_cache: dict[tuple[str, str], bool] = {}
         # Знахідки, доведені до вичерпання бюджету: потрібні й результату з таймаутом.
         self.found_any = False
