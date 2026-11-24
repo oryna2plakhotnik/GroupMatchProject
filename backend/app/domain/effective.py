@@ -219,6 +219,10 @@ def build_effective_input(
                     "Занять дисципліни не знайдено. Додайте групи й заняття вручну.",
                 )
             )
+        # Дисципліна без планових занять повна й не потребує вибору групи: її групи видимі, але не є прогалиною
+        # (domain-model.md §3.5; рішення Т1, 22.11, епік 2 §14.4).
+        if d.status == "NO_SCHEDULED_CLASSES":
+            continue
         for g in groups:
             if g.discipline_id == d.id and g.status == "UNCHECKED_MISSING_DATA":
                 issues.append(Issue("INCOMPLETE_GROUP", d.id, g.id, None, "Склад занять групи не підтверджено."))
@@ -237,4 +241,32 @@ def build_effective_input(
         issues=issues,
         readiness=readiness,
         effective_week_count=effective_week_count(week_count, (lesson.weeks for lesson in lessons)),
+    )
+
+
+@dataclass
+class PlanListSummary:
+    """Переліки відповіді `POST /input/confirm` (api.md §6; domain-model.md §3.5, §4)."""
+
+    included_discipline_ids: list[str]
+    unaccounted_discipline_ids: list[str]
+    unchecked_group_ids: list[str]
+
+
+def plan_list_summary(effective: EffectiveInput) -> PlanListSummary:
+    """Що буде враховано в аналізі, а що ні. Чиста функція над `EffectiveInput`: вхід не змінюється.
+
+    Враховані: дисципліна `NO_SCHEDULED_CLASSES` або з хоча б однією групою `COMPLETE`; решта дисциплін неврахована.
+    Неперевірені групи: `UNCHECKED_MISSING_DATA`, крім груп дисципліни `NO_SCHEDULED_CLASSES`. Порядок — як у вході.
+    """
+    no_classes = {d.id for d in effective.disciplines if d.status == "NO_SCHEDULED_CLASSES"}
+    with_complete_group = {g.discipline_id for g in effective.groups if g.status == "COMPLETE"}
+    included = [d.id for d in effective.disciplines if d.id in no_classes or d.id in with_complete_group]
+    included_set = set(included)
+    return PlanListSummary(
+        included_discipline_ids=included,
+        unaccounted_discipline_ids=[d.id for d in effective.disciplines if d.id not in included_set],
+        unchecked_group_ids=[
+            g.id for g in effective.groups if g.status == "UNCHECKED_MISSING_DATA" and g.discipline_id not in no_classes
+        ],
     )
