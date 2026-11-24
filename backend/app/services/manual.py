@@ -107,6 +107,15 @@ def add_lesson(
             teacher=body.teacher,
         )
         loaded.changes.manual_lessons.append(lesson)
+        # Додане заняття змінює склад занять: скасовує підтвердження зачеплених груп (практичне - своїх,
+        # спільна лекція - усіх груп дисципліни) і явне «немає планових занять» (domain-model.md §3.3-§3.4).
+        affected_groups = (
+            {g.id for g in loaded.effective.groups_of(discipline.id)} if body.type == "LECTURE" else set(group_ids)
+        )
+        loaded.changes.confirmed_group_ids = [g for g in loaded.changes.confirmed_group_ids if g not in affected_groups]
+        loaded.changes.no_scheduled_classes_discipline_ids = [
+            d for d in loaded.changes.no_scheduled_classes_discipline_ids if d != discipline.id
+        ]
         save_changes(loaded)
         return Mutation(value=lesson.id, changed=True, affected_ids=[lesson.id, discipline.id])
 
