@@ -163,6 +163,78 @@
         }
       }
     },
+    "/api/v1/input/confirm": {
+      "post": {
+        "summary": "Підтвердження переліку дисциплін",
+        "operationId": "confirm_plan_list_api_v1_input_confirm_post",
+        "parameters": [
+          {
+            "name": "X-Session-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InputConfirmIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_InputConfirmedDTO_"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "ErrorObject (api.md §10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/files": {
       "post": {
         "summary": "Додавання файлів (ІНП і розклади)",
@@ -463,6 +535,249 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Envelope_LessonCreatedDTO_"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "ErrorObject (api.md §10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/disciplines/{discipline_id}/attendance": {
+      "put": {
+        "summary": "Підтвердження відсутності планових занять",
+        "operationId": "set_attendance_api_v1_disciplines__discipline_id__attendance_put",
+        "parameters": [
+          {
+            "name": "discipline_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Discipline Id"
+            }
+          },
+          {
+            "name": "X-Session-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttendanceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_MutationDTO_"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "ErrorObject (api.md §10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/disciplines/{discipline_id}": {
+      "patch": {
+        "summary": "Виправлення типу або семестру дисципліни ІНП",
+        "operationId": "patch_discipline_api_v1_disciplines__discipline_id__patch",
+        "parameters": [
+          {
+            "name": "discipline_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Discipline Id"
+            }
+          },
+          {
+            "name": "X-Session-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisciplinePatchIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_MutationDTO_"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "ErrorObject (api.md §10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{group_id}/confirmation": {
+      "put": {
+        "summary": "Підтвердження складу занять групи",
+        "operationId": "set_group_confirmation_api_v1_groups__group_id__confirmation_put",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Group Id"
+            }
+          },
+          {
+            "name": "X-Session-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupConfirmationIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_MutationDTO_"
                 }
               }
             }
@@ -796,6 +1111,24 @@
           "uncheckedGroupIds"
         ],
         "title": "AnalysisScope"
+      },
+      "AttendanceIn": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "enum": [
+              "REGULAR",
+              "NO_SCHEDULED_CLASSES"
+            ],
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "title": "AttendanceIn"
       },
       "CalendarOverlapDTO": {
         "properties": {
@@ -1242,6 +1575,32 @@
         ],
         "title": "DisciplineDTO"
       },
+      "DisciplinePatchIn": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "MANDATORY",
+              "ELECTIVE_PROFESSIONAL",
+              "ELECTIVE_FREE_CHOICE"
+            ],
+            "title": "Type"
+          },
+          "semester": {
+            "type": "string",
+            "enum": [
+              "AUTUMN",
+              "SPRING",
+              "SUMMER"
+            ],
+            "title": "Semester"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DisciplinePatchIn",
+        "description": "Непорожній patch без `null`: поле або відсутнє, або має значення (api.md §6).\n\nТипи полів не допускають `None`, тому явний `null` відхиляється валідацією типу; `None` лише позначає\n«поле не передано»."
+      },
       "DuplicateWarningDTO": {
         "properties": {
           "code": {
@@ -1313,6 +1672,23 @@
         ],
         "title": "Envelope[GroupCreatedDTO]"
       },
+      "Envelope_InputConfirmedDTO_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/InputConfirmedDTO"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[InputConfirmedDTO]"
+      },
       "Envelope_InputDTO_": {
         "properties": {
           "data": {
@@ -1346,6 +1722,23 @@
           "meta"
         ],
         "title": "Envelope[LessonCreatedDTO]"
+      },
+      "Envelope_MutationDTO_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MutationDTO"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[MutationDTO]"
       },
       "Envelope_SessionCreatedDTO_": {
         "properties": {
@@ -1746,6 +2139,20 @@
         ],
         "title": "GroupChange"
       },
+      "GroupConfirmationIn": {
+        "properties": {
+          "confirmed": {
+            "type": "boolean",
+            "title": "Confirmed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "confirmed"
+        ],
+        "title": "GroupConfirmationIn"
+      },
       "GroupCreateIn": {
         "properties": {
           "name": {
@@ -1842,6 +2249,83 @@
           "database"
         ],
         "title": "HealthDTO"
+      },
+      "InputConfirmIn": {
+        "properties": {
+          "confirmPlanList": {
+            "type": "boolean",
+            "const": true,
+            "title": "Confirmplanlist"
+          },
+          "periodConfirmations": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodConfirmationIn"
+            },
+            "type": "array",
+            "title": "Periodconfirmations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "confirmPlanList",
+          "periodConfirmations"
+        ],
+        "title": "InputConfirmIn"
+      },
+      "InputConfirmedDTO": {
+        "properties": {
+          "mutation": {
+            "$ref": "#/components/schemas/MutationDTO"
+          },
+          "readiness": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "PARTIAL"
+            ],
+            "title": "Readiness"
+          },
+          "includedDisciplineIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Includeddisciplineids"
+          },
+          "unaccountedDisciplineIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unaccounteddisciplineids"
+          },
+          "uncheckedGroupIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Uncheckedgroupids"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/InputIssue"
+            },
+            "type": "array",
+            "title": "Issues"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mutation",
+          "readiness",
+          "includedDisciplineIds",
+          "unaccountedDisciplineIds",
+          "uncheckedGroupIds",
+          "issues"
+        ],
+        "title": "InputConfirmedDTO"
       },
       "InputDTO": {
         "properties": {
@@ -2317,6 +2801,26 @@
           "resultReset"
         ],
         "title": "MutationDTO"
+      },
+      "PeriodConfirmationIn": {
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Fileid"
+          },
+          "generation": {
+            "type": "integer",
+            "title": "Generation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fileId",
+          "generation"
+        ],
+        "title": "PeriodConfirmationIn"
       },
       "PeriodDTO": {
         "properties": {
