@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.api.common import ERROR_RESPONSES, IfMatchHeader, SessionHeader, envelope
 from app.db.session import get_db
 from app.schemas.common import Envelope, MutationDTO
-from app.schemas.confirmation import AttendanceIn
+from app.schemas.confirmation import AttendanceIn, DisciplinePatchIn
 from app.schemas.manual import GroupCreatedDTO, GroupCreateIn, LessonCreatedDTO, LessonCreateIn
 from app.services import confirmation, manual
 
@@ -61,4 +61,21 @@ def set_attendance(
     db: Session = Depends(get_db),
 ):
     data, meta = confirmation.set_attendance(db, x_session_id, if_match, discipline_id, body)
+    return envelope(response, data, meta)
+
+
+@router.patch(
+    "/disciplines/{discipline_id}",
+    response_model=Envelope[MutationDTO],
+    summary="Виправлення типу або семестру дисципліни ІНП",
+)
+def patch_discipline(
+    discipline_id: str,
+    body: DisciplinePatchIn,
+    response: Response,
+    x_session_id: SessionHeader = None,
+    if_match: IfMatchHeader = None,
+    db: Session = Depends(get_db),
+):
+    data, meta = manual.patch_discipline(db, x_session_id, if_match, discipline_id, body)
     return envelope(response, data, meta)

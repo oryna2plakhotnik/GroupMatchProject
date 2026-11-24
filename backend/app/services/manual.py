@@ -8,10 +8,11 @@ import uuid
 from sqlalchemy.orm import Session
 
 from app.db.models import SessionRow
-from app.schemas.common import Meta
+from app.schemas.common import Meta, MutationDTO
+from app.schemas.confirmation import DisciplinePatchIn
 from app.schemas.errors import ErrorDetail
 from app.schemas.manual import GroupCreatedDTO, GroupCreateIn, LessonCreatedDTO, LessonCreateIn
-from app.schemas.workspace import ManualGroup, ManualLesson
+from app.schemas.workspace import DisciplineSemesterEdit, DisciplineTypeEdit, ManualGroup, ManualLesson
 from app.services.access import Mutation, run_mutation
 from app.services.errors import ApiError, detail, not_found, validation_failed
 from app.services.input import load_input, save_changes
@@ -121,3 +122,43 @@ def add_lesson(
 
     result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
     return LessonCreatedDTO(lesson_id=str(result.value), mutation=mutation_dto(result)), response_meta
+
+
+def patch_discipline(
+    db: Session, raw_session_id: str | None, raw_if_match: str | None, discipline_id: str, body: DisciplinePatchIn
+) -> tuple[MutationDTO, Meta]:
+    """Тип і семестр дисципліни ІНП (api.md §6 PATCH /disciplines/{id}; епік 2 §6.6).
+
+    Дисципліна шукається лише в ефективному наборі: запис, переведений в інший семестр, дає 404. На дисципліну —
+    не більше одного запису змін кожного виду (наступний замінює попередній). Значення, що збігається з ефективним,
+    — no-op. Зміна `semester` (включно з `null` → значення) змінює склад переліку й скидає `planListConfirmed`;
+    зміна лише `type` — ні.
+    """
+
+    def action(row: SessionRow) -> Mutation:
+        loaded = load_input(db, row)
+        discipline = discipline_or_404(loaded, discipline_id)
+        changes = loaded.changes
+        changed = False
+        if "type" in body.model_fields_set and body.type != discipline.type:
+            changes.discipline_type_edits = [
+                e for e in changes.discipline_type_edits if e.discipline_id != discipline.id
+            ]
+            changes.discipline_type_edits.append(DisciplineTypeEdit(discipline_id=discipline.id, type=body.type))
+            changed = True
+        if "semester" in body.model_fields_set and body.semester != discipline.semester:
+            changes.discipline_semester_edits = [
+                e for e in changes.discipline_semester_edits if e.discipline_id != discipline.id
+            ]
+            changes.discipline_semester_edits.append(
+                DisciplineSemesterEdit(discipline_id=discipline.id, semester=body.semester)
+            )
+            changes.plan_list_confirmed = False
+            changed = True
+        if not changed:
+            return Mutation(value=None, changed=False, affected_ids=[])
+        save_changes(loaded)
+        return Mutation(value=None, changed=True, affected_ids=[discipline.id])
+
+    result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
+    return mutation_dto(result), response_meta
