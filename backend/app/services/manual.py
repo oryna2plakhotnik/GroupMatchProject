@@ -9,26 +9,16 @@ from sqlalchemy.orm import Session
 
 from app.db.models import SessionRow
 from app.schemas.common import Meta, MutationDTO
+from app.schemas.confirmation import DisciplinePatchIn
 from app.schemas.errors import ErrorDetail
 from app.schemas.manual import GroupCreatedDTO, GroupCreateIn, LessonCreatedDTO, LessonCreateIn
-from app.schemas.workspace import ManualGroup, ManualLesson
+from app.schemas.workspace import DisciplineSemesterEdit, DisciplineTypeEdit, ManualGroup, ManualLesson
 from app.services.access import Mutation, run_mutation
 from app.services.errors import ApiError, detail, not_found, validation_failed
-from app.services.input import LoadedInput, load_input, save_changes
+from app.services.input import load_input, save_changes
+from app.services.mutations import discipline_or_404, mutation_dto
 
 MAX_GROUP_NAME = 100
-
-
-def _discipline_or_404(loaded: LoadedInput, raw_discipline_id: str):
-    discipline = loaded.effective.discipline(raw_discipline_id)
-    if discipline is None:
-        # Чужа, невідома дисципліна або запис іншого семестру не розкриваються (api.md §2).
-        raise not_found()
-    return discipline
-
-
-def _mutation_dto(result: Mutation) -> MutationDTO:
-    return MutationDTO(changed=result.changed, affected_entity_ids=result.affected_ids, result_reset=False)
 
 
 def normalize_group_name(name: str) -> str:
@@ -40,7 +30,7 @@ def add_group(
 ) -> tuple[GroupCreatedDTO, Meta]:
     def action(row: SessionRow) -> Mutation:
         loaded = load_input(db, row)
-        discipline = _discipline_or_404(loaded, discipline_id)
+        discipline = discipline_or_404(loaded, discipline_id)
         name = normalize_group_name(body.name)
         if not name:
             raise validation_failed([detail("/name", "REQUIRED", "Вкажіть назву групи.")])
@@ -55,7 +45,7 @@ def add_group(
         return Mutation(value=group.id, changed=True, affected_ids=[group.id])
 
     result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
-    return GroupCreatedDTO(group_id=str(result.value), mutation=_mutation_dto(result)), response_meta
+    return GroupCreatedDTO(group_id=str(result.value), mutation=mutation_dto(result)), response_meta
 
 
 def _minutes(value: str) -> int:
@@ -92,7 +82,7 @@ def add_lesson(
 ) -> tuple[LessonCreatedDTO, Meta]:
     def action(row: SessionRow) -> Mutation:
         loaded = load_input(db, row)
-        discipline = _discipline_or_404(loaded, discipline_id)
+        discipline = discipline_or_404(loaded, discipline_id)
         group_ids = [str(g) for g in body.group_ids]
 
         details = _lesson_details(body, group_ids, loaded.effective.effective_week_count)
@@ -118,8 +108,57 @@ def add_lesson(
             teacher=body.teacher,
         )
         loaded.changes.manual_lessons.append(lesson)
+        # Додане заняття змінює склад занять: скасовує підтвердження зачеплених груп (практичне - своїх,
+        # спільна лекція - усіх груп дисципліни) і явне «немає планових занять» (domain-model.md §3.3-§3.4).
+        affected_groups = (
+            {g.id for g in loaded.effective.groups_of(discipline.id)} if body.type == "LECTURE" else set(group_ids)
+        )
+        loaded.changes.confirmed_group_ids = [g for g in loaded.changes.confirmed_group_ids if g not in affected_groups]
+        loaded.changes.no_scheduled_classes_discipline_ids = [
+            d for d in loaded.changes.no_scheduled_classes_discipline_ids if d != discipline.id
+        ]
         save_changes(loaded)
         return Mutation(value=lesson.id, changed=True, affected_ids=[lesson.id, discipline.id])
 
     result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
-    return LessonCreatedDTO(lesson_id=str(result.value), mutation=_mutation_dto(result)), response_meta
+    return LessonCreatedDTO(lesson_id=str(result.value), mutation=mutation_dto(result)), response_meta
+
+
+def patch_discipline(
+    db: Session, raw_session_id: str | None, raw_if_match: str | None, discipline_id: str, body: DisciplinePatchIn
+) -> tuple[MutationDTO, Meta]:
+    """Тип і семестр дисципліни ІНП (api.md §6 PATCH /disciplines/{id}; епік 2 §6.6).
+
+    Дисципліна шукається лише в ефективному наборі: запис, переведений в інший семестр, дає 404. На дисципліну —
+    не більше одного запису змін кожного виду (наступний замінює попередній). Значення, що збігається з ефективним,
+    — no-op. Зміна `semester` (включно з `null` → значення) змінює склад переліку й скидає `planListConfirmed`;
+    зміна лише `type` — ні.
+    """
+
+    def action(row: SessionRow) -> Mutation:
+        loaded = load_input(db, row)
+        discipline = discipline_or_404(loaded, discipline_id)
+        changes = loaded.changes
+        changed = False
+        if "type" in body.model_fields_set and body.type != discipline.type:
+            changes.discipline_type_edits = [
+                e for e in changes.discipline_type_edits if e.discipline_id != discipline.id
+            ]
+            changes.discipline_type_edits.append(DisciplineTypeEdit(discipline_id=discipline.id, type=body.type))
+            changed = True
+        if "semester" in body.model_fields_set and body.semester != discipline.semester:
+            changes.discipline_semester_edits = [
+                e for e in changes.discipline_semester_edits if e.discipline_id != discipline.id
+            ]
+            changes.discipline_semester_edits.append(
+                DisciplineSemesterEdit(discipline_id=discipline.id, semester=body.semester)
+            )
+            changes.plan_list_confirmed = False
+            changed = True
+        if not changed:
+            return Mutation(value=None, changed=False, affected_ids=[])
+        save_changes(loaded)
+        return Mutation(value=None, changed=True, affected_ids=[discipline.id])
+
+    result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
+    return mutation_dto(result), response_meta

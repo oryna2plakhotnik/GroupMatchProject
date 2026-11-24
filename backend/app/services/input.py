@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session
 
 from app.db.models import SessionRow, SourceFileRow, WorkspaceRow
-from app.domain.effective import EffectiveInput, SourceFile, SourceRef, build_effective_input
+from app.domain.effective import EffectiveInput, Issue, SourceFile, SourceRef, build_effective_input
 from app.repositories.files import list_files
 from app.repositories.sessions import get_workspace
 from app.schemas.errors import ErrorObject
@@ -18,6 +18,7 @@ from app.schemas.input import (
     InputIssue,
     LessonDTO,
     MappingCandidateDTO,
+    MappingDTO,
     ProvenanceDTO,
     ProvenanceSourceDTO,
     ScheduleCourseDTO,
@@ -75,6 +76,16 @@ def file_dto(f: SourceFileRow, session_semester: str) -> FileDTO:
         period_confirmed=_period_confirmed(f, session_semester),
         warnings=[WarningDTO.model_validate(w) for w in f.warnings],
         error=ErrorObject.model_validate(f.error) if f.error else None,
+    )
+
+
+def issue_dto(issue: Issue) -> InputIssue:
+    return InputIssue(
+        code=issue.code,
+        discipline_id=issue.discipline_id,
+        group_id=issue.group_id,  # type: ignore[arg-type]
+        record_id=issue.record_id,
+        message=issue.message,
     )
 
 
@@ -145,9 +156,11 @@ def input_dto(row: SessionRow, loaded: LoadedInput) -> InputDTO:
             )
             for x in e.lessons
         ],
-        # `mappings` і `PUT …/mapping` додає частина B4b; кандидат лише пропонує відповідник
+        # Підтверджені зіставлення лише з чинних розкладів (domain/effective.py); кандидат лише пропонує відповідник
         # і нічого не підтверджує (НП-8).
-        mappings=[],
+        mappings=[
+            MappingDTO(discipline_id=m.discipline_id, course_record_ids=list(m.course_record_ids)) for m in e.mappings
+        ],
         schedule_courses=[
             ScheduleCourseDTO(id=c.id, file_id=c.file_id, name=c.name, location=c.location) for c in e.schedule_courses
         ],
@@ -169,16 +182,7 @@ def input_dto(row: SessionRow, loaded: LoadedInput) -> InputDTO:
             )
             for r in e.unresolved_records
         ],
-        issues=[
-            InputIssue(
-                code=i.code,
-                discipline_id=i.discipline_id,
-                group_id=i.group_id,  # type: ignore[arg-type]
-                record_id=i.record_id,
-                message=i.message,
-            )
-            for i in e.issues
-        ],
+        issues=[issue_dto(i) for i in e.issues],
     )
 
 

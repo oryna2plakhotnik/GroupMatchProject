@@ -5,7 +5,7 @@ import { SEMESTER_LABELS } from "../lib/labels";
 import { fileStatusView, isInpReady, readinessView } from "../lib/status";
 import { useInput } from "../lib/useInput";
 import Alert from "../ui/Alert";
-import Button, { buttonClass } from "../ui/Button";
+import { buttonClass } from "../ui/Button";
 import Card, { SectionBar } from "../ui/Card";
 import Chip from "../ui/Chip";
 import Icon from "../ui/Icon";
@@ -160,7 +160,7 @@ export default function CheckPage() {
           </p>
           <p className="flex items-center gap-2 text-small text-muted">
             <Chip tone="neu">Заглушка</Chip>
-            Аналіз ще не реалізовано, кнопка поки неактивна.
+            Аналіз ще не підключено: кнопка веде на екран очікування, який нічого не обчислює.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -168,9 +168,10 @@ export default function CheckPage() {
             <Icon name="arrow-left" />
             Додати дані
           </Link>
-          <Button disabled iconRight="arrow-right">
+          <Link to="/analysis" className={buttonClass({ variant: "primary" })}>
             Запустити аналіз
-          </Button>
+            <Icon name="arrow-right" />
+          </Link>
         </div>
       </Card>
 

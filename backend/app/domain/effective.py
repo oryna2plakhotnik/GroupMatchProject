@@ -96,6 +96,17 @@ class Issue:
     message: str
 
 
+@dataclass(frozen=True)
+class ActiveMapping:
+    """Чинне зіставлення дисципліни ефективного набору: лише курси чинних розкладів (data-model.md §7, §8).
+
+    Порядок — порядок збереження в `WorkspaceChanges.mappings`, для дисципліни береться останнє значення
+    (`confirmed_mappings`: одна дисципліна — один запис). Контракт порядок не гарантує."""
+
+    discipline_id: str
+    course_record_ids: tuple[str, ...]
+
+
 @dataclass
 class EffectiveInput:
     disciplines: list[Discipline]
@@ -108,6 +119,7 @@ class EffectiveInput:
     # Курси чинних розкладів і кандидати зіставлення: одне джерело і для статусу дисципліни, і для InputDTO.
     schedule_courses: list[ScheduleCourse] = field(default_factory=list)
     mapping_candidates: list[MappingCandidate] = field(default_factory=list)
+    mappings: list[ActiveMapping] = field(default_factory=list)
 
     def discipline(self, discipline_id: str) -> Discipline | None:
         return next((d for d in self.disciplines if d.id == discipline_id), None)
@@ -201,7 +213,12 @@ def build_effective_input(
     active_mappings = {d: [c for c in ids if c in present] for d, ids in mappings.items()}
     candidate_list = mapping_candidates(disciplines, courses, active_mappings)
     candidates = {c.discipline_id for c in candidate_list}
+    # Може містити дисципліни поза ефективним набором: нижче використовується лише в циклі по `disciplines`.
     mapped = {discipline_id for discipline_id, course_ids in active_mappings.items() if course_ids}
+    # Для DTO: лише дисципліни ефективного набору й лише чинні курси, у порядку збереження.
+    visible_mappings = [
+        ActiveMapping(d, tuple(ids)) for d, ids in active_mappings.items() if ids and d in discipline_ids
+    ]
     no_classes = set(changes.no_scheduled_classes_discipline_ids)
     for d in disciplines:
         own_groups = [g for g in groups if g.discipline_id == d.id]
@@ -237,6 +254,7 @@ def build_effective_input(
         unresolved_records=records.unresolved,
         schedule_courses=courses,
         mapping_candidates=candidate_list,
+        mappings=visible_mappings,
     )
 
 
@@ -396,3 +414,31 @@ def _issues(
     # Записи без курсу не належать жодній дисципліні, але не пропускаються мовчки (AGENTS.md §6).
     issues += [Issue(r.code, None, None, r.id, r.message) for r in records.unresolved if r.discipline_id is None]
     return issues
+
+
+@dataclass
+class PlanListSummary:
+    """Переліки відповіді `POST /input/confirm` (api.md §6; domain-model.md §3.5, §4)."""
+
+    included_discipline_ids: list[str]
+    unaccounted_discipline_ids: list[str]
+    unchecked_group_ids: list[str]
+
+
+def plan_list_summary(effective: EffectiveInput) -> PlanListSummary:
+    """Що буде враховано в аналізі, а що ні. Чиста функція над `EffectiveInput`: вхід не змінюється.
+
+    Враховані: дисципліна `NO_SCHEDULED_CLASSES` або з хоча б однією групою `COMPLETE`; решта дисциплін неврахована.
+    Неперевірені групи: `UNCHECKED_MISSING_DATA`, крім груп дисципліни `NO_SCHEDULED_CLASSES`. Порядок — як у вході.
+    """
+    no_classes = {d.id for d in effective.disciplines if d.status == "NO_SCHEDULED_CLASSES"}
+    with_complete_group = {g.discipline_id for g in effective.groups if g.status == "COMPLETE"}
+    included = [d.id for d in effective.disciplines if d.id in no_classes or d.id in with_complete_group]
+    included_set = set(included)
+    return PlanListSummary(
+        included_discipline_ids=included,
+        unaccounted_discipline_ids=[d.id for d in effective.disciplines if d.id not in included_set],
+        unchecked_group_ids=[
+            g.id for g in effective.groups if g.status == "UNCHECKED_MISSING_DATA" and g.discipline_id not in no_classes
+        ],
+    )
