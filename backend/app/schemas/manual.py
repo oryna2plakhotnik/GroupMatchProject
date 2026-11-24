@@ -29,3 +29,8 @@ class LessonCreateIn(ApiModel):
 class LessonCreatedDTO(ApiModel):
     lesson_id: str
     mutation: MutationDTO
+
+
+class MappingIn(ApiModel):
+    # Непорожність, повтори й належність курсів чинним розкладам сесії перевіряє сервіс (api.md §6).
+    course_record_ids: list[UUID]

@@ -14,12 +14,13 @@
 
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from app.domain.schedule_courses import ACTIVE_SCHEDULE_STATUSES
 
 if TYPE_CHECKING:
     from app.domain.effective import SourceFile
+    from app.schemas.workspace import Mapping as WorkspaceMapping
 
 
 @dataclass(frozen=True)
@@ -71,9 +72,9 @@ class ScheduleRecords:
     period_unconfirmed_discipline_ids: set[str] = field(default_factory=set)
 
 
-def confirmed_mappings(mappings: Sequence[Mapping[str, Any]]) -> dict[str, list[str]]:
+def confirmed_mappings(mappings: "Sequence[WorkspaceMapping]") -> dict[str, list[str]]:
     """Підтверджені зіставлення `{disciplineId: [courseRecordId]}` з `WorkspaceChanges.mappings` (data-model.md §7)."""
-    return {m["disciplineId"]: list(m["courseRecordIds"]) for m in mappings}
+    return {m.discipline_id: list(m.course_record_ids) for m in mappings}
 
 
 def read_schedule_records(
