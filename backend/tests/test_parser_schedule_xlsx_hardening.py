@@ -8,9 +8,8 @@ import re
 import time
 import zipfile
 
-import openpyxl
-import openpyxl.xml
 import pytest
+from app.parsers import schedule_ooxml_container
 from app.parsers.schedule_common import ScheduleParseError
 from app.parsers.schedule_xlsx import parse_schedule_xlsx
 from test_parser_schedule_xlsx import build_xlsx, parse_one, row
@@ -71,9 +70,21 @@ def test_more_group_records_than_the_limit_is_rejected_not_truncated():
     assert rejected(build_xlsx([row(group=labels)])) == "IMPORT_LIMIT_EXCEEDED"
 
 
-def test_defusedxml_is_active_for_openpyxl():
-    """Єдиний захист від XML-сутностей, що ховаються за межами початку файлу: його не має зняти зміна залежностей."""
-    assert openpyxl.xml.DEFUSEDXML is True
+def test_defusedxml_guards_the_xml_reader():
+    """Захист від XML-сутностей дає `defusedxml` у контейнері читача (раніше — через `openpyxl`); зміна залежностей
+    його не знімає. Замінює тест `test_defusedxml_is_active_for_openpyxl` (рішення Т1, 24.11: застосунок більше не
+    використовує `openpyxl`)."""
+    assert schedule_ooxml_container.XMLParser.__module__.startswith("defusedxml")
+    out = io.BytesIO()
+    source = io.BytesIO(build_xlsx([row()]))
+    with zipfile.ZipFile(source) as src, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:
+        for item in src.infolist():
+            data = src.read(item.filename)
+            if item.filename == "xl/worksheets/sheet1.xml":
+                end = data.index(b"?>") + 2 if data.startswith(b"<?xml") else 0
+                data = data[:end] + b'<!DOCTYPE r [<!ENTITY a "b">]>' + data[end:]
+            dst.writestr(item, data)
+    assert rejected(out.getvalue()) == "FILE_PARSE_FAILED"
 
 
 # ---------------------------------------------------------------------------------------------------------------
