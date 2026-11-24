@@ -1,5 +1,4 @@
 import Card from "../ui/Card";
-import Chip from "../ui/Chip";
 import Icon from "../ui/Icon";
 
 const PLANNED_STEPS = [
@@ -10,8 +9,8 @@ const PLANNED_STEPS = [
 
 /**
  * Картка очікування результату аналізу. Нічого не обчислює й не показує прогресу:
- * без відсотків, лічильника часу й виконаних пунктів. Позначку «Заглушка» ставить сторінка-власник,
- * щоб картку можна було повторно використати зі справжнім аналізом (Епік 5).
+ * без відсотків, лічильника часу й виконаних пунктів. Позначку «Заглушка» ставить сторінка-власник
+ * (`AnalysisPage`); тексти картки вшиті й під справжній аналіз (Епік 5) будуть переглянуті.
  */
 export default function AnalysisWaiting() {
   return (
@@ -20,14 +19,11 @@ export default function AnalysisWaiting() {
       <Card className="space-y-6 p-5 md:p-8">
         <div className="flex items-center gap-3.5">
           <Icon name="spinner" size={32} className="text-accent" />
-          <div className="space-y-1">
-            <h2 className="text-h2">Очікуємо результат аналізу</h2>
-            <Chip tone="neu">Заглушка</Chip>
-          </div>
+          <h2 className="text-h2">Очікуємо результат аналізу</h2>
         </div>
 
         <div aria-hidden="true" className="relative h-2 overflow-hidden rounded bg-bar">
-          <i className="absolute inset-y-0 w-[38%] animate-gm-slide rounded bg-accent motion-reduce:hidden" />
+          <i className="absolute inset-y-0 left-0 w-[38%] animate-gm-slide rounded bg-accent motion-reduce:hidden" />
         </div>
 
         <div className="space-y-2.5 border-t border-line pt-5">
