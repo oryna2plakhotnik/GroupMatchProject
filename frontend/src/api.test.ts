@@ -46,3 +46,22 @@ describe("replaceFile", () => {
     expect(form.get("expectedGeneration")).toBe("2");
   });
 });
+
+// Повторне рев'ю PR #152, дрібне 1: відповідність «файл ↔ clientFileId» тримає порядок рядків результату в UI,
+// тож файли з різним вмістом мають лягти саме під свої id; заміна несе актуальну ревізію.
+describe("uploadSchedules і replaceFile: відповідність і ревізія", () => {
+  it("кожен файл лежить під своїм clientFileId", async () => {
+    const files = [new File(["перший"], "a.xlsx"), new File(["другий"], "b.xlsx"), new File(["третій"], "c.xlsx")];
+    const { clientFileIds } = await api.uploadSchedules(files, 1);
+    const form = sent[0].init.body as FormData;
+    const contents = await Promise.all(clientFileIds.map((id) => (form.get(`file_${id}`) as File).text()));
+    expect(contents).toEqual(["перший", "другий", "третій"]);
+  });
+
+  it("заміна надсилає If-Match з переданою ревізією", async () => {
+    await api.replaceFile("f1", new File(["x"], "a.xlsx"), 2, 5);
+    expect(sent[0].url).toContain("/files/f1");
+    expect(sent[0].init.method).toBe("PUT");
+    expect(new Headers(sent[0].init.headers).get("If-Match")).toBe('"input-5"');
+  });
+});
