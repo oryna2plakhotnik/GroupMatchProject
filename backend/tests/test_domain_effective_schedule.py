@@ -640,3 +640,35 @@ def test_result_is_deterministic():
     first = build(files, **data)
     assert first.groups and first.lessons and first.unresolved_records
     assert first == build(files, **data)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Доповнення за ШІ-рев'ю PR 4.2 (тести додано до виправлення)
+# ---------------------------------------------------------------------------------------------------------------
+
+
+def test_no_incomplete_group_issue_for_groups_of_no_scheduled_classes_discipline():
+    """api.md §3 InputIssue, domain-model.md §3.5: така дисципліна повна й вибору групи не потребує."""
+    effective = build(
+        [inp(ALGEBRA), algebra_schedule()],
+        mappings=[mapping(ALGEBRA, "c1")],
+        noScheduledClassesDisciplineIds=[f"d:{ALGEBRA}"],
+    )
+    assert effective.discipline(f"d:{ALGEBRA}").status == "NO_SCHEDULED_CLASSES"
+    assert {g.id for g in effective.groups} == {"g1", "g2"}, "групи лишаються видимими"
+    assert issues_of(effective, "INCOMPLETE_GROUP") == []
+
+
+def test_lesson_of_unknown_type_has_unknown_membership_and_blocks_groups():
+    """api.md §3 допускає `type = null`: належність такого заняття невідома (НП-2), повноту груп не підтвердити."""
+    unknown = {**lesson("x", "c1", groups=("g1",)), "type": None}
+    data = schedule(
+        "f1",
+        {"c1": ALGEBRA},
+        {"g1": ("c1", "1"), "g2": ("c1", "2")},
+        [unknown, lesson("p1", "c1", groups=("g1",)), lesson("p2", "c1", groups=("g2",))],
+    )
+    effective = build([inp(ALGEBRA), data], mappings=[mapping(ALGEBRA, "c1")], confirmedGroupIds=["g1", "g2"])
+    x = by_id(effective.lessons)["x"]
+    assert x.placement_status == "UNPLACED" and "UNRESOLVED_MEMBERSHIP" in x.placement_reasons
+    assert all(g.status == "UNCHECKED_MISSING_DATA" for g in effective.groups)
