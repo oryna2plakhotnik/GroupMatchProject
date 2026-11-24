@@ -6,6 +6,7 @@
 """
 
 import json
+import logging
 import uuid
 from dataclasses import dataclass
 from typing import Any
@@ -42,6 +43,8 @@ from app.services.access import (
 )
 from app.services.errors import ApiError, detail, not_found, validation_failed
 from app.services.input import file_dto
+
+logger = logging.getLogger(__name__)
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
 SCHEDULE_SLOTS = 20  # data-model.md §3: слоти розкладів 1..20
@@ -175,7 +178,10 @@ def parse_schedule_file(upload: UploadedFile, session_semester: str) -> ParsedFi
         payload, warnings = parse_schedule_xlsx(upload.content)
     except ScheduleParseError as exc:
         return failed(exc.code, exc.reason)
-    except Exception:  # noqa: BLE001 — збій парсера на одному файлі не має зривати весь пакет (api.md §5)
+    except Exception as exc:  # noqa: BLE001 — збій парсера на одному файлі не має зривати весь пакет (api.md §5)
+        # Лише тип винятку: текст може містити фрагменти документа. Без запису справжня помилка парсера лишилася б
+        # непомітною: файл тихо стає FAILED і займає слот.
+        logger.error("Збій парсера розкладу: %s", type(exc).__name__)
         return failed("FILE_PARSE_FAILED", "FILE_OPEN_FAILED")
     semester = payload["periodEvidence"]["semester"]
     if semester is not None and semester != session_semester:
