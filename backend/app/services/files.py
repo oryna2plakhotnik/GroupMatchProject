@@ -405,11 +405,13 @@ def replace_file(
     def action(row: SessionRow) -> Mutation:
         file_row = check(row)
         if file_row.source_type == "SCHEDULE":
-            others = [
-                f.payload
-                for f in list_files(db, row.id)
-                if f.source_type == "SCHEDULE" and f.id != file_row.id and f.status in ACTIVE_STATUSES and f.payload
-            ]
+            siblings = [f for f in list_files(db, row.id) if f.source_type == "SCHEDULE" and f.id != file_row.id]
+            # Як у POST (`known`): дубль визначає вміст серед усіх розкладів сесії, включно з FAILED. Перевірка тут,
+            # під блокуванням сесії, і до сумарних лімітів: чинний файл не змінюється (Епік 4 §14 п. 7).
+            if any(f.content_hash == parsed.content_hash for f in siblings):
+                message = "Цей файл уже додано."
+                raise validation_failed([detail("/file", "INCONSISTENT_VALUE", message)], message)
+            others = [f.payload for f in siblings if f.status in ACTIVE_STATUSES and f.payload]
             if parsed.payload is not None and exceeds_record_limits(others, parsed.payload):
                 error = error_object("IMPORT_LIMIT_EXCEEDED", None, "SCHEDULE")
                 raise ApiError(FILE_ERROR_STATUS["IMPORT_LIMIT_EXCEEDED"], error["code"], error["message"])

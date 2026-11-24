@@ -557,10 +557,11 @@ def test_replace_with_content_of_a_failed_schedule_is_rejected_before_the_total_
     """Файл, що став FAILED через сумарний ліміт, теж учасник перевірки дубля (як у `known` для POST)."""
     s = new_session("SPRING")
     items(s.upload([("SCHEDULE", "a.xlsx", many_groups_schedule("А", 3000))]))
-    over_limit = items(s.upload([("SCHEDULE", "b.xlsx", many_groups_schedule("Б", 3000))]))[0]["file"]
+    candidate = many_groups_schedule("Б", 3000)  # байти будуються один раз: `build_xlsx` щоразу дає інший хеш
+    over_limit = items(s.upload([("SCHEDULE", "b.xlsx", candidate)]))[0]["file"]
     assert over_limit["status"] == "FAILED"
     failed = failed_schedule(s)
-    assert_already_present(s.replace(failed["id"], "c.xlsx", many_groups_schedule("Б", 3000), expected_generation=1))
+    assert_already_present(s.replace(failed["id"], "c.xlsx", candidate, expected_generation=1))
     assert [r_["status"] for r_ in schedule_rows(db, s.id)] == ["PROCESSED", "FAILED", "FAILED"]
 
 

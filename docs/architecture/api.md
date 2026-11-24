@@ -707,6 +707,8 @@ sourceType слота не змінюється.
 - повертає ErrorObject з HTTP-статусом зі словника (розділ 11): 413 PAYLOAD_TOO_LARGE, 415 UNSUPPORTED_FILE_FORMAT, 422 PDF_TEXT_LAYER_MISSING / FILE_PARSE_FAILED / FILE_PERIOD_MISMATCH / IMPORT_LIMIT_EXCEEDED;
 - не змінює чинний файл, generation, правки або результат.
 
+Кандидат, чий вміст уже є серед розкладів сесії (включно з FAILED; сам файл, що замінюється, не враховується): 422 VALIDATION_FAILED з `details[]` `{ path: "/file", code: "INCONSISTENT_VALUE" }` і текстом «Цей файл уже додано.»; чинний файл, generation, правки та результат не змінюються. Це відповідає `ALREADY_PRESENT` у `POST /files`, але як помилка запиту. Помилка розбору кандидата має пріоритет над перевіркою дубля. Дубль визначається лише в межах сесії.
+
 Успіх атомарно застосовує правила `data-model.md`.
 
 200 data:
