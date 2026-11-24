@@ -5,8 +5,8 @@ from app.api.common import ERROR_RESPONSES, IfMatchHeader, SessionHeader, envelo
 from app.db.session import get_db
 from app.schemas.common import Envelope, MutationDTO
 from app.schemas.confirmation import AttendanceIn, DisciplinePatchIn
-from app.schemas.manual import GroupCreatedDTO, GroupCreateIn, LessonCreatedDTO, LessonCreateIn
-from app.services import confirmation, manual
+from app.schemas.manual import GroupCreatedDTO, GroupCreateIn, LessonCreatedDTO, LessonCreateIn, MappingIn
+from app.services import confirmation, manual, mapping
 
 router = APIRouter(responses=ERROR_RESPONSES)
 
@@ -78,4 +78,21 @@ def patch_discipline(
     db: Session = Depends(get_db),
 ):
     data, meta = manual.patch_discipline(db, x_session_id, if_match, discipline_id, body)
+    return envelope(response, data, meta)
+
+
+@router.put(
+    "/disciplines/{discipline_id}/mapping",
+    response_model=Envelope[MutationDTO],
+    summary="Підтвердження зіставлення курсів розкладу з дисципліною",
+)
+def confirm_mapping(
+    discipline_id: str,
+    body: MappingIn,
+    response: Response,
+    x_session_id: SessionHeader = None,
+    if_match: IfMatchHeader = None,
+    db: Session = Depends(get_db),
+):
+    data, meta = mapping.confirm_mapping(db, x_session_id, if_match, discipline_id, body)
     return envelope(response, data, meta)

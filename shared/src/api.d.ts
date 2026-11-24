@@ -191,6 +191,23 @@ export interface paths {
         patch: operations["patch_discipline_api_v1_disciplines__discipline_id__patch"];
         trace?: never;
     };
+    "/api/v1/disciplines/{discipline_id}/mapping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Підтвердження зіставлення курсів розкладу з дисципліною */
+        put: operations["confirm_mapping_api_v1_disciplines__discipline_id__mapping_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/groups/{group_id}/confirmation": {
         parameters: {
             query?: never;
@@ -838,6 +855,11 @@ export interface components {
             /** Courserecordids */
             courseRecordIds: string[];
         };
+        /** MappingIn */
+        MappingIn: {
+            /** Courserecordids */
+            courseRecordIds: string[];
+        };
         /** Meta */
         Meta: {
             /** Inputrevision */
@@ -1426,6 +1448,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DisciplinePatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_MutationDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    confirm_mapping_api_v1_disciplines__discipline_id__mapping_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                discipline_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MappingIn"];
             };
         };
         responses: {

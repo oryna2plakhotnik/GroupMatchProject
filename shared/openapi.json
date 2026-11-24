@@ -714,6 +714,87 @@
         }
       }
     },
+    "/api/v1/disciplines/{discipline_id}/mapping": {
+      "put": {
+        "summary": "Підтвердження зіставлення курсів розкладу з дисципліною",
+        "operationId": "confirm_mapping_api_v1_disciplines__discipline_id__mapping_put",
+        "parameters": [
+          {
+            "name": "discipline_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Discipline Id"
+            }
+          },
+          {
+            "name": "X-Session-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MappingIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_MutationDTO_"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "ErrorObject (api.md §10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/groups/{group_id}/confirmation": {
       "put": {
         "summary": "Підтвердження складу занять групи",
@@ -2762,6 +2843,24 @@
           "courseRecordIds"
         ],
         "title": "MappingDTO"
+      },
+      "MappingIn": {
+        "properties": {
+          "courseRecordIds": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Courserecordids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "courseRecordIds"
+        ],
+        "title": "MappingIn"
       },
       "Meta": {
         "properties": {
