@@ -6,6 +6,7 @@ export type PeriodDTO = Schemas["PeriodDTO"];
 export type SessionStateDTO = Schemas["SessionStateDTO"];
 export type InputDTO = Schemas["InputDTO"];
 export type FileDTO = Schemas["FileDTO"];
+export type FileUploadItem = Schemas["FileCreatedItem"] | Schemas["FileAlreadyPresentItem"];
 export type DisciplineDTO = Schemas["DisciplineDTO"];
 export type GroupDTO = Schemas["GroupDTO"];
 export type LessonDTO = Schemas["LessonDTO"];
@@ -16,6 +17,9 @@ export type Semester = PeriodDTO["semester"];
 
 const API_URL = import.meta.env.VITE_API_URL ?? "";
 const SESSION_KEY = "groupmatch.sessionId";
+// Назва файлу розкладу може містити ПІБ: на сервер іде нейтральне ім'я, формат сервер визначає за вмістом
+// (Епік 4 §6.5, §14 п. 10). `uploadInp` за §6.5 не змінюється (рев'ю PR #152, п. 1).
+const NEUTRAL_FILENAME = "upload";
 
 /** Помилка API: серверний ErrorObject (api.md §10) або клієнтська мережева помилка (api.md §13). */
 export class ApiError extends Error {
@@ -96,9 +100,21 @@ export const api = {
     form.append(`file_${clientFileId}`, file);
     return request<Envelope<Schemas["FilesUploadedDTO"]>>("/files", { method: "POST", form, revision });
   },
+  /** Кілька розкладів одним запитом (api.md §5). `clientFileIds` — у порядку `files`, щоб зіставити результати. */
+  uploadSchedules: async (files: File[], revision: number) => {
+    const clientFileIds = files.map(() => crypto.randomUUID());
+    const form = new FormData();
+    form.append(
+      "manifest",
+      JSON.stringify(clientFileIds.map((clientFileId) => ({ clientFileId, sourceType: "SCHEDULE" }))),
+    );
+    files.forEach((file, i) => form.append(`file_${clientFileIds[i]}`, file, NEUTRAL_FILENAME));
+    const response = await request<Envelope<Schemas["FilesUploadedDTO"]>>("/files", { method: "POST", form, revision });
+    return { response, clientFileIds };
+  },
   replaceFile: (fileId: string, file: File, generation: number, revision: number) => {
     const form = new FormData();
-    form.append("file", file);
+    form.append("file", file, NEUTRAL_FILENAME);
     form.append("expectedGeneration", String(generation));
     form.append("acceptDependentChangesLoss", "false");
     return request<Envelope<Schemas["FileReplacedDTO"]>>(`/files/${fileId}`, { method: "PUT", form, revision });

@@ -80,8 +80,7 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
               {selected ? selected.name : file ? "Замініть файл" : "Оберіть PDF з експорту САЗ"}
             </p>
             <p className="text-small text-muted">
-              Лише текстовий PDF з експорту САЗ. Скани й фото не підтримуються. Розклади (XLSX, DOCX) — у наступній
-              версії.
+              Лише текстовий PDF з експорту САЗ. Скани й фото не підтримуються. Розклади додаються нижче.
             </p>
           </div>
           <label
