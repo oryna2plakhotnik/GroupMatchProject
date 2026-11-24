@@ -11,6 +11,13 @@ from pydantic import Field
 from app.schemas.common import ApiModel, DisciplineType, LessonType, Semester, Time
 
 
+class Mapping(ApiModel):
+    """Підтверджене зіставлення дисципліни ІНП з курсами розкладу (data-model.md §7)."""
+
+    discipline_id: str
+    course_record_ids: list[str]
+
+
 class ManualDiscipline(ApiModel):
     id: str
     name: str
@@ -56,7 +63,7 @@ class WorkspaceChanges(ApiModel):
     manual_groups: list[ManualGroup] = Field(default_factory=list)
     manual_lessons: list[ManualLesson] = Field(default_factory=list)
 
-    mappings: list[dict[str, Any]] = Field(default_factory=list)
+    mappings: list[Mapping] = Field(default_factory=list)
     discipline_type_edits: list[DisciplineTypeEdit] = Field(default_factory=list)
     discipline_semester_edits: list[DisciplineSemesterEdit] = Field(default_factory=list)
     record_edits: list[dict[str, Any]] = Field(default_factory=list)
