@@ -108,7 +108,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
         className="flex flex-wrap items-center gap-4 rounded-card border border-dashed border-line-strong bg-soft p-5"
         onSubmit={(e) => {
           e.preventDefault();
-          if (selected.length > 0 && !tooMany) upload.mutate(selected);
+          if (selected.length > 0 && !tooMany && !replacing) upload.mutate(selected);
         }}
       >
         <Icon name="upload" size={20} className="text-accent" />
