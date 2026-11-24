@@ -19,6 +19,7 @@ from app.domain.schedule_records import (
     duplicate_group_ids,
     placement_reasons,
     read_schedule_records,
+    semester_schedules,
 )
 from app.schemas.workspace import WorkspaceChanges
 
@@ -193,10 +194,14 @@ def build_effective_input(
 
     _set_group_statuses(groups, lessons, records, duplicates, set(changes.confirmed_group_ids))
 
-    courses = read_schedule_courses(files)
-    candidate_list = mapping_candidates(disciplines, courses, mappings)
+    # Курси лише чинних розкладів обраного семестру; зіставлення з курсом поза ними нічого не підтверджує
+    # й не ховає кандидатів (domain-model.md §3.3).
+    courses = read_schedule_courses(semester_schedules(semester, files))
+    present = {c.id for c in courses}
+    active_mappings = {d: [c for c in ids if c in present] for d, ids in mappings.items()}
+    candidate_list = mapping_candidates(disciplines, courses, active_mappings)
     candidates = {c.discipline_id for c in candidate_list}
-    mapped = {discipline_id for discipline_id, course_ids in mappings.items() if course_ids}
+    mapped = {discipline_id for discipline_id, course_ids in active_mappings.items() if course_ids}
     no_classes = set(changes.no_scheduled_classes_discipline_ids)
     for d in disciplines:
         own_groups = [g for g in groups if g.discipline_id == d.id]
@@ -316,6 +321,10 @@ def _set_group_statuses(
     # Нерозв'язаний запис із невідомою належністю може бути обов'язковим для будь-якої групи дисципліни,
     # тож повноту її груп підтвердити не можна (НП-2, domain-model.md §5.1).
     blocked_disciplines = {r.discipline_id for r in records.unresolved if r.discipline_id is not None}
+    # Запис без курсу може належати будь-якій зіставленій дисципліні свого файлу (AGENTS.md §6).
+    for r in records.unresolved:
+        if r.discipline_id is None:
+            blocked_disciplines |= records.discipline_ids_by_file.get(r.file_id, set())
     blocked_disciplines |= {x.discipline_id for x in records.lessons if not _membership_known(x)}
     blocked_groups = {g for r in records.unresolved for g in r.group_ids}
     for g in groups:

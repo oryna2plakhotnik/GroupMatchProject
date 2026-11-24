@@ -70,11 +70,25 @@ class ScheduleRecords:
     unresolved: list[UnresolvedRecord] = field(default_factory=list)
     # Дисципліни, які мають записи з розкладу з невідомим семестром (issue `PERIOD_UNCONFIRMED`).
     period_unconfirmed_discipline_ids: set[str] = field(default_factory=set)
+    # Зіставлені дисципліни, що мають записи в кожному файлі: запис без курсу може належати будь-якій із них.
+    discipline_ids_by_file: dict[str, set[str]] = field(default_factory=dict)
 
 
 def confirmed_mappings(mappings: "Sequence[WorkspaceMapping]") -> dict[str, list[str]]:
     """Підтверджені зіставлення `{disciplineId: [courseRecordId]}` з `WorkspaceChanges.mappings` (data-model.md §7)."""
     return {m.discipline_id: list(m.course_record_ids) for m in mappings}
+
+
+def semester_schedules(semester: str, files: "Sequence[SourceFile]") -> "list[SourceFile]":
+    """Чинні розклади обраного семестру й розклади з невідомим семестром (data-model.md §8 п. 2), у порядку входу."""
+    return [
+        f
+        for f in files
+        if f.source_type == "SCHEDULE"
+        and f.status in ACTIVE_SCHEDULE_STATUSES
+        and f.payload is not None
+        and f.payload["periodEvidence"]["semester"] in (semester, None)
+    ]
 
 
 def read_schedule_records(
@@ -91,14 +105,12 @@ def read_schedule_records(
         for course_id in course_ids
     }
     result = ScheduleRecords()
-    for file in files:
-        if file.source_type != "SCHEDULE" or file.status not in ACTIVE_SCHEDULE_STATUSES or file.payload is None:
-            continue
+    for file in semester_schedules(semester, files):
         payload = file.payload
-        file_semester = payload["periodEvidence"]["semester"]
-        if file_semester not in (semester, None):
-            continue  # розклад іншого семестру (data-model.md §8 п. 2)
-        period_confirmed = file_semester == semester
+        if payload is None:  # semester_schedules їх уже відкинув; перевірка для типів
+            continue
+        period_confirmed = payload["periodEvidence"]["semester"] == semester
+        file_disciplines = result.discipline_ids_by_file.setdefault(file.id, set())
 
         group_ids: set[str] = set()
         for record in payload["groups"]:
@@ -106,6 +118,7 @@ def read_schedule_records(
             if discipline_id is None:
                 continue
             group_ids.add(record["id"])
+            file_disciplines.add(discipline_id)
             result.groups.append(
                 ImportedGroup(
                     record["id"], discipline_id, record["name"], file.id, file.generation, record["sourceLocation"]
@@ -118,6 +131,7 @@ def read_schedule_records(
             discipline_id = course_discipline.get(record["courseId"])
             if discipline_id is None:
                 continue
+            file_disciplines.add(discipline_id)
             result.lessons.append(
                 ImportedLesson(
                     id=record["id"],
