@@ -50,7 +50,17 @@ def period_dto(row: SessionRow, effective_week_count: int) -> PeriodDTO:
     return PeriodDTO(semester=row.semester, week_count=row.week_count, effective_week_count=effective_week_count)
 
 
-def file_dto(f: SourceFileRow) -> FileDTO:
+def _period_confirmed(f: SourceFileRow, session_semester: str) -> bool:
+    """ІНП охоплює навчальний рік і підтвердження періоду не потребує (api.md §5). Розклад підтверджений, якщо
+    семестр у його шапці відомий і збігається із семестром сесії (розбіжність відхиляється як FILE_PERIOD_MISMATCH)."""
+    if f.source_type == "INP":
+        return True
+    if f.status == "FAILED" or f.payload is None:
+        return False
+    return bool(f.payload["periodEvidence"]["semester"] == session_semester)
+
+
+def file_dto(f: SourceFileRow, session_semester: str) -> FileDTO:
     return FileDTO(
         id=str(f.id),
         filename=f.filename,
@@ -58,8 +68,7 @@ def file_dto(f: SourceFileRow) -> FileDTO:
         format=f.format,  # type: ignore[arg-type]
         generation=f.generation,
         status=f.status,  # type: ignore[arg-type]
-        # ІНП охоплює навчальний рік і підтвердження періоду не потребує (api.md §5).
-        period_confirmed=f.source_type == "INP",
+        period_confirmed=_period_confirmed(f, session_semester),
         warnings=[WarningDTO.model_validate(w) for w in f.warnings],
         error=ErrorObject.model_validate(f.error) if f.error else None,
     )
@@ -86,7 +95,7 @@ def input_dto(row: SessionRow, loaded: LoadedInput) -> InputDTO:
         period=period_dto(row, e.effective_week_count),
         plan_list_confirmed=loaded.changes.plan_list_confirmed,
         readiness=e.readiness,  # type: ignore[arg-type]
-        files=[file_dto(f) for f in loaded.files],
+        files=[file_dto(f, row.semester) for f in loaded.files],
         disciplines=[
             DisciplineDTO(
                 id=d.id,

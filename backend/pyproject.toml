@@ -11,14 +11,14 @@ dependencies = [
   "psycopg[binary]>=3.2,<4",
   "pydantic-settings>=2.4,<3",
   "pdfplumber>=0.11,<1",
-  "openpyxl>=3.1,<4",
   "python-docx>=1.1,<2",
   "defusedxml>=0.7,<1",
   "python-multipart>=0.0.18,<0.1",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.6", "mypy>=1.11"]
+# openpyxl лише будує XLSX у тестах і звіряє з ним власний читач: парсер розкладів його не імпортує.
+dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.6", "mypy>=1.11", "openpyxl>=3.1,<4"]
 
 [tool.setuptools.packages.find]
 include = ["app*"]
@@ -42,6 +42,8 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 "app/api/**" = ["B008"]
 # Тести епіка зафіксовані до реалізації й не редагуються (AGENTS.md §7): автовиправлення стилю в них не застосовуємо.
 "tests/**" = ["UP017"]
+# Тести парсера XLSX (4.0) зафіксовані з іншим порядком імпортів (app.* — first-party); перевірку I001 для них вимкнено.
+"tests/test_parser_schedule_xlsx*.py" = ["I001"]
 
 [tool.mypy]
 files = ["app"]

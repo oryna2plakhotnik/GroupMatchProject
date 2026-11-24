@@ -96,17 +96,6 @@ def test_two_inp_in_one_manifest_are_rejected(new_session, db):
     assert _file_rows(db, s.id) == []
 
 
-def test_schedule_in_manifest_is_rejected(new_session, db):
-    s = new_session()
-    r = s.upload([("SCHEDULE", "schedule.xlsx", b"PK\x03\x04")])
-    assert r.status_code == 422
-    error = r.json()["error"]
-    assert error["code"] == "VALIDATION_FAILED"
-    assert any(d["code"] == "INCONSISTENT_VALUE" for d in error["details"])
-    assert _file_rows(db, s.id) == []
-    assert s.get("/session").json()["meta"]["inputRevision"] == 0
-
-
 @pytest.mark.parametrize(
     ("filename", "content", "code"),
     [

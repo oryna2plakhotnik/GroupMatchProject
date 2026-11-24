@@ -1,4 +1,4 @@
-"""Файли ІНП: multipart читається тут, правила обробки — у services.files (api.md §5)."""
+"""Файли ІНП і розкладів: multipart читається тут, правила обробки — у services.files (api.md §5)."""
 
 import hashlib
 from collections.abc import AsyncGenerator
@@ -102,7 +102,7 @@ async def _read_multipart(request: Request) -> tuple[dict[str, str], dict[str, f
 @router.post(
     "/files",
     response_model=Envelope[FilesUploadedDTO],
-    summary="Додавання файлів (у першому епіку — лише ІНП)",
+    summary="Додавання файлів (ІНП і розклади)",
     openapi_extra=_MULTIPART_BODY,
 )
 async def upload_files(
@@ -122,7 +122,7 @@ async def upload_files(
 @router.put(
     "/files/{file_id}",
     response_model=Envelope[FileReplacedDTO],
-    summary="Заміна файлу (у першому епіку — лише ІНП у стані FAILED)",
+    summary="Заміна файлу в стані FAILED (ІНП або розклад)",
     openapi_extra=_MULTIPART_BODY,
 )
 async def replace_file(

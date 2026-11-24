@@ -1,14 +1,216 @@
 """Ядро аналізу сумісності (Епік 3). Чисті функції без БД, сервісів і HTTP (Епік 3 §6.2).
 
 Сигнатуру вхідної точки зафіксовано в 3.1, щоб тести 3.2 писалися до реалізації.
-Реалізацію додають частини 3.3 (`calendarOverlaps`), 3.4 (категоризація) і 3.5 (П-1, неминучість, таймаут).
+Тут зведено частину 3.4: область перевірки, пошук спільного рішення, допустимість груп і категорії.
+Ще не зведено: `calendarOverlaps` (3.3), П-1 за відсутності спільного рішення, `isInevitable` і повний результат
+таймауту (3.5); остаточне зведення `analyze` — 3.8 (docs/epics/03-analysis.md §2, §10).
 """
 
+from app.domain.analysis.categories import categorize
 from app.domain.analysis.model import AnalysisResult, AnalysisSnapshot, Deadline
-from app.schemas.analysis import AnalysisScopeKind
+from app.domain.analysis.scope import Scope, build_scope
+from app.domain.analysis.search import DeadlineExceeded, SelectionSearch
+from app.schemas.analysis import (
+    AnalysisScopeKind,
+    Compatibility,
+    DisciplineAnalysis,
+    GroupAnalysis,
+    ReferenceSelectionItem,
+    ResultWarning,
+)
 
 __all__ = ["AnalysisResult", "AnalysisSnapshot", "Deadline", "analyze"]
 
 
 def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Deadline) -> AnalysisResult:
-    raise NotImplementedError("Ядро аналізу реалізують частини 3.3–3.5 Епіку 3 (docs/epics/03-analysis.md §2).")
+    # `scope` (FULL / VERIFIED_SUBSET) обирає студент, а відмову INPUT_INCOMPLETE для FULL за неповних даних
+    # перевіряє сервіс до виклику ядра (3.6, api.md §7). Ядро однаково будує область перевірки з даних знімка:
+    # у межі висновку потрапляють лише повні підтверджені групи, тож параметр на обчислення не впливає.
+    del scope
+    area = build_scope(snapshot)
+    group_discipline = {g.id: g.discipline_id for g in snapshot.groups}
+    found_groups: dict[str, int] = {}
+    for group in snapshot.groups:
+        found_groups[group.discipline_id] = found_groups.get(group.discipline_id, 0) + 1
+
+    search: SelectionSearch | None = None
+    try:
+        search = SelectionSearch(snapshot, area, deadline)
+        reference = search.classify_groups()
+        if reference is None:
+            raise NotImplementedError("Локальний розбір П-1 за відсутності спільного рішення — частина 3.5 (#97).")
+        categorization = categorize(search, area, reference, group_discipline, found_groups)
+    except DeadlineExceeded:
+        return _timed_out(snapshot, area, search, group_discipline, found_groups)
+
+    groups = dict(categorization.group_categories)
+    groups.update(_outside_search(snapshot, area))
+    disciplines = categorization.discipline_analysis + _not_classified(snapshot, area, found_groups)
+
+    warnings = _common_warnings(area, group_discipline)
+    singles = sorted({g.discipline_id for g in groups.values() if g.replacement_type == "SINGLE"})
+    if len(singles) >= 2:
+        warnings.append(
+            ResultWarning(
+                code="SINGLE_REPLACEMENTS_NOT_COMPOSABLE",
+                discipline_ids=singles,
+                message="Окремі заміни різних дисциплін перевірено поодинці; разом вони можуть бути несумісні.",
+            )
+        )
+    return AnalysisResult(
+        outcome="COMPATIBLE_SELECTION_FOUND",
+        coverage=area.coverage,
+        classification_complete=True,
+        timed_out=False,
+        scope=area.dto(),
+        discipline_analysis=sorted(disciplines, key=lambda d: d.discipline_id),
+        group_categories=[groups[g] for g in sorted(groups)],
+        linked_packages=categorization.linked_packages,
+        calendar_overlaps=[],
+        overlap_overview_complete=False,
+        warnings=_sorted_warnings(warnings),
+        reference_selection=categorization.reference_selection + _reference_without_choice(area),
+    )
+
+
+def _outside_search(snapshot: AnalysisSnapshot, area: Scope) -> dict[str, GroupAnalysis]:
+    """Групи поза пошуком: неповні — UNCHECKED; групи дисциплін без вибору групи не перевірялися."""
+    unchecked = set(area.unchecked_groups)
+    no_choice = set(area.no_choice)
+    result: dict[str, GroupAnalysis] = {}
+    for group in snapshot.groups:
+        compatibility: Compatibility
+        if group.id in unchecked:
+            compatibility = "UNCHECKED"
+        elif group.discipline_id in no_choice:
+            compatibility = "UNDETERMINED"
+        else:
+            continue
+        result[group.id] = GroupAnalysis(
+            group_id=group.id,
+            discipline_id=group.discipline_id,
+            compatibility=compatibility,
+            replacement_type=None,
+            single_replacement=None,
+            package_ids=[],
+        )
+    return result
+
+
+def _not_classified(snapshot: AnalysisSnapshot, area: Scope, found: dict[str, int]) -> list[DisciplineAnalysis]:
+    """Дисципліни без вибору групи (NO_GROUP_CHOICE) і невраховані (UNVERIFIED) — без категорії."""
+    result = []
+    for discipline in area.no_choice:
+        result.append(
+            DisciplineAnalysis(
+                discipline_id=discipline,
+                classification_mode="NONE",
+                category=None,
+                qualification="NO_GROUP_CHOICE",
+                found_group_count=found.get(discipline, 0),
+                admissible_group_count=None,
+                explanation="Планових занять немає (підтверджено студентом), вибір групи не потрібен.",
+            )
+        )
+    for discipline in area.unaccounted:
+        result.append(
+            DisciplineAnalysis(
+                discipline_id=discipline,
+                classification_mode="NONE",
+                category=None,
+                qualification="UNVERIFIED",
+                found_group_count=found.get(discipline, 0),
+                admissible_group_count=None,
+                explanation="Немає жодної повної підтвердженої групи: дисципліну не враховано в перевірці.",
+            )
+        )
+    return result
+
+
+def _reference_without_choice(area: Scope) -> list[ReferenceSelectionItem]:
+    return [
+        ReferenceSelectionItem(discipline_id=d, group_id=None, reason="NO_SCHEDULED_CLASSES") for d in area.no_choice
+    ] + [ReferenceSelectionItem(discipline_id=d, group_id=None, reason="UNACCOUNTED") for d in area.unaccounted]
+
+
+def _common_warnings(area: Scope, group_discipline: dict[str, str]) -> list[ResultWarning]:
+    warnings = []
+    if area.coverage == "PARTIAL":
+        warnings.append(
+            ResultWarning(
+                code="PARTIAL_DATA",
+                discipline_ids=area.partial_data_discipline_ids(group_discipline),
+                message="Дані неповні: висновки стосуються лише перевіреної частини.",
+            )
+        )
+    # calendarOverlaps (3.3) ще не зведено: відсутність пари не доводить відсутності перетину.
+    warnings.append(
+        ResultWarning(
+            code="OVERLAP_OVERVIEW_NOT_FINISHED",
+            discipline_ids=[],
+            message="Перевірку календарних перетинів не завершено.",
+        )
+    )
+    return warnings
+
+
+def _sorted_warnings(warnings: list[ResultWarning]) -> list[ResultWarning]:
+    return sorted(warnings, key=lambda w: w.code)
+
+
+def _timed_out(
+    snapshot: AnalysisSnapshot,
+    area: Scope,
+    search: SelectionSearch | None,
+    group_discipline: dict[str, str],
+    found: dict[str, int],
+) -> AnalysisResult:
+    """Бюджет вичерпано: публікуються лише доведені знахідки (api.md §8 «TIMED_OUT»). Повний варіант — 3.5."""
+    # search = None, якщо бюджет вичерпано ще під час підготовки пошуку: доведених знахідок тоді немає.
+    found_any = search.found_any if search is not None else False
+    feasible = search.feasible if search is not None else set()
+    # NOT_FEASIBLE публікується лише за доведеного існування спільного рішення.
+    not_feasible = search.not_feasible if search is not None and found_any else set()
+    groups: dict[str, GroupAnalysis] = _outside_search(snapshot, area)
+    for discipline in area.included:
+        for group in area.complete_groups[discipline]:
+            compatibility: Compatibility
+            if group in feasible:
+                compatibility = "FEASIBLE"
+            elif group in not_feasible:
+                compatibility = "NOT_FEASIBLE"
+            else:
+                compatibility = "UNDETERMINED"
+            groups[group] = GroupAnalysis(
+                group_id=group,
+                discipline_id=discipline,
+                compatibility=compatibility,
+                replacement_type=None,
+                single_replacement=None,
+                package_ids=[],
+            )
+    disciplines = [
+        DisciplineAnalysis(
+            discipline_id=d,
+            classification_mode="NONE",
+            category=None,
+            qualification="NOT_FINISHED",
+            found_group_count=found.get(d, 0),
+            admissible_group_count=None,
+            explanation="Перевірку не завершено в межах часу обчислення.",
+        )
+        for d in area.included
+    ] + _not_classified(snapshot, area, found)
+    warnings = _common_warnings(area, group_discipline)
+    warnings.append(ResultWarning(code="TIME_LIMIT", discipline_ids=[], message="Час обчислення вичерпано."))
+    return AnalysisResult(
+        outcome="COMPATIBLE_SELECTION_FOUND" if found_any else "UNDETERMINED",
+        coverage=area.coverage,
+        classification_complete=False,
+        timed_out=True,
+        scope=area.dto(),
+        discipline_analysis=sorted(disciplines, key=lambda d: d.discipline_id),
+        group_categories=[groups[g] for g in sorted(groups)],
+        overlap_overview_complete=False,
+        warnings=_sorted_warnings(warnings),
+    )
