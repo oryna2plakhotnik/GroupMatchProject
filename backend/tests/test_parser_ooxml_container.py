@@ -531,3 +531,13 @@ def test_scan_has_a_wall_clock_budget(monkeypatch, workbook_is_never_loaded):
     """Страхівка від повільного парсера на сервері з іншою libexpat: перевірка не триває довше за бюджет."""
     monkeypatch.setattr(schedule_ooxml_container, "MAX_SCAN_SECONDS", -1.0)
     assert rejected(build_xlsx([row()])) == "IMPORT_LIMIT_EXCEEDED"
+
+
+def test_sheet_data_under_another_root_element_is_counted_like_a_sheet(workbook_is_never_loaded):
+    """`openpyxl` шукає `sheetData`, а не корінь `worksheet`: частина з іншим коренем не оминає ні сітку, ні кількість
+    аркушів (власна перевірка після третього рев'ю)."""
+    far = sheet_with_one_empty_cell(f"{column_letters(MAX_SHEET_COLUMNS)}{MAX_SHEET_ROWS}").replace(
+        b"worksheet", b"foo"
+    )
+    parts = {f"xl/decoy{n}.xml": far for n in range(MAX_SHEETS)}
+    assert rejected(with_parts(build_xlsx([row()]), parts)) == "IMPORT_LIMIT_EXCEEDED"
