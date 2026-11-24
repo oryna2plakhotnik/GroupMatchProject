@@ -12,7 +12,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from app.domain.effective import SourceFile
 
-# Чинні розклади — ті самі статуси, що й `effective.ACTIVE_FILE_STATUSES` (FAILED payload не має).
+# Чинні розклади — ті самі статуси, що й `effective.ACTIVE_FILE_STATUSES` (FAILED payload не має). Це дубль, щоб не було
+# циклу імпортів: змінюючи один перелік, змінюйте й другий.
 ACTIVE_SCHEDULE_STATUSES = ("PROCESSED", "PROCESSED_WITH_WARNINGS")
 
 
