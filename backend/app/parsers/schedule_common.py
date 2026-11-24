@@ -10,7 +10,7 @@
 
 import re
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -19,7 +19,9 @@ MAX_WEEK = 30
 
 DAY_PREFIXES = (("пон", 1), ("вів", 2), ("сер", 3), ("чет", 4), ("пят", 5), ("суб", 6), ("нед", 7))
 _APOSTROPHES = "'’ʼ`"
-_DASHES = "-–—−"
+# Тире, які Word і веб підставляють замість дефіса: U+2010 і U+2011 (нерозривний дефіс), цифрове U+2012, en/em U+2013,
+# U+2014, горизонтальна лінія U+2015, мінус U+2212, мале U+FE63 і повноширинне U+FF0D. Нерозпізнане тире — втрата даних.
+_DASHES = "-\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe63\uff0d"
 
 # Колонки шаблону: ключ → початок нормалізованого заголовка (data-model.md §6.3.1).
 _HEADER_PREFIXES = (
@@ -430,7 +432,9 @@ def build_schedule(
     return payload, warnings
 
 
-def _drop_contradictory_lectures(lessons: dict[tuple[Any, ...], dict[str, Any]], add_unresolved: Any) -> None:
+def _drop_contradictory_lectures(
+    lessons: dict[tuple[Any, ...], dict[str, Any]], add_unresolved: Callable[[str | None, str, str, str], None]
+) -> None:
     """Два різні рядки лекції одного слота без чергування тижнів не стають заняттями: обидва — прогалина (§6.3.1)."""
     slots: dict[tuple[Any, ...], list[tuple[Any, ...]]] = {}
     for key, lesson in lessons.items():
