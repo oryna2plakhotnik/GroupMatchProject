@@ -2,15 +2,14 @@ import { Link, Navigate } from "react-router-dom";
 import ErrorNote from "../components/ErrorNote";
 import InpUpload from "../components/InpUpload";
 import PrivacyNote from "../components/PrivacyNote";
+import ScheduleUpload from "../components/ScheduleUpload";
 import { isInpReady } from "../lib/status";
 import { useInput } from "../lib/useInput";
 import Button, { buttonClass } from "../ui/Button";
-import Card from "../ui/Card";
-import Chip from "../ui/Chip";
 import Icon from "../ui/Icon";
 import Stepper from "../ui/Stepper";
 
-/** Крок 1: додавання даних. Зараз лише ІНП (US-04, US-05.1); розклади — заглушка. */
+/** Крок 1: додавання даних — ІНП і розклади (US-04, US-05.1). Перехід до перевірки залежить лише від ІНП (US-05.2). */
 export default function AddDataPage() {
   const { sessionId, input, refresh } = useInput();
 
@@ -35,13 +34,7 @@ export default function AddDataPage() {
 
       <InpUpload file={inpFile} revision={meta.inputRevision} onChanged={refresh} />
 
-      <Card dashed className="space-y-2">
-        <div className="flex items-center gap-3">
-          <h2 className="text-h3 text-neu-fg">Розклади (XLSX, DOCX)</h2>
-          <Chip tone="neu">Заглушка</Chip>
-        </div>
-        <p className="text-small text-muted">Додавання розкладів і зіставлення з ІНП з’являться в наступній версії.</p>
-      </Card>
+      <ScheduleUpload files={data.files} revision={meta.inputRevision} inpReady={ready} onChanged={refresh} />
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-5">
         <p className="text-small text-muted">
