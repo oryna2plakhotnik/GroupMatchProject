@@ -526,3 +526,47 @@ def test_replace_processed_files_messages_name_the_source(session_with_inp, new_
     r = s.replace(file["id"], "b.xlsx", other_schedule(), expected_generation=1)
     assert r.status_code == 422
     assert r.json()["error"]["message"] == "Заміна опрацьованого розкладу поки не підтримується."
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Заміна FAILED-розкладу вмістом, який уже є серед розкладів сесії (ШІ-рев'ю PR #138, зауваження 1;
+# Епік 4 §14 п. 7; рішення Т1, 24.11): як і POST, PUT не створює двох однакових джерел.
+# ---------------------------------------------------------------------------------------------------------------
+
+
+def assert_already_present(response) -> None:
+    assert response.status_code == 422, response.text
+    error = response.json()["error"]
+    assert error["code"] == "VALIDATION_FAILED"
+    assert error["message"] == "Цей файл уже додано."
+    assert [(d["path"], d["code"]) for d in error["details"]] == [("/file", "INCONSISTENT_VALUE")]
+
+
+def test_replace_with_content_of_another_schedule_is_rejected(new_session, db):
+    s = new_session("SPRING")
+    items(s.upload([("SCHEDULE", "a.xlsx", SCHEDULE)]))
+    failed = failed_schedule(s)
+    before = revision(s)
+    assert_already_present(s.replace(failed["id"], "b.xlsx", SCHEDULE, expected_generation=1))
+    stored = schedule_rows(db, s.id)
+    assert [(r_["status"], r_["generation"]) for r_ in stored] == [("PROCESSED", 1), ("FAILED", 1)]
+    assert revision(s) == before
+
+
+def test_replace_with_content_of_a_failed_schedule_is_rejected_before_the_total_limit(new_session, db):
+    """Файл, що став FAILED через сумарний ліміт, теж учасник перевірки дубля (як у `known` для POST)."""
+    s = new_session("SPRING")
+    items(s.upload([("SCHEDULE", "a.xlsx", many_groups_schedule("А", 3000))]))
+    over_limit = items(s.upload([("SCHEDULE", "b.xlsx", many_groups_schedule("Б", 3000))]))[0]["file"]
+    assert over_limit["status"] == "FAILED"
+    failed = failed_schedule(s)
+    assert_already_present(s.replace(failed["id"], "c.xlsx", many_groups_schedule("Б", 3000), expected_generation=1))
+    assert [r_["status"] for r_ in schedule_rows(db, s.id)] == ["PROCESSED", "FAILED", "FAILED"]
+
+
+def test_replace_with_content_added_in_another_session_is_allowed(new_session):
+    other, s = new_session("SPRING"), new_session("SPRING")
+    items(other.upload([("SCHEDULE", "a.xlsx", SCHEDULE)]))
+    failed = failed_schedule(s)
+    r = s.replace(failed["id"], "a.xlsx", SCHEDULE, expected_generation=1)
+    assert r.status_code == 200, r.text
