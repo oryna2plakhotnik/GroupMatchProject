@@ -11,9 +11,9 @@
 - порядок: файли як на вході, у файлі — як у знімку.
 """
 import pytest
-from app.domain.schedule_courses import ScheduleCourse, read_schedule_courses
 
 from app.domain.effective import SourceFile
+from app.domain.schedule_courses import ScheduleCourse, read_schedule_courses
 
 
 def payload(*courses: tuple[str, str, str]) -> dict:

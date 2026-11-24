@@ -17,6 +17,7 @@
 from collections import namedtuple
 
 import pytest
+
 from app.domain.matching import MappingCandidate, mapping_candidates, match_kind, normalize_title
 from app.domain.schedule_courses import ScheduleCourse
 
