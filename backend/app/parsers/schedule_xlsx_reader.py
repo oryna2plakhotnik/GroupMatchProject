@@ -38,6 +38,7 @@ MAX_MERGED_CELLS = 100_000  # площа всіх діапазонів об'єд
 # Реальні клітинки — десятки знаків, але зафіксовані тести hardening вимагають обробки клітинки з 24 000 знаків, тож
 # ліміт на клітинку 32 768; від повторних посилань на довгий спільний рядок захищає бюджет усього тексту книги.
 MAX_CELL_TEXT_CHARS = 32_768
+MAX_NUMBER_CHARS = 30  # довше число лишається текстом
 MAX_BOOK_TEXT_CHARS = 4_000_000  # сума довжин усіх значень-рядків, кожне посилання на спільний рядок враховується
 
 WORKBOOK_PART = "xl/workbook.xml"
@@ -77,26 +78,42 @@ def _column_number(letters: str) -> int:
 
 
 def _parse_ref(ref: str) -> tuple[int, int] | None:
-    """(колонка, рядок) за адресою клітинки; задовга адреса — за межами; адреса без розбору — None."""
+    """(колонка, рядок) за адресою клітинки; задовга адреса — за межами; адреса без розбору чи з рядком 0 — None.
+
+    Рядки нумеруються з 1, тож `A0` — не адреса. Адреса довша за `_MAX_REF_CHARS` (навіть `A` і самі нулі)
+    вважається «за межами» — теж `ScheduleParseError`, а не `IndexError`.
+    """
     if len(ref) > _MAX_REF_CHARS:
         return _OUT_OF_BOUNDS
     match = _CELL_REF_RE.fullmatch(ref)
-    return (_column_number(match.group(1)), int(match.group(2))) if match else None
+    if match is None:
+        return None
+    row = int(match.group(2))
+    return (_column_number(match.group(1)), row) if row >= 1 else None
 
 
 def _row_number(ref: str | None, previous: int) -> int:
     if ref is None:
         return previous + 1
     if ref.isascii() and ref.isdigit():
-        return int(ref) if len(ref) <= 9 else MAX_SHEET_ROWS + 1
+        digits = ref.lstrip("0")  # довжину міряємо без провідних нулів: `0000000000` — це рядок 0, а не «задовгий»
+        if not digits:
+            raise open_failed()  # рядки нумеруються з 1
+        return int(digits) if len(digits) <= 9 else MAX_SHEET_ROWS + 1
     return previous + 1
 
 
 def _number(text: str) -> Any:
-    """Число за правилами `openpyxl`: ціле без `.`/`e`, інакше дробове; нерозпізнане лишається текстом."""
+    """Число за правилами `openpyxl`: ціле без `.`/`e`, інакше дробове; нерозпізнане лишається текстом.
+
+    Довше за `MAX_NUMBER_CHARS` знаків — текст: реальні числа в шаблоні короткі, а `int()` на тисячах цифр
+    впирається в ліміт Python (`ValueError`), який не має маскуватися під помилку відкриття файлу.
+    """
     stripped = text.strip()
     if not stripped:
         return None
+    if len(stripped) > MAX_NUMBER_CHARS:
+        return text
     if _INT_RE.fullmatch(stripped):
         return int(stripped)
     if _FLOAT_RE.fullmatch(stripped):
@@ -275,6 +292,8 @@ class _SheetHandler:
         last_col, last_row = _column_number(match.group(3)), int(match.group(4))
         top, bottom = sorted((first_row, last_row))
         left, right = sorted((first_col, last_col))
+        if top < 1:  # рядки нумеруються з 1: діапазон з рядком 0 далі дав би `grid[-1]`
+            raise ScheduleParseError("FILE_PARSE_FAILED", reason="INVALID_MERGE")
         self._book.merged_area += (bottom - top + 1) * (right - left + 1)
         if self._book.merged_area > MAX_MERGED_CELLS:
             raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="MERGED_RANGE_TOO_LARGE")
@@ -349,12 +368,22 @@ def _resolve(names: set[str], target: str) -> str | None:
 def iter_sheets(content: bytes) -> Iterator[SheetData]:
     """Аркуші книги в її порядку; кожен читається, коли його запитали. Кидає `ScheduleParseError`.
 
-    Аркуш — запис `<sheet>`, зв'язок якого має тип `worksheet`. Однакова частина двічі, незнайдена частина чи
-    зв'язок — помилка файлу. Інші частини пакета не відкриваються.
+    Аркуш — запис `<sheet>`, зв'язок якого має тип `worksheet`. Кожна частина пакета відкривається не більше одного
+    разу: `workbook.xml`, його зв'язки, `sharedStrings` і кожен аркуш — різні частини, а зв'язок на вже відкриту
+    (аркуш чи `sharedStrings` з `Target="workbook.xml"`, один файл для двох аркушів) — помилка файлу. Незнайдена
+    частина чи зв'язок — теж. Інші частини пакета не відкриваються.
     """
     with open_package(content, WORKBOOK_PART) as archive:
         budget = Budget()
         names = set(archive.namelist())
+        opened = {WORKBOOK_PART, WORKBOOK_RELS_PART}
+
+        def claim(part: str | None) -> str:
+            if part is None or part in opened:
+                raise open_failed()  # частина двічі: так розбір множиться, тож один файл не має двох близнюків
+            opened.add(part)
+            return part
+
         workbook = _WorkbookHandler()
         read_xml_part(archive, WORKBOOK_PART, workbook, budget)
         relationships = _RelationshipsHandler()
@@ -368,17 +397,12 @@ def iter_sheets(content: bytes) -> Iterator[SheetData]:
             kind, target, mode = relationship
             if mode == "External" or not kind.endswith("/worksheet"):
                 continue  # листок діаграми й інше не є аркушем із клітинками
-            part = _resolve(names, target)
-            if part is None or part in sheet_parts:
-                raise open_failed()  # частина двічі: так розбір множиться, тож один файл не має двох аркушів-близнюків
-            sheet_parts.append(part)
+            sheet_parts.append(claim(_resolve(names, target)))
 
         shared: list[str | _TooLong] = []
         for kind, target, mode in relationships.items.values():
             if kind.endswith("/sharedStrings") and mode != "External":
-                part = _resolve(names, target)
-                if part is None:
-                    raise open_failed()
+                part = claim(_resolve(names, target))
                 strings = _SharedStringsHandler()
                 read_xml_part(archive, part, strings, budget, large=True)
                 shared = strings.items
