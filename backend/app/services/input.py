@@ -18,6 +18,7 @@ from app.schemas.input import (
     InputIssue,
     LessonDTO,
     MappingCandidateDTO,
+    MappingDTO,
     ProvenanceDTO,
     ProvenanceSourceDTO,
     ScheduleCourseDTO,
@@ -145,9 +146,11 @@ def input_dto(row: SessionRow, loaded: LoadedInput) -> InputDTO:
             )
             for x in e.lessons
         ],
-        # `mappings` і `PUT …/mapping` додає частина B4b; кандидат лише пропонує відповідник
+        # Підтверджені зіставлення лише з чинних розкладів (domain/effective.py); кандидат лише пропонує відповідник
         # і нічого не підтверджує (НП-8).
-        mappings=[],
+        mappings=[
+            MappingDTO(discipline_id=m.discipline_id, course_record_ids=list(m.course_record_ids)) for m in e.mappings
+        ],
         schedule_courses=[
             ScheduleCourseDTO(id=c.id, file_id=c.file_id, name=c.name, location=c.location) for c in e.schedule_courses
         ],
