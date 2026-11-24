@@ -897,3 +897,83 @@ def test_ordinary_files_are_not_affected():
     assert len(payload["lessons"]) == 2
     with pytest.raises(ScheduleParseError):
         parse_schedule_xlsx(b"PK\x03\x04 not a zip")
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Шосте ШІ-рев'ю PR #137: рядок 0 (Б1), кожна частина один раз (З1), довге число (З2)
+# ---------------------------------------------------------------------------------------------------------------
+
+FILE_OPEN_FAILED = ("FILE_PARSE_FAILED", "FILE_OPEN_FAILED")
+
+
+@pytest.mark.parametrize("ref", ["A0", "A00", "a0", "$A$0", "B000"])
+def test_valued_cell_in_row_zero_is_a_file_error(ref):
+    """Рядки нумеруються з 1: адреса з рядком 0 давала `grid[-1]` — `IndexError` або значення не в тому рядку."""
+    body = f'<row r="1">{cell(ref, None, "<v>5</v>")}</row>'
+    assert rejected_iter(package([sheet_xml(body)])) == FILE_OPEN_FAILED
+
+
+def test_cell_in_row_zero_is_not_moved_into_the_last_row():
+    body = f'<row r="2">{cell("A2", None, "<v>7</v>")}</row><row r="1">{cell("A0", None, "<v>5</v>")}</row>'
+    assert rejected_iter(package([sheet_xml(body)])) == FILE_OPEN_FAILED
+
+
+@pytest.mark.parametrize("number", ["0", "000", "0" * 10, "0" * 40])
+def test_row_number_zero_is_a_file_error(number):
+    body = f'<row r="{number}"><c t="inlineStr"><is><t>x</t></is></c></row>'
+    assert rejected_iter(package([sheet_xml(body)])) == FILE_OPEN_FAILED
+
+
+def test_empty_formatted_cell_in_row_zero_costs_nothing():
+    assert grid_of(package([sheet_xml('<row r="1"><c r="A0" s="0"/></row>')])) == []
+
+
+@pytest.mark.parametrize("ref", ["A0:A3", "A3:A0", "$A$0:B2", "B0:A0", "A00:A3"])
+def test_merge_range_with_row_zero_is_invalid(ref):
+    body = f'<mergeCells><mergeCell ref="{ref}"/></mergeCells>'
+    assert rejected_iter(package([sheet_xml("", body)])) == ("FILE_PARSE_FAILED", "INVALID_MERGE")
+
+
+@pytest.mark.parametrize("ref", ["A1", "a1", "$A$1"])
+def test_row_one_is_still_the_first_row(ref):
+    body = f'<row r="1">{cell(ref, None, "<v>5</v>")}</row>'
+    assert grid_of(package([sheet_xml(body)])) == [[5]]
+    merged = sheet_xml("", '<mergeCells><mergeCell ref="A1:A1"/></mergeCells>')
+    assert next(iter_sheets(package([merged]))).merges == [(1, 1, 1, 1)]
+
+
+def test_workbook_part_cannot_be_read_again_as_a_sheet():
+    """Кожна частина пакета відкривається один раз: `workbook.xml` як аркуш давав другий (і третій) розбір."""
+    rels = f'<Relationship Id="rId1" Type="{REL_NS}/worksheet" Target="workbook.xml"/>'
+    content = package([], entries='<sheet name="S" sheetId="1" r:id="rId1"/>', rels=rels)
+    assert rejected_iter(content) == FILE_OPEN_FAILED
+
+
+def test_workbook_part_cannot_be_read_again_as_shared_strings():
+    rels = (
+        f'<Relationship Id="rId1" Type="{REL_NS}/worksheet" Target="worksheets/sheet1.xml"/>'
+        f'<Relationship Id="rId2" Type="{REL_NS}/sharedStrings" Target="workbook.xml"/>'
+    )
+    assert rejected_iter(package([sheet_xml()], rels=rels)) == FILE_OPEN_FAILED
+
+
+def test_shared_strings_part_cannot_also_be_a_sheet():
+    rels = (
+        f'<Relationship Id="rId1" Type="{REL_NS}/worksheet" Target="worksheets/sheet1.xml"/>'
+        f'<Relationship Id="rId2" Type="{REL_NS}/sharedStrings" Target="worksheets/sheet1.xml"/>'
+    )
+    assert rejected_iter(package([sheet_xml()], rels=rels)) == FILE_OPEN_FAILED
+
+
+@pytest.mark.parametrize("digits", [31, 4300, 4301, 5000])
+def test_long_number_stays_text_whatever_the_python_digit_limit(digits):
+    """Довге число — текст за явним правилом читача, а не помилка відкриття через `int_max_str_digits`."""
+    text = "9" * digits
+    body = f'<row r="1">{cell("A1", None, f"<v>{text}</v>")}</row>'
+    assert grid_of(package([sheet_xml(body)])) == [[text]]
+
+
+def test_number_of_the_maximum_length_is_still_a_number():
+    text = "9" * 30
+    body = f'<row r="1">{cell("A1", None, f"<v>{text}</v>")}</row>'
+    assert grid_of(package([sheet_xml(body)])) == [[int(text)]]
