@@ -672,3 +672,64 @@ def test_lesson_of_unknown_type_has_unknown_membership_and_blocks_groups():
     x = by_id(effective.lessons)["x"]
     assert x.placement_status == "UNPLACED" and "UNRESOLVED_MEMBERSHIP" in x.placement_reasons
     assert all(g.status == "UNCHECKED_MISSING_DATA" for g in effective.groups)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Доповнення за рев'ю PR #145 (тести додано до виправлення)
+# ---------------------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("variant", ["failed", "other_semester"])
+def test_mapping_to_course_absent_from_active_files_of_semester_does_not_confirm(variant):
+    """domain-model.md §3.3: CONFIRMED — лише за зіставленням із курсом чинного розкладу обраного семестру."""
+    data = algebra_schedule(status="FAILED") if variant == "failed" else algebra_schedule(semester="AUTUMN")
+    effective = build([inp(ALGEBRA), data], mappings=[mapping(ALGEBRA, "c1")])
+    discipline = effective.discipline(f"d:{ALGEBRA}")
+    assert discipline.status == "NOT_FOUND_IN_SCHEDULE"
+    assert [i.discipline_id for i in issues_of(effective, "MISSING_SCHEDULE")] == [f"d:{ALGEBRA}"]
+    assert effective.mapping_candidates == [], "курс іншого семестру чи FAILED-файлу не пропонується"
+
+
+def test_stale_mapping_does_not_hide_candidates():
+    """Зіставлення з курсом, якого вже немає в чинних файлах, не підтверджує дисципліну й не ховає кандидатів."""
+    effective = build([inp(ALGEBRA), algebra_schedule()], mappings=[mapping(ALGEBRA, "gone")])
+    assert effective.discipline(f"d:{ALGEBRA}").status == "NEEDS_MATCHING_CONFIRMATION"
+    assert [c.discipline_id for c in effective.mapping_candidates] == [f"d:{ALGEBRA}"]
+    assert effective.groups == [] and effective.lessons == []
+
+
+def test_record_without_course_blocks_groups_of_mapped_disciplines_of_its_file():
+    """Запис без курсу може належати будь-якій зіставленій дисципліні свого файлу (AGENTS.md §6, НП-2)."""
+    first = algebra_schedule(unresolved=[unresolved("u1", None)])
+    second = schedule(
+        "f2", {"c2": "Геометрія"}, {"h1": ("c2", "1")}, [lesson("q1", "c2", groups=("h1",))]
+    )
+    effective = build(
+        [inp(ALGEBRA, "Геометрія"), first, second],
+        mappings=[mapping(ALGEBRA, "c1"), mapping("Геометрія", "c2")],
+        confirmedGroupIds=["g1", "g2", "h1"],
+    )
+    groups = by_id(effective.groups)
+    assert groups["g1"].status == groups["g2"].status == "UNCHECKED_MISSING_DATA"
+    assert effective.discipline(f"d:{ALGEBRA}").data_complete is False
+    assert groups["h1"].status == "COMPLETE", "запис іншого файлу групи цього файлу не блокує"
+    assert effective.discipline("d:Геометрія").data_complete is True
+
+
+def test_unplaced_reasons_follow_contract_order():
+    """Порядок причин — як у переліку `api.md` §3 CalendarPlacementDTO."""
+    record = no_weeks(lesson("x", "c1", groups=("g1",), day=None, time=(None, None)))
+    data = schedule("f1", {"c1": ALGEBRA}, {"g1": ("c1", "1")}, [record], semester=None)
+    [x] = build([inp(ALGEBRA), data], mappings=[mapping(ALGEBRA, "c1")]).lessons
+    assert x.placement_reasons == ["PERIOD_UNCONFIRMED", "MISSING_DAY", "MISSING_TIME", "MISSING_WEEKS"]
+
+
+def test_unplaced_lesson_with_known_weeks_extends_week_count():
+    """domain-model.md §2: max за всіма заняттями ефективного набору, зокрема нерозміщеними."""
+    data = schedule(
+        "f1", {"c1": ALGEBRA}, {"g1": ("c1", "1")}, [lesson("x", "c1", groups=("g1",), weeks=[18])], semester=None
+    )
+    effective = build([inp(ALGEBRA), data], mappings=[mapping(ALGEBRA, "c1")])
+    [x] = effective.lessons
+    assert x.placement_status == "UNPLACED"
+    assert effective.effective_week_count == 18

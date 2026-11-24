@@ -76,3 +76,42 @@ def test_input_returns_groups_and_lessons_of_mapped_course(new_session, db):
 def test_input_with_mapping_is_deterministic(new_session, db):
     s, _, _ = session_with_mapping(new_session, db)
     assert s.input() == s.input()
+
+
+def test_input_shows_unplaced_lessons_issues_and_unresolved_records(new_session, db):
+    """DTO для неповних даних: UNPLACED із причинами, issues і unresolvedRecords (api.md §3)."""
+    from test_parser_schedule_xlsx import build_xlsx, row
+
+    course = "Математична статистика, Тестенко А.Б."
+    content = build_xlsx(
+        [
+            row(course=course, group="1", weeks=None),
+            row(course=course, group="2", day="Вівторок"),
+            row(course=None, group="1", weeks="2-3", day="Середа"),
+        ]
+    )
+    s = new_session("SPRING")
+    r = s.upload([("INP", "inp.pdf", INP), ("SCHEDULE", "partial.xlsx", content)])
+    assert r.status_code == 200, r.text
+    data = s.input()
+    schedule_file = next(f for f in data["files"] if f["sourceType"] == "SCHEDULE")
+
+    [record] = data["unresolvedRecords"]
+    assert record["fileId"] == schedule_file["id"] and record["disciplineId"] is None
+    assert record["code"] == "UNRESOLVED_MEMBERSHIP" and record["groupIds"] == []
+    assert record["location"] and record["message"]
+    assert [i["recordId"] for i in data["issues"] if i["code"] == "UNRESOLVED_MEMBERSHIP"] == [record["id"]]
+
+    discipline = next(d for d in data["disciplines"] if d["name"] == DISCIPLINE)
+    [mapped_course] = [c for c in data["scheduleCourses"] if c["name"] == DISCIPLINE]
+    set_mappings(db, s.id, [{"disciplineId": discipline["id"], "courseRecordIds": [mapped_course["id"]]}])
+    data = s.input()
+
+    lessons = [x for x in data["lessons"] if x["disciplineId"] == discipline["id"]]
+    unplaced = [x for x in lessons if x["calendarPlacement"]["status"] == "UNPLACED"]
+    assert len(lessons) == 2 and len(unplaced) == 1
+    assert unplaced[0]["calendarPlacement"]["reasons"] == ["MISSING_WEEKS"]
+    assert unplaced[0]["weeks"] is None, "невідомі тижні не заповнюються"
+    group_ids = {g["id"] for g in data["groups"] if g["disciplineId"] == discipline["id"]}
+    incomplete = {i["groupId"] for i in data["issues"] if i["code"] == "INCOMPLETE_GROUP"}
+    assert group_ids <= incomplete
