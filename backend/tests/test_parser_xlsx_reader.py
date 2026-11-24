@@ -977,3 +977,21 @@ def test_number_of_the_maximum_length_is_still_a_number():
     text = "9" * 30
     body = f'<row r="1">{cell("A1", None, f"<v>{text}</v>")}</row>'
     assert grid_of(package([sheet_xml(body)])) == [[int(text)]]
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Сьоме ШІ-рев'ю PR #137: адреса лише з ASCII-цифрами (`\d` приймав і арабсько-індійські)
+# ---------------------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("ref", ["A٣", "A١٠", "A３"])
+def test_cell_address_with_non_ascii_digits_is_a_file_error(ref):
+    """Рядок у адресі — ASCII-цифри, як і в `<row r>`: `A٣` не має тихо ставати рядком 3."""
+    body = f'<row r="1">{cell(ref, None, "<v>5</v>")}</row>'
+    assert rejected_iter(package([sheet_xml(body)])) == FILE_OPEN_FAILED
+
+
+@pytest.mark.parametrize("ref", ["A٣:A5", "A1:A٥", "A１:A2"])
+def test_merge_range_with_non_ascii_digits_is_invalid(ref):
+    body = f'<mergeCells><mergeCell ref="{ref}"/></mergeCells>'
+    assert rejected_iter(package([sheet_xml("", body)])) == ("FILE_PARSE_FAILED", "INVALID_MERGE")
