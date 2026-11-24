@@ -12,6 +12,8 @@ from test_api_input_schedule import set_mappings
 from test_api_mapping import MATH_STATISTICS, OPTIMIZATION, confirm, course_id, discipline_id
 from test_api_schedule_courses import WEB_ANALYTICS_COURSE, session_with_inp_and_schedule
 
+EQUATIONS = "Рівняння математичної фізики"
+
 
 def pairs(data: dict) -> list[tuple[str, tuple[str, ...]]]:
     return [(m["disciplineId"], tuple(m["courseRecordIds"])) for m in data["mappings"]]
@@ -47,24 +49,26 @@ def test_replaced_mapping_is_returned_once_with_new_courses(new_session):
 
 
 def test_mappings_of_several_disciplines_keep_saved_order(new_session):
+    """Три дисципліни в порядку, що не збігається ні з порядком ІНП, ні з алфавітним, ні з порядком ID."""
     s = session_with_inp_and_schedule(new_session)
     data = s.input()
-    math, optimization = discipline_id(data, MATH_STATISTICS), discipline_id(data, OPTIMIZATION)
-    math_course, optimization_course = course_id(data, MATH_STATISTICS), course_id(data, OPTIMIZATION)
-    assert confirm(s, optimization, optimization_course).status_code == 200
-    assert confirm(s, math, math_course).status_code == 200
+    names = [OPTIMIZATION, MATH_STATISTICS, EQUATIONS]
+    expected = []
+    for name in names:
+        discipline, course = discipline_id(data, name), course_id(data, name)
+        assert confirm(s, discipline, course).status_code == 200
+        expected.append((discipline, (course,)))
 
-    assert pairs(s.input()) == [(optimization, (optimization_course,)), (math, (math_course,))]
+    assert pairs(s.input()) == expected
 
 
-def test_every_mapped_course_is_a_schedule_course(new_session):
-    s = session_with_inp_and_schedule(new_session)
-    data = s.input()
-    assert confirm(s, discipline_id(data, MATH_STATISTICS), course_id(data, MATH_STATISTICS)).status_code == 200
+def test_mappings_of_other_session_are_not_visible(new_session):
+    first, second = session_with_inp_and_schedule(new_session), session_with_inp_and_schedule(new_session)
+    data = first.input()
+    assert confirm(first, discipline_id(data, MATH_STATISTICS), course_id(data, MATH_STATISTICS)).status_code == 200
 
-    result = s.input()
-    known = {c["id"] for c in result["scheduleCourses"]}
-    assert result["mappings"] and all(set(m["courseRecordIds"]) <= known for m in result["mappings"])
+    assert first.input()["mappings"] != []
+    assert second.input()["mappings"] == []
 
 
 def test_mapping_to_course_outside_active_schedules_is_not_returned(new_session, db):
@@ -88,7 +92,11 @@ def test_partly_stale_mapping_returns_only_active_courses(new_session, db):
     discipline, course = discipline_id(data, MATH_STATISTICS), course_id(data, MATH_STATISTICS)
     set_mappings(db, s.id, [{"disciplineId": discipline, "courseRecordIds": [str(uuid.uuid4()), course]}])
 
-    assert pairs(s.input()) == [(discipline, (course,))]
+    result = s.input()
+
+    assert pairs(result) == [(discipline, (course,))]
+    known = {c["id"] for c in result["scheduleCourses"]}
+    assert all(set(m["courseRecordIds"]) <= known for m in result["mappings"]), "§11: курси є в scheduleCourses"
 
 
 def test_mapping_of_discipline_outside_effective_set_is_not_returned(new_session, db):

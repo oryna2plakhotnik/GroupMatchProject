@@ -100,7 +100,8 @@ class Issue:
 class ActiveMapping:
     """Чинне зіставлення дисципліни ефективного набору: лише курси чинних розкладів (data-model.md §7, §8).
 
-    Порядок і останнє значення для дисципліни беруться з `confirmed_mappings` (одна дисципліна — один запис)."""
+    Порядок — порядок збереження в `WorkspaceChanges.mappings`, для дисципліни береться останнє значення
+    (`confirmed_mappings`: одна дисципліна — один запис). Контракт порядок не гарантує."""
 
     discipline_id: str
     course_record_ids: tuple[str, ...]
@@ -212,9 +213,12 @@ def build_effective_input(
     active_mappings = {d: [c for c in ids if c in present] for d, ids in mappings.items()}
     candidate_list = mapping_candidates(disciplines, courses, active_mappings)
     candidates = {c.discipline_id for c in candidate_list}
+    # Може містити дисципліни поза ефективним набором: нижче використовується лише в циклі по `disciplines`.
     mapped = {discipline_id for discipline_id, course_ids in active_mappings.items() if course_ids}
     # Для DTO: лише дисципліни ефективного набору й лише чинні курси, у порядку збереження.
-    mapping_list = [ActiveMapping(d, tuple(ids)) for d, ids in active_mappings.items() if ids and d in discipline_ids]
+    visible_mappings = [
+        ActiveMapping(d, tuple(ids)) for d, ids in active_mappings.items() if ids and d in discipline_ids
+    ]
     no_classes = set(changes.no_scheduled_classes_discipline_ids)
     for d in disciplines:
         own_groups = [g for g in groups if g.discipline_id == d.id]
@@ -250,7 +254,7 @@ def build_effective_input(
         unresolved_records=records.unresolved,
         schedule_courses=courses,
         mapping_candidates=candidate_list,
-        mappings=mapping_list,
+        mappings=visible_mappings,
     )
 
 
