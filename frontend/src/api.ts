@@ -17,8 +17,8 @@ export type Semester = PeriodDTO["semester"];
 
 const API_URL = import.meta.env.VITE_API_URL ?? "";
 const SESSION_KEY = "groupmatch.sessionId";
-// Назва файлу студента може містити ПІБ: на сервер іде нейтральне ім'я, формат сервер визначає за вмістом
-// (Епік 4 §6.5, §14 п. 10).
+// Назва файлу розкладу може містити ПІБ: на сервер іде нейтральне ім'я, формат сервер визначає за вмістом
+// (Епік 4 §6.5, §14 п. 10). `uploadInp` за §6.5 не змінюється (рев'ю PR #152, п. 1).
 const NEUTRAL_FILENAME = "upload";
 
 /** Помилка API: серверний ErrorObject (api.md §10) або клієнтська мережева помилка (api.md §13). */
@@ -97,7 +97,7 @@ export const api = {
     const clientFileId = crypto.randomUUID();
     const form = new FormData();
     form.append("manifest", JSON.stringify([{ clientFileId, sourceType: "INP" }]));
-    form.append(`file_${clientFileId}`, file, NEUTRAL_FILENAME);
+    form.append(`file_${clientFileId}`, file);
     return request<Envelope<Schemas["FilesUploadedDTO"]>>("/files", { method: "POST", form, revision });
   },
   /** Кілька розкладів одним запитом (api.md §5). `clientFileIds` — у порядку `files`, щоб зіставити результати. */

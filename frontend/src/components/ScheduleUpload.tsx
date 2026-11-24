@@ -1,15 +1,15 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { api, type FileDTO, type FileUploadItem } from "../api";
+import { api, type FileDTO } from "../api";
 import {
   FILE_NAME_NOT_STORED_NOTE,
-  matchUploadItems,
+  MAX_FILES_PER_REQUEST,
   namesByFileId,
   scheduleTitle,
   tooManyFilesMessage,
-  uploadPositionLabel,
 } from "../lib/scheduleFiles";
+import { uploadResultLines, type UploadResultLine } from "../lib/uploadResults";
 import { fileStatusView } from "../lib/status";
 import Alert from "../ui/Alert";
 import Button, { buttonClass } from "../ui/Button";
@@ -21,12 +21,6 @@ import ErrorNote from "./ErrorNote";
 const ACCEPT =
   ".xlsx,.docx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet," +
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-
-/** Рядок результату: підписи зафіксовано в момент відповіді, щоб пізніші заміни їх не переписали. */
-interface UploadResult {
-  key: string;
-  text: string;
-}
 
 interface Props {
   files: FileDTO[];
@@ -46,7 +40,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
   const [selected, setSelected] = useState<File[]>([]);
   const [pickerKey, setPickerKey] = useState(0);
   const [names, setNames] = useState<Record<string, string>>({});
-  const [results, setResults] = useState<UploadResult[]>([]);
+  const [results, setResults] = useState<UploadResultLine[]>([]);
 
   const upload = useMutation({
     mutationFn: (chosen: File[]) => api.uploadSchedules(chosen, revision),
@@ -56,12 +50,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
       const items = response.data.items;
       const known = { ...names, ...namesByFileId(clientFileIds, chosenNames, items) };
       setNames(known);
-      setResults(
-        matchUploadItems(clientFileIds, items).map(({ position, item }) => ({
-          key: item.clientFileId,
-          text: resultText(`${uploadPositionLabel(position)} (${chosenNames[position]})`, item, schedules, known),
-        })),
-      );
+      setResults(uploadResultLines(clientFileIds, chosenNames, items, schedules, known));
       setSelected([]);
     },
     onSettled: () => {
@@ -72,7 +61,11 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
 
   const tooMany = tooManyFilesMessage(selected.length);
   const nameUnknown = schedules.some((f) => !names[f.id]);
-  const rememberName = (fileId: string, name: string) => setNames((prev) => ({ ...prev, [fileId]: name }));
+  // Після успішної заміни підказки останнього результату («замініть його…») вже неактуальні.
+  const onReplaced = (fileId: string, name: string) => {
+    setNames((prev) => ({ ...prev, [fileId]: name }));
+    setResults([]);
+  };
 
   return (
     <Card className="space-y-3.5">
@@ -99,7 +92,8 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
               name={names[file.id]}
               revision={revision}
               inpReady={inpReady}
-              onReplaced={rememberName}
+              busy={upload.isPending}
+              onReplaced={onReplaced}
               onChanged={onChanged}
             />
           ))}
@@ -120,8 +114,8 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
             {selected.length > 0 ? selected.map((f) => f.name).join(", ") : "Оберіть файли розкладів"}
           </p>
           <p id="schedule-upload-hint" className="text-small text-muted">
-            XLSX або DOCX погодженого шаблону розкладу. Можна вибрати кілька файлів, але не більше 10 за раз. DOCX
-            поки не підтримується: такий файл буде відхилено з поясненням.
+            XLSX або DOCX погодженого шаблону розкладу. Можна вибрати кілька файлів, але не більше{" "}
+            {MAX_FILES_PER_REQUEST} за раз. DOCX поки не підтримується: такий файл буде відхилено з поясненням.
           </p>
         </div>
         <label
@@ -156,32 +150,18 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
   );
 }
 
-/** Підпис одного результату; текст повтору бере сервер (`warning.message`). */
-function resultText(label: string, item: FileUploadItem, schedules: FileDTO[], names: Record<string, string>): string {
-  if (item.outcome === "CREATED") {
-    const status = fileStatusView(item.file.status).label.toLowerCase();
-    return `${label}: додано як «${item.file.filename}» — ${status}.`;
-  }
-  const existing = schedules.find((f) => f.id === item.existingFileId);
-  if (!existing) return `${label}: ${item.warning.message}`;
-  const title = scheduleTitle(existing.filename, names[existing.id]);
-  const hint =
-    existing.status === "FAILED"
-      ? ` Його не вдалося опрацювати: замініть його кнопкою «Замінити файл» у рядку «${title}» нижче.`
-      : "";
-  return `${label}: ${item.warning.message} Це «${title}».${hint}`;
-}
-
 interface RowProps {
   file: FileDTO;
   name: string | undefined;
   revision: number;
   inpReady: boolean;
+  /** Триває завантаження: ревізія ось-ось зміниться, тож заміна чекає (рев'ю PR #152, п. 8). */
+  busy: boolean;
   onReplaced: (fileId: string, name: string) => void;
   onChanged: () => void;
 }
 
-function ScheduleRow({ file, name, revision, inpReady, onReplaced, onChanged }: RowProps) {
+function ScheduleRow({ file, name, revision, inpReady, busy, onReplaced, onChanged }: RowProps) {
   const title = scheduleTitle(file.filename, name);
   return (
     <li className="space-y-2.5 rounded-card border border-line p-4">
@@ -212,7 +192,14 @@ function ScheduleRow({ file, name, revision, inpReady, onReplaced, onChanged }: 
 
       {file.status === "FAILED" && (
         <div className="flex flex-wrap items-start gap-4">
-          <ReplaceButton file={file} title={title} revision={revision} onReplaced={onReplaced} onChanged={onChanged} />
+          <ReplaceButton
+            file={file}
+            title={title}
+            revision={revision}
+            busy={busy}
+            onReplaced={onReplaced}
+            onChanged={onChanged}
+          />
           <span className="text-small text-muted">
             {inpReady ? (
               <>
@@ -236,12 +223,13 @@ interface ReplaceProps {
   file: FileDTO;
   title: string;
   revision: number;
+  busy: boolean;
   onReplaced: (fileId: string, name: string) => void;
   onChanged: () => void;
 }
 
 /** Заміна FAILED-розкладу (PUT /files/{id}); сервер не перевіряє, що це «той самий» розклад (§6.5). */
-function ReplaceButton({ file, title, revision, onReplaced, onChanged }: ReplaceProps) {
+function ReplaceButton({ file, title, revision, busy, onReplaced, onChanged }: ReplaceProps) {
   const [pickerKey, setPickerKey] = useState(0);
   const replace = useMutation({
     mutationFn: (chosen: File) => api.replaceFile(file.id, chosen, file.generation, revision),
@@ -257,7 +245,7 @@ function ReplaceButton({ file, title, revision, onReplaced, onChanged }: Replace
     <div className="space-y-2">
       <label
         className={`${buttonClass({ variant: "secondary", size: "sm" })} ${
-          replace.isPending ? "pointer-events-none opacity-60" : "cursor-pointer"
+          replace.isPending || busy ? "pointer-events-none opacity-60" : "cursor-pointer"
         } focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
       >
         {replace.isPending ? "Обробляємо…" : "Замінити файл"}
@@ -267,7 +255,7 @@ function ReplaceButton({ file, title, revision, onReplaced, onChanged }: Replace
           accept={ACCEPT}
           aria-label={`Замінити файл: ${title}`}
           className="sr-only"
-          disabled={replace.isPending}
+          disabled={replace.isPending || busy}
           onChange={(e) => {
             const chosen = e.target.files?.[0];
             if (chosen) replace.mutate(chosen);
