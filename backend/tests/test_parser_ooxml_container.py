@@ -13,9 +13,9 @@ import time
 import zipfile
 from collections.abc import Callable
 
-import openpyxl
 import pytest
 from conftest import fixture_bytes
+from openpyxl.reader.excel import load_workbook
 from test_parser_schedule_xlsx import build_xlsx, parse_one, row
 from test_parser_schedule_xlsx_hardening import rejected, with_merge_ref
 
@@ -324,7 +324,8 @@ def test_cells_are_counted_over_the_whole_workbook_not_per_sheet(workbook_is_nev
 
 
 def workbook_with_sheets(count: int) -> bytes:
-    book = openpyxl.load_workbook(io.BytesIO(build_xlsx([row()])))
+    # `openpyxl.reader.excel`, а не `openpyxl.load_workbook`: фікстура забороняє другий у тестах відхилення
+    book = load_workbook(io.BytesIO(build_xlsx([row()])))
     for number in range(count - 1):
         book.create_sheet(f"Додатковий {number}")
     out = io.BytesIO()
@@ -414,7 +415,7 @@ def test_workbook_declared_at_another_path_is_rejected(workbook_is_never_loaded)
 @pytest.mark.parametrize("ref", ["AF12", "A9999999", "XFD1048576"])
 def test_empty_formatted_cell_outside_the_sheet_limits_is_not_an_error(ref):
     """Відформатований діапазон ширше за 30 колонок не має відхиляти файл: ліміт стосується клітинок зі значенням."""
-    empty = f'<c r="{ref}" s="1"/>'.encode()
+    empty = f'<c r="{ref}" s="0"/>'.encode()
     content = rewrite(
         build_xlsx([row()]),
         {SHEET: lambda d: d.replace(b"</sheetData>", b'<row r="999">' + empty + b"</row></sheetData>")},

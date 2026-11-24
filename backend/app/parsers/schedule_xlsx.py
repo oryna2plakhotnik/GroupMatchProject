@@ -8,20 +8,38 @@ import re
 from typing import Any
 
 import openpyxl  # type: ignore[import-untyped]  # пакет не постачає типів, а залежність types-openpyxl не додаємо
+from defusedxml.ElementTree import fromstring  # type: ignore[import-untyped]
 
 from app.parsers.schedule_common import RawRow, ScheduleParseError, build_schedule, cell_text, recognise_header
-from app.parsers.schedule_ooxml_container import check_package
+from app.parsers.schedule_ooxml_container import PackageRules, check_package, read_small_part, resolve_target
 
-# Розмір аркуша: шаблон має шість колонок, а реальні розклади — сотні рядків. Без цих меж один файл малого розміру
-# (клітинка в далекому рядку, щільний аркуш, діапазон об'єднання на мільйон рядків) вичерпує час і пам'ять процесу:
-# `openpyxl` створює об'єкт для кожної клітинки. Перевіряється до відкриття книги.
+# Розмір книги: шаблон має шість колонок, а реальні розклади — сотні рядків і один-два аркуші. Без цих меж один файл
+# малого розміру (клітинка в далекому рядку, щільний чи багатоаркушний файл, діапазон об'єднання на мільйон рядків)
+# вичерпує час і пам'ять процесу: `openpyxl` створює об'єкт для кожної клітинки та кожної клітинки діапазону.
+# Усе перевіряється до відкриття книги. Рядки й колонки рахуються для клітинок зі значенням: порожня відформатована
+# клітинка поза межами не є даними (але входить у загальну кількість клітинок).
 MAX_SHEET_ROWS = 10_000
 MAX_SHEET_COLUMNS = 30
-MAX_SHEET_CELLS = 100_000
+MAX_BOOK_CELLS = 100_000  # усіх аркушів разом
+MAX_SHEETS = 20
 MAX_MERGED_CELLS = 100_000
 _MERGE_REF_RE = re.compile(r"([A-Z]{1,5})(\d{1,9}):([A-Z]{1,5})(\d{1,9})")
 _CELL_REF_RE = re.compile(r"([A-Z]{1,5})(\d{1,9})")
 _MAX_REF_CHARS = 40
+
+_WORKBOOK_PART = "xl/workbook.xml"
+_WORKBOOK_RELS = "xl/_rels/workbook.xml.rels"
+_CONTENT_TYPES = "[Content_Types].xml"
+# Типи вмісту, за якими `openpyxl` шукає книгу (XLSX, XLSM, XLTX, XLTM): книга має лежати в стандартному місці.
+_WORKBOOK_CONTENT_TYPES = frozenset(
+    f"application/vnd.openxmlformats-officedocument.spreadsheetml.{kind}+xml"
+    for kind in ("sheet.main", "template.main")
+) | frozenset(
+    f"application/vnd.ms-excel.{kind}+xml" for kind in ("sheet.macroEnabled.main", "template.macroEnabled.main")
+)
+_SHARED_STRINGS_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"
+_SHEET_RELATIONSHIPS = ("/worksheet", "/chartsheet", "/dialogsheet", "/macrosheet")
+_XML_RELATIONSHIPS = ("/styles", "/sharedStrings")
 
 
 def _column_number(letters: str) -> int:
@@ -31,26 +49,87 @@ def _column_number(letters: str) -> int:
     return number
 
 
-class _SheetLimits:
-    """Правила аркуша для кожного елемента XML усіх частин файлу: не залежать від імені, кодування й префікса."""
+def _local(tag: str) -> str:
+    return tag.rpartition("}")[2]
+
+
+class _BookLimits:
+    """Правила книги: які частини XML і які межі аркушів.
+
+    Не залежать від імені частини, кодування й префікса простору імен: аркуші визначає `workbook.xml.rels`, а елементи
+    приходять від справжнього XML-парсера.
+    """
 
     def __init__(self) -> None:
+        self._sheets: frozenset[str] = frozenset()
+        self._in_sheet = False
         self._merged_cells = 0
         self._cells = 0
+        self._pending: tuple[int, int] | None = None
+        self._has_value = False
 
-    def start_part(self, _name: str) -> None:
-        self._cells = 0
+    def inspect(self, archive: Any) -> PackageRules:
+        xml_parts: set[str] = set()
+        large_parts: set[str] = set()
+        for override in fromstring(read_small_part(archive, _CONTENT_TYPES)):
+            if _local(override.tag) != "Override":
+                continue
+            part = override.get("PartName", "").lstrip("/")
+            content_type = override.get("ContentType", "")
+            if content_type in _WORKBOOK_CONTENT_TYPES and part != _WORKBOOK_PART:
+                raise ScheduleParseError("FILE_PARSE_FAILED", reason="FILE_OPEN_FAILED")
+            if content_type.endswith("+xml"):
+                xml_parts.add(part)
+            if content_type == _SHARED_STRINGS_TYPE:
+                large_parts.add(part)
+        sheets: set[str] = set()
+        for relationship in fromstring(read_small_part(archive, _WORKBOOK_RELS)):
+            kind = relationship.get("Type", "")
+            if relationship.get("TargetMode") == "External":
+                continue
+            target = resolve_target(_WORKBOOK_PART, relationship.get("Target", ""))
+            if kind.endswith(_SHEET_RELATIONSHIPS):
+                sheets.add(target)
+            if kind.endswith(_SHEET_RELATIONSHIPS + _XML_RELATIONSHIPS):
+                xml_parts.add(target)
+            if kind.endswith("/sharedStrings"):
+                large_parts.add(target)
+        if len(sheets) > MAX_SHEETS:
+            raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="TOO_MANY_SHEETS")
+        self._sheets = frozenset(sheets)
+        return PackageRules(xml_parts=frozenset(xml_parts), large_parts=frozenset(large_parts | sheets))
+
+    def start_part(self, name: str) -> None:
+        self._in_sheet = name in self._sheets
+        self._pending = None
 
     def element(self, name: str, attrib: dict[str, str]) -> None:
+        if not self._in_sheet:
+            return
         if name == "mergeCell":
             self._merge(attrib.get("ref", ""))
         elif name == "c":
             self._cells += 1
-            if self._cells > MAX_SHEET_CELLS:
+            if self._cells > MAX_BOOK_CELLS:
                 raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="SHEET_TOO_LARGE")
-            self._reference(attrib.get("r"), column=True)
-        elif name == "row":
-            self._reference(attrib.get("r"), column=False)
+            self._pending = self._position(attrib.get("r"))
+            self._has_value = False
+        elif name in ("v", "is"):
+            self._has_value = True
+
+    def end(self, name: str) -> None:
+        if self._in_sheet and name == "c" and self._pending is not None and self._has_value:
+            column, row = self._pending
+            if column > MAX_SHEET_COLUMNS or row > MAX_SHEET_ROWS:
+                raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="SHEET_TOO_LARGE")
+        if name == "c":
+            self._pending = None
+
+    @staticmethod
+    def _position(ref: str | None) -> tuple[int, int] | None:
+        """(колонка, рядок) за адресою клітинки `AB12`; адреса без розбору — None."""
+        match = _CELL_REF_RE.fullmatch(ref) if ref is not None and len(ref) <= _MAX_REF_CHARS else None
+        return (_column_number(match.group(1)), int(match.group(2))) if match else None
 
     def _merge(self, ref: str) -> None:
         match = _MERGE_REF_RE.fullmatch(ref) if len(ref) <= _MAX_REF_CHARS else None
@@ -63,25 +142,17 @@ class _SheetLimits:
         if self._merged_cells > MAX_MERGED_CELLS:
             raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="MERGED_RANGE_TOO_LARGE")
 
-    @staticmethod
-    def _reference(ref: str | None, *, column: bool) -> None:
-        """Адреса клітинки (`AB12`) або номер рядка (`12`): координати поза межами аркуша відхиляються."""
-        if ref is None or len(ref) > _MAX_REF_CHARS:
-            return
-        if column:
-            match = _CELL_REF_RE.fullmatch(ref)
-            if match is None:
-                return
-            letters, number = match.groups()
-            if _column_number(letters) > MAX_SHEET_COLUMNS or int(number) > MAX_SHEET_ROWS:
-                raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="SHEET_TOO_LARGE")
-        elif ref.isascii() and ref.isdigit() and int(ref) > MAX_SHEET_ROWS:
-            raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="SHEET_TOO_LARGE")
-
 
 def _check_container(content: bytes) -> None:
-    limits = _SheetLimits()
-    check_package(content, "xl/workbook.xml", on_part=limits.start_part, on_element=limits.element)
+    limits = _BookLimits()
+    check_package(
+        content,
+        _WORKBOOK_PART,
+        inspect=limits.inspect,
+        on_part=limits.start_part,
+        on_element=limits.element,
+        on_end=limits.end,
+    )
 
 
 def _find_header(grid: list[list[Any]]) -> tuple[int, dict[str, int]] | None:
@@ -130,9 +201,15 @@ def parse_schedule_xlsx(content: bytes) -> tuple[dict[str, Any], list[dict[str, 
 
     try:
         for sheet_number, sheet in enumerate(workbook.worksheets, start=1):
-            if sheet.max_row > MAX_SHEET_ROWS or sheet.max_column > MAX_SHEET_COLUMNS:
-                raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="SHEET_TOO_LARGE")
-            grid = [list(values) for values in sheet.iter_rows(values_only=True)]
+            # Дані поза межами вже відхилено до відкриття книги; порожні відформатовані клітинки за межами не читаємо.
+            grid = [
+                list(values)
+                for values in sheet.iter_rows(
+                    max_row=min(sheet.max_row, MAX_SHEET_ROWS),
+                    max_col=min(sheet.max_column, MAX_SHEET_COLUMNS),
+                    values_only=True,
+                )
+            ]
             found = _find_header(grid)
             if found is None:
                 continue
