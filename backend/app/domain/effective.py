@@ -414,3 +414,31 @@ def _issues(
     # Записи без курсу не належать жодній дисципліні, але не пропускаються мовчки (AGENTS.md §6).
     issues += [Issue(r.code, None, None, r.id, r.message) for r in records.unresolved if r.discipline_id is None]
     return issues
+
+
+@dataclass
+class PlanListSummary:
+    """Переліки відповіді `POST /input/confirm` (api.md §6; domain-model.md §3.5, §4)."""
+
+    included_discipline_ids: list[str]
+    unaccounted_discipline_ids: list[str]
+    unchecked_group_ids: list[str]
+
+
+def plan_list_summary(effective: EffectiveInput) -> PlanListSummary:
+    """Що буде враховано в аналізі, а що ні. Чиста функція над `EffectiveInput`: вхід не змінюється.
+
+    Враховані: дисципліна `NO_SCHEDULED_CLASSES` або з хоча б однією групою `COMPLETE`; решта дисциплін неврахована.
+    Неперевірені групи: `UNCHECKED_MISSING_DATA`, крім груп дисципліни `NO_SCHEDULED_CLASSES`. Порядок — як у вході.
+    """
+    no_classes = {d.id for d in effective.disciplines if d.status == "NO_SCHEDULED_CLASSES"}
+    with_complete_group = {g.discipline_id for g in effective.groups if g.status == "COMPLETE"}
+    included = [d.id for d in effective.disciplines if d.id in no_classes or d.id in with_complete_group]
+    included_set = set(included)
+    return PlanListSummary(
+        included_discipline_ids=included,
+        unaccounted_discipline_ids=[d.id for d in effective.disciplines if d.id not in included_set],
+        unchecked_group_ids=[
+            g.id for g in effective.groups if g.status == "UNCHECKED_MISSING_DATA" and g.discipline_id not in no_classes
+        ],
+    )
