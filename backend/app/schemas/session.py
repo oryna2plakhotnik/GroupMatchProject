@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, StrictInt
 
 from app.domain.period import MAX_WEEK_COUNT, MIN_WEEK_COUNT
 from app.schemas.common import ApiModel, Semester
@@ -10,7 +10,7 @@ from app.schemas.common import ApiModel, Semester
 
 class SessionCreateIn(ApiModel):
     semester: Semester
-    week_count: int | None = Field(default=None, ge=MIN_WEEK_COUNT, le=MAX_WEEK_COUNT)
+    week_count: StrictInt | None = Field(default=None, ge=MIN_WEEK_COUNT, le=MAX_WEEK_COUNT)
 
 
 class PeriodDTO(ApiModel):
