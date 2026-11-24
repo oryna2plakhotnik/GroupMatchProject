@@ -35,6 +35,15 @@ README описує погоджений обсяг MVP. Точні бізнес
 
 `npm run check` запускає ruff, mypy, pytest, ESLint, typecheck, збірку frontend і перевіряє, що `shared/` відповідає OpenAPI backend. Для тестів БД потрібна `TEST_DATABASE_URL` у `.env` (значення зі спеціальними символами беріть в одинарні лапки). CI — `.github/workflows/ci.yml`.
 
+### Запуск тестів
+
+```bash
+npm test             # усі автотести однією командою: pytest (backend), vitest (frontend), typecheck
+npm run check        # повна перевірка: ruff, mypy, pytest, ESLint, typecheck, vitest, збірка, відповідність shared/
+```
+
+Тести БД виконуються лише на окремій `TEST_DATABASE_URL` (база `test_<ім'я>`, див. `docs/dev/database.md`); без неї вони падають із поясненням. Один файл backend: `cd backend && .venv/bin/python -m pytest tests/test_api_manual_edges.py` (змінні з `.env` для ручного запуску потрібно задати в середовищі; у Windows замість `.venv/bin/python` — `.venv/Scripts/python`; увесь backend — `npm run test:backend`). Стратегія, межі автоматизації й ізоляція даних — `docs/testing-strategy.md`; покриття, ручний чекліст і знайдені дефекти — `docs/testing-report.md`.
+
 ### Вимоги до середовища
 
 - Node.js ≥ 20 і npm (лише frontend/інструменти);
