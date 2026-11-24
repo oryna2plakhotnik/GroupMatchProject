@@ -98,7 +98,9 @@ class Issue:
 
 @dataclass(frozen=True)
 class ActiveMapping:
-    """Чинне зіставлення дисципліни ефективного набору: лише курси чинних розкладів (data-model.md §7, §8)."""
+    """Чинне зіставлення дисципліни ефективного набору: лише курси чинних розкладів (data-model.md §7, §8).
+
+    Порядок і останнє значення для дисципліни беруться з `confirmed_mappings` (одна дисципліна — один запис)."""
 
     discipline_id: str
     course_record_ids: tuple[str, ...]

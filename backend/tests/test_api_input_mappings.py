@@ -78,6 +78,8 @@ def test_mapping_to_course_outside_active_schedules_is_not_returned(new_session,
     assert result["mappings"] == []
     current = next(d for d in result["disciplines"] if d["id"] == discipline)
     assert current["status"] != "CONFIRMED", "зіставлення поза чинними розкладами нічого не підтверджує"
+    assert current["status"] == "NEEDS_MATCHING_CONFIRMATION"
+    assert discipline in {c["disciplineId"] for c in result["mappingCandidates"]}, "кандидати не ховаються"
 
 
 def test_partly_stale_mapping_returns_only_active_courses(new_session, db):
