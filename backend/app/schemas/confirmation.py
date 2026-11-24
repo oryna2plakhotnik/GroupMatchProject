@@ -7,7 +7,7 @@
 from typing import Literal
 from uuid import UUID
 
-from pydantic import StrictBool, model_validator
+from pydantic import StrictBool, StrictInt, field_validator, model_validator
 
 from app.schemas.common import ApiModel, DisciplineType, MutationDTO, Semester
 from app.schemas.input import InputIssue
@@ -41,13 +41,22 @@ class DisciplinePatchIn(ApiModel):
 
 class PeriodConfirmationIn(ApiModel):
     file_id: UUID
-    generation: int
+    generation: StrictInt
 
 
 class InputConfirmIn(ApiModel):
     confirm_plan_list: Literal[True]
     # Розкладів у першому зрізі немає; непорожній масив відхиляє сервіс (епік 2 §6.3).
     period_confirmations: list[PeriodConfirmationIn]
+
+    @field_validator("confirm_plan_list", mode="before")
+    @classmethod
+    def _only_boolean_true(cls, value: object) -> object:
+        # `Literal[True]` пропускає `1` і `1.0` (1 == True); підтвердженням є лише булеве `true`. Валідатор `before`
+        # не змінює OpenAPI-схему поля (`const: true`).
+        if not isinstance(value, bool):
+            raise ValueError("Очікується булеве значення true.")
+        return value
 
 
 class InputConfirmedDTO(ApiModel):

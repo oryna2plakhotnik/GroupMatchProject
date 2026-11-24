@@ -30,6 +30,8 @@ def set_group_confirmation(
             # Невідома, чужа група або група дисципліни іншого семестру не розкриваються (api.md §2).
             raise not_found()
         confirmed_ids = loaded.changes.confirmed_group_ids
+        # Група з UNPLACED-заняттям, дублем або нерозв'язаним записом підтверджується тут, але лишається
+        # UNCHECKED_MISSING_DATA: ці перевірки відкладено на Епік 4 (епік 2 §6.1), поведінка зрізу не змінюється.
         if body.confirmed:
             if not group.lesson_ids:
                 raise ApiError(409, "GROUP_INCOMPLETE", "Групу не можна підтвердити: у ній немає жодного заняття.")
