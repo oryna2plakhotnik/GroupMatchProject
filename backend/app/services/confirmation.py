@@ -19,6 +19,13 @@ from app.services.errors import ApiError, detail, not_found, validation_failed
 from app.services.input import issue_dto, load_input, save_changes
 from app.services.mutations import discipline_or_404, mutation_dto
 
+_GAP_MESSAGES = {
+    "NO_LESSONS": "у ній немає жодного заняття",
+    "UNPLACED_LESSON": "є заняття без відомих часу, тижнів чи підтвердженого періоду",
+    "UNRESOLVED_DUPLICATE": "можливий дубль групи з іншого файлу",
+    "UNRESOLVED_RECORD": "є нерозв'язані записи розкладу, що можуть стосуватися групи",
+}
+
 
 def set_group_confirmation(
     db: Session, raw_session_id: str | None, raw_if_match: str | None, group_id: str, body: GroupConfirmationIn
@@ -30,11 +37,12 @@ def set_group_confirmation(
             # Невідома, чужа група або група дисципліни іншого семестру не розкриваються (api.md §2).
             raise not_found()
         confirmed_ids = loaded.changes.confirmed_group_ids
-        # Група з UNPLACED-заняттям, дублем або нерозв'язаним записом підтверджується тут, але лишається
-        # UNCHECKED_MISSING_DATA: ці перевірки відкладено на Епік 4 (епік 2 §6.1), поведінка зрізу не змінюється.
         if body.confirmed:
-            if not group.lesson_ids:
-                raise ApiError(409, "GROUP_INCOMPLETE", "Групу не можна підтвердити: у ній немає жодного заняття.")
+            # Прогалини групи обчислює domain/ (одне джерело з її статусом); тут лише відмова (api.md §6).
+            gaps = loaded.effective.group_gaps.get(group.id, [])
+            if gaps:
+                reasons = "; ".join(_GAP_MESSAGES[reason] for reason in gaps)
+                raise ApiError(409, "GROUP_INCOMPLETE", f"Групу не можна підтвердити: {reasons}.")
             if group.id in confirmed_ids:
                 return Mutation(value=None, changed=False, affected_ids=[])
             confirmed_ids.append(group.id)
