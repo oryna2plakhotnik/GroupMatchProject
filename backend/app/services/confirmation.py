@@ -4,14 +4,18 @@
 помилка відкочує транзакцію, тому відмова ревізію не змінює. Повтор того самого значення — no-op (`changed = false`).
 """
 
+from dataclasses import dataclass
+
 from sqlalchemy.orm import Session
 
 from app.db.models import SessionRow
+from app.domain.effective import PlanListSummary, plan_list_summary
 from app.schemas.common import Meta, MutationDTO
-from app.schemas.confirmation import AttendanceIn, GroupConfirmationIn
+from app.schemas.confirmation import AttendanceIn, GroupConfirmationIn, InputConfirmedDTO, InputConfirmIn
+from app.schemas.input import InputIssue
 from app.services.access import Mutation, run_mutation
-from app.services.errors import ApiError, not_found
-from app.services.input import load_input, save_changes
+from app.services.errors import ApiError, detail, not_found, validation_failed
+from app.services.input import issue_dto, load_input, save_changes
 from app.services.mutations import discipline_or_404, mutation_dto
 
 
@@ -67,3 +71,82 @@ def set_attendance(
 
     result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
     return mutation_dto(result), response_meta
+
+
+@dataclass
+class _Confirmed:
+    readiness: str
+    summary: PlanListSummary
+    issues: list[InputIssue]
+
+
+def confirm_plan_list(
+    db: Session, raw_session_id: str | None, raw_if_match: str | None, body: InputConfirmIn
+) -> tuple[InputConfirmedDTO, Meta]:
+    """Підтвердження переліку дисциплін (api.md §6 POST /input/confirm; епік 2 §6.3).
+
+    Відмови (422 VALIDATION_FAILED, INCONSISTENT_VALUE) ревізію не змінюють; порядок: непорожній
+    `periodConfirmations` (у зрізі розкладів немає, обмеження знімає Епік 4) → порожній вхід (`readiness = EMPTY`) →
+    відкритий `DISCIPLINE_PERIOD_UNCONFIRMED`. Групи автоматично не підтверджуються. Повтор — no-op, але переліки
+    повертаються. Переліки, `readiness` і `issues` беруться з входу, перерахованого після зміни прапорця.
+    """
+
+    def action(row: SessionRow) -> Mutation:
+        loaded = load_input(db, row)
+        if body.period_confirmations:
+            raise validation_failed(
+                [
+                    detail(
+                        "/periodConfirmations",
+                        "INCONSISTENT_VALUE",
+                        "Підтвердження періодів файлів поки не підтримано.",
+                    )
+                ]
+            )
+        if loaded.effective.readiness == "EMPTY":
+            raise validation_failed(
+                [
+                    detail(
+                        "/confirmPlanList",
+                        "INCONSISTENT_VALUE",
+                        "У переліку немає жодної дисципліни обраного семестру.",
+                    )
+                ]
+            )
+        if any(i.code == "DISCIPLINE_PERIOD_UNCONFIRMED" for i in loaded.effective.issues):
+            raise validation_failed(
+                [
+                    detail(
+                        "/confirmPlanList",
+                        "INCONSISTENT_VALUE",
+                        "Спершу вкажіть семестр дисциплін із нерозпізнаним семестром.",
+                    )
+                ]
+            )
+        changed = not loaded.changes.plan_list_confirmed
+        if changed:
+            loaded.changes.plan_list_confirmed = True
+            save_changes(loaded)
+            loaded = load_input(db, row)
+        effective = loaded.effective
+        confirmed = _Confirmed(
+            readiness=effective.readiness,
+            summary=plan_list_summary(effective),
+            issues=[issue_dto(i) for i in effective.issues],
+        )
+        return Mutation(value=confirmed, changed=changed, affected_ids=[])
+
+    result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
+    confirmed = result.value
+    assert isinstance(confirmed, _Confirmed)
+    return (
+        InputConfirmedDTO(
+            mutation=mutation_dto(result),
+            readiness=confirmed.readiness,  # type: ignore[arg-type]
+            included_discipline_ids=confirmed.summary.included_discipline_ids,
+            unaccounted_discipline_ids=confirmed.summary.unaccounted_discipline_ids,
+            unchecked_group_ids=confirmed.summary.unchecked_group_ids,
+            issues=confirmed.issues,
+        ),
+        response_meta,
+    )
