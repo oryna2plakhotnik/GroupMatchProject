@@ -96,6 +96,14 @@ class Issue:
     message: str
 
 
+@dataclass(frozen=True)
+class ActiveMapping:
+    """Чинне зіставлення дисципліни ефективного набору: лише курси чинних розкладів (data-model.md §7, §8)."""
+
+    discipline_id: str
+    course_record_ids: tuple[str, ...]
+
+
 @dataclass
 class EffectiveInput:
     disciplines: list[Discipline]
@@ -108,6 +116,7 @@ class EffectiveInput:
     # Курси чинних розкладів і кандидати зіставлення: одне джерело і для статусу дисципліни, і для InputDTO.
     schedule_courses: list[ScheduleCourse] = field(default_factory=list)
     mapping_candidates: list[MappingCandidate] = field(default_factory=list)
+    mappings: list[ActiveMapping] = field(default_factory=list)
 
     def discipline(self, discipline_id: str) -> Discipline | None:
         return next((d for d in self.disciplines if d.id == discipline_id), None)
@@ -202,6 +211,8 @@ def build_effective_input(
     candidate_list = mapping_candidates(disciplines, courses, active_mappings)
     candidates = {c.discipline_id for c in candidate_list}
     mapped = {discipline_id for discipline_id, course_ids in active_mappings.items() if course_ids}
+    # Для DTO: лише дисципліни ефективного набору й лише чинні курси, у порядку збереження.
+    mapping_list = [ActiveMapping(d, tuple(ids)) for d, ids in active_mappings.items() if ids and d in discipline_ids]
     no_classes = set(changes.no_scheduled_classes_discipline_ids)
     for d in disciplines:
         own_groups = [g for g in groups if g.discipline_id == d.id]
@@ -237,6 +248,7 @@ def build_effective_input(
         unresolved_records=records.unresolved,
         schedule_courses=courses,
         mapping_candidates=candidate_list,
+        mappings=mapping_list,
     )
 
 
