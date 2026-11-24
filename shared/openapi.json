@@ -480,6 +480,87 @@
         }
       }
     },
+    "/api/v1/disciplines/{discipline_id}/mapping": {
+      "put": {
+        "summary": "Підтвердження зіставлення курсів розкладу з дисципліною",
+        "operationId": "confirm_mapping_api_v1_disciplines__discipline_id__mapping_put",
+        "parameters": [
+          {
+            "name": "discipline_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Discipline Id"
+            }
+          },
+          {
+            "name": "X-Session-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MappingIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_MutationDTO_"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "ErrorObject (api.md §10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/analysis": {
       "get": {
         "summary": "Поточний запис аналізу (null — до першого запуску)",
@@ -1346,6 +1427,23 @@
           "meta"
         ],
         "title": "Envelope[LessonCreatedDTO]"
+      },
+      "Envelope_MutationDTO_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MutationDTO"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[MutationDTO]"
       },
       "Envelope_SessionCreatedDTO_": {
         "properties": {
@@ -2278,6 +2376,24 @@
           "courseRecordIds"
         ],
         "title": "MappingDTO"
+      },
+      "MappingIn": {
+        "properties": {
+          "courseRecordIds": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Courserecordids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "courseRecordIds"
+        ],
+        "title": "MappingIn"
       },
       "Meta": {
         "properties": {

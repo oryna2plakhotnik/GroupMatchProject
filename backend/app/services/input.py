@@ -84,8 +84,8 @@ def _manual_provenance() -> ProvenanceDTO:
 
 
 def _confirmed_mappings(changes: WorkspaceChanges) -> dict[str, list[str]]:
-    """Підтверджені зіставлення `{disciplineId: [courseRecordId]}` (типізований `Mapping` — у частині PUT mapping)."""
-    return {m["disciplineId"]: list(m["courseRecordIds"]) for m in changes.mappings}
+    """Підтверджені зіставлення `{disciplineId: [courseRecordId]}`."""
+    return {m.discipline_id: list(m.course_record_ids) for m in changes.mappings}
 
 
 def input_dto(row: SessionRow, loaded: LoadedInput) -> InputDTO:
