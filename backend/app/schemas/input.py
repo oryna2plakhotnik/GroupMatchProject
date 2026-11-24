@@ -126,6 +126,13 @@ class MappingDTO(ApiModel):
     course_record_ids: list[str]
 
 
+class ScheduleCourseDTO(ApiModel):
+    id: str
+    file_id: str
+    name: str
+    location: str
+
+
 class MappingCandidateDTO(ApiModel):
     discipline_id: str
     course_record_ids: list[str]
@@ -151,6 +158,7 @@ class InputDTO(ApiModel):
     groups: list[GroupDTO]
     lessons: list[LessonDTO]
     mappings: list[MappingDTO]
+    schedule_courses: list[ScheduleCourseDTO]
     mapping_candidates: list[MappingCandidateDTO]
     unresolved_records: list[UnresolvedRecordDTO]
     issues: list[InputIssue]
