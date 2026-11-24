@@ -94,8 +94,15 @@ def test_next_request_takes_the_next_free_slot(new_session, db):
     assert revision(s) == 2
 
 
-def test_get_input_lists_schedule_files_and_does_not_use_them_yet(new_session):
-    """Записи розкладу потрапляють в ефективний набір у частині 4.2: вхід ІНП не змінюється."""
+def test_schedule_without_mapping_adds_no_records_and_marks_candidates(new_session):
+    """Розклад без підтвердженого зіставлення (Епік 4, 4.2, §6.4; замінює тест 4.1 за рішенням Т1 від 24.11).
+
+    Записи курсу потрапляють в ефективний набір лише через підтверджений `Mapping` (`data-model.md` §8), тож груп,
+    занять і зіставлень не додається. Дисципліна з кандидатом стає `NEEDS_MATCHING_CONFIRMATION`: без issue
+    `MAPPING_UNCONFIRMED` і без `MISSING_SCHEDULE`, дані неповні (`domain-model.md` §3.3, §3.5). Решта входу ІНП не
+    змінюється. `unresolvedRecords` порожній лише тому, що в еталоні немає записів із `courseId = null`: такі записи
+    входять і без зіставлення (§14 п. 2).
+    """
     s = new_session("SPRING")
     items(s.upload([("INP", "inp.pdf", INP)]))
     before = s.input()
@@ -103,8 +110,34 @@ def test_get_input_lists_schedule_files_and_does_not_use_them_yet(new_session):
     after = s.input()
     assert [f["sourceType"] for f in after["files"]] == ["INP", "SCHEDULE"]
     assert after["files"][1]["periodConfirmed"] is True
-    for key in ("disciplines", "groups", "lessons", "issues", "mappings", "unresolvedRecords"):
+    for key in ("groups", "lessons", "mappings", "unresolvedRecords"):
         assert after[key] == before[key], key
+
+    names = {d["id"]: d["name"] for d in after["disciplines"]}
+    candidates = {c["disciplineId"] for c in after["mappingCandidates"]}
+    assert {names[d] for d in candidates} == {
+        "Математична статистика",
+        "Методи оптимізації та дослідження операцій",
+        "Рівняння математичної фізики",
+        "Статистичні основи веб-аналітики",
+        "Якісна теорія диференціальних рівнянь",
+    }
+
+    assert [d["id"] for d in after["disciplines"]] == [d["id"] for d in before["disciplines"]]
+    for old, new in zip(before["disciplines"], after["disciplines"], strict=True):
+        if new["id"] in candidates:
+            assert old["status"] == "NOT_FOUND_IN_SCHEDULE"
+            assert new == {**old, "status": "NEEDS_MATCHING_CONFIRMATION", "dataComplete": False}
+        else:
+            assert new == old, new["name"]
+
+    expected_issues = [
+        i for i in before["issues"] if not (i["code"] == "MISSING_SCHEDULE" and i["disciplineId"] in candidates)
+    ]
+    assert len(expected_issues) == len(before["issues"]) - len(candidates)
+    assert after["issues"] == expected_issues
+    assert not [i for i in after["issues"] if i["code"] == "MAPPING_UNCONFIRMED"]
+    assert after["readiness"] == "PARTIAL"
 
 
 # ---------------------------------------------------------------------------------------------------------------

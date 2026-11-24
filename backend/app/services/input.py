@@ -5,9 +5,7 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session
 
 from app.db.models import SessionRow, SourceFileRow, WorkspaceRow
-from app.domain.effective import EffectiveInput, Issue, SourceFile, build_effective_input
-from app.domain.matching import mapping_candidates
-from app.domain.schedule_courses import read_schedule_courses
+from app.domain.effective import EffectiveInput, Issue, SourceFile, SourceRef, build_effective_input
 from app.repositories.files import list_files
 from app.repositories.sessions import get_workspace
 from app.schemas.errors import ErrorObject
@@ -23,6 +21,7 @@ from app.schemas.input import (
     ProvenanceDTO,
     ProvenanceSourceDTO,
     ScheduleCourseDTO,
+    UnresolvedRecordDTO,
     WarningDTO,
 )
 from app.schemas.session import PeriodDTO, SessionStateDTO
@@ -89,19 +88,23 @@ def issue_dto(issue: Issue) -> InputIssue:
     )
 
 
-def _manual_provenance() -> ProvenanceDTO:
-    return ProvenanceDTO(sources=[], added_manually=True, manually_edited_fields=[])
-
-
-def _confirmed_mappings(changes: WorkspaceChanges) -> dict[str, list[str]]:
-    """Підтверджені зіставлення `{disciplineId: [courseRecordId]}`."""
-    return {m.discipline_id: list(m.course_record_ids) for m in changes.mappings}
+def _provenance(
+    sources: list[SourceRef], added_manually: bool, edited_fields: list[str] | None = None
+) -> ProvenanceDTO:
+    return ProvenanceDTO(
+        sources=[
+            ProvenanceSourceDTO(
+                file_id=s.file_id, generation=s.generation, source_record_id=s.record_id, location=s.location
+            )
+            for s in sources
+        ],
+        added_manually=added_manually,
+        manually_edited_fields=edited_fields or [],
+    )
 
 
 def input_dto(row: SessionRow, loaded: LoadedInput) -> InputDTO:
     e = loaded.effective
-    courses = read_schedule_courses(loaded.sources)
-    placeable = CalendarPlacementDTO(status="PLACEABLE", reasons=[])
     return InputDTO(
         period=period_dto(row, e.effective_week_count),
         plan_list_confirmed=loaded.changes.plan_list_confirmed,
@@ -115,19 +118,7 @@ def input_dto(row: SessionRow, loaded: LoadedInput) -> InputDTO:
                 semester=d.semester,  # type: ignore[arg-type]
                 status=d.status,  # type: ignore[arg-type]
                 data_complete=d.data_complete,
-                provenance=ProvenanceDTO(
-                    sources=[
-                        ProvenanceSourceDTO(
-                            file_id=s.file_id,
-                            generation=s.generation,
-                            source_record_id=s.record_id,
-                            location=s.location,
-                        )
-                        for s in d.sources
-                    ],
-                    added_manually=d.added_manually,
-                    manually_edited_fields=d.edited_fields,
-                ),
+                provenance=_provenance(d.sources, d.added_manually, d.edited_fields),
             )
             for d in e.disciplines
         ],
@@ -138,41 +129,56 @@ def input_dto(row: SessionRow, loaded: LoadedInput) -> InputDTO:
                 name=g.name,
                 status=g.status,  # type: ignore[arg-type]
                 lesson_ids=g.lesson_ids,
-                provenance=_manual_provenance(),
+                provenance=_provenance(g.sources, g.added_manually),
             )
             for g in e.groups
         ],
-        # Ручні заняття мають повні координати, тому розміщуються в календарі (епік §5.3).
+        # calendarPlacement визначає domain/ (api.md §3): ручні заняття мають повні координати, заняття розкладу —
+        # PLACEABLE лише за відомих дня, часу й тижнів і підтвердженого періоду.
         lessons=[
             LessonDTO(
                 id=x.id,
                 discipline_id=x.discipline_id,
-                type=x.type,
-                group_ids=x.group_ids,  # type: ignore[arg-type]
+                type=x.type,  # type: ignore[arg-type]
+                group_ids=x.group_ids,
                 day=x.day,
                 start_time=x.start_time,
                 end_time=x.end_time,
                 weeks=x.weeks,
                 room=x.room,
                 teacher=x.teacher,
-                calendar_placement=placeable,
-                provenance=_manual_provenance(),
+                calendar_placement=CalendarPlacementDTO(
+                    status=x.placement_status,  # type: ignore[arg-type]
+                    reasons=x.placement_reasons,  # type: ignore[arg-type]
+                ),
+                provenance=_provenance(x.sources, x.added_manually),
             )
             for x in e.lessons
         ],
-        # Зіставлень, групи й заняття розкладів (4.2) і `PUT …/mapping` додають інші частини Епіку 4; кандидат лише
-        # пропонує відповідник і нічого не підтверджує (НП-8).
+        # `mappings` і `PUT …/mapping` додає частина B4b; кандидат лише пропонує відповідник
+        # і нічого не підтверджує (НП-8).
         mappings=[],
         schedule_courses=[
-            ScheduleCourseDTO(id=c.id, file_id=c.file_id, name=c.name, location=c.location) for c in courses
+            ScheduleCourseDTO(id=c.id, file_id=c.file_id, name=c.name, location=c.location) for c in e.schedule_courses
         ],
         mapping_candidates=[
             MappingCandidateDTO(
                 discipline_id=c.discipline_id, course_record_ids=list(c.course_record_ids), match_kind=c.match_kind
             )
-            for c in mapping_candidates(e.disciplines, courses, _confirmed_mappings(loaded.changes))
+            for c in e.mapping_candidates
         ],
-        unresolved_records=[],
+        unresolved_records=[
+            UnresolvedRecordDTO(
+                id=r.id,
+                file_id=r.file_id,
+                discipline_id=r.discipline_id,
+                group_ids=r.group_ids,
+                location=r.location,
+                code=r.code,  # type: ignore[arg-type]
+                message=r.message,
+            )
+            for r in e.unresolved_records
+        ],
         issues=[issue_dto(i) for i in e.issues],
     )
 
