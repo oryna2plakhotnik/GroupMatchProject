@@ -2,6 +2,8 @@
 
 from uuid import UUID
 
+from pydantic import StrictInt
+
 from app.schemas.common import ApiModel, LessonType, MutationDTO, Time
 
 
@@ -18,10 +20,11 @@ class LessonCreateIn(ApiModel):
     # Значення тижнів, порожність і належність груп перевіряє сервіс (епік §5.4).
     type: LessonType
     group_ids: list[UUID]
-    day: int
+    # StrictInt: `true`, "3" і 3.0 не стають числом мовчки (api.md §6, POST lessons: `day: integer`, `weeks: Week[]`).
+    day: StrictInt
     start_time: Time
     end_time: Time
-    weeks: list[int]
+    weeks: list[StrictInt]
     room: str | None = None
     teacher: str | None = None
 
