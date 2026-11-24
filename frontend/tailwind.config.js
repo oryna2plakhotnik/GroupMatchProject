@@ -42,6 +42,13 @@ export default {
         body: ["15px", { lineHeight: "24px" }],
         small: ["13px", { lineHeight: "20px" }],
       },
+      // Рухомий відрізок смуги очікування (без відсотків: показує лише, що екран «очікує»).
+      keyframes: {
+        "gm-slide": { "0%": { left: "-40%" }, "100%": { left: "100%" } },
+      },
+      animation: {
+        "gm-slide": "gm-slide 1.6s ease-in-out infinite",
+      },
     },
   },
   plugins: [],
