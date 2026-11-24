@@ -8,38 +8,28 @@ import re
 from typing import Any
 
 import openpyxl  # type: ignore[import-untyped]  # пакет не постачає типів, а залежність types-openpyxl не додаємо
-from defusedxml.ElementTree import fromstring  # type: ignore[import-untyped]
 
 from app.parsers.schedule_common import RawRow, ScheduleParseError, build_schedule, cell_text, recognise_header
-from app.parsers.schedule_ooxml_container import PackageRules, check_package, read_small_part, resolve_target
+from app.parsers.schedule_ooxml_container import check_package
 
 # Розмір книги: шаблон має шість колонок, а реальні розклади — сотні рядків і один-два аркуші. Без цих меж один файл
 # малого розміру (клітинка в далекому рядку, щільний чи багатоаркушний файл, діапазон об'єднання на мільйон рядків)
-# вичерпує час і пам'ять процесу: `openpyxl` створює об'єкт для кожної клітинки та кожної клітинки діапазону.
-# Усе перевіряється до відкриття книги. Рядки й колонки рахуються для клітинок зі значенням: порожня відформатована
-# клітинка поза межами не є даними (але входить у загальну кількість клітинок).
-MAX_SHEET_ROWS = 10_000
-MAX_SHEET_COLUMNS = 30
-MAX_BOOK_CELLS = 100_000  # усіх аркушів разом
+# вичерпує час і пам'ять процесу: `openpyxl` створює об'єкт для кожної клітинки, кожної клітинки діапазону
+# об'єднання, а `iter_rows` — для кожної позиції сітки до найдальшої клітинки (навіть порожньої).
+# Ліміти діють на кожну XML-частину з клітинками чи `sheetData`, а не лише на аркуші за зв'язками книги: роль частини
+# за іменем, розширенням, коренем чи `Type` зв'язку не береться до уваги.
+# Перевіряються лише ті ліміти, що стосуються XML-проходу до `load_workbook`; ліміти записів — після розбору.
+MAX_SHEET_ROWS = 10_000  # для клітинок зі значенням
+MAX_SHEET_COLUMNS = 30  # для клітинок зі значенням
+MAX_BOOK_CELLS = 100_000  # усі клітинки (елементи `<c>`) усіх аркушів разом, з порожніми відформатованими
+# Позицій сітки, які створить `iter_rows` для всіх аркушів разом: один аркуш на повний розмір 10 000 × 30.
+MAX_GRID_CELLS = MAX_SHEET_ROWS * MAX_SHEET_COLUMNS
 MAX_SHEETS = 20
 MAX_MERGED_CELLS = 100_000
 _MERGE_REF_RE = re.compile(r"([A-Z]{1,5})(\d{1,9}):([A-Z]{1,5})(\d{1,9})")
 _CELL_REF_RE = re.compile(r"([A-Z]{1,5})(\d{1,9})")
 _MAX_REF_CHARS = 40
-
 _WORKBOOK_PART = "xl/workbook.xml"
-_WORKBOOK_RELS = "xl/_rels/workbook.xml.rels"
-_CONTENT_TYPES = "[Content_Types].xml"
-# Типи вмісту, за якими `openpyxl` шукає книгу (XLSX, XLSM, XLTX, XLTM): книга має лежати в стандартному місці.
-_WORKBOOK_CONTENT_TYPES = frozenset(
-    f"application/vnd.openxmlformats-officedocument.spreadsheetml.{kind}+xml"
-    for kind in ("sheet.main", "template.main")
-) | frozenset(
-    f"application/vnd.ms-excel.{kind}+xml" for kind in ("sheet.macroEnabled.main", "template.macroEnabled.main")
-)
-_SHARED_STRINGS_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"
-_SHEET_RELATIONSHIPS = ("/worksheet", "/chartsheet", "/dialogsheet", "/macrosheet")
-_XML_RELATIONSHIPS = ("/styles", "/sharedStrings")
 
 
 def _column_number(letters: str) -> int:
@@ -49,81 +39,60 @@ def _column_number(letters: str) -> int:
     return number
 
 
-def _local(tag: str) -> str:
-    return tag.rpartition("}")[2]
-
-
 class _BookLimits:
-    """Правила книги: які частини XML і які межі аркушів.
+    """Правила книги для кожного елемента кожної XML-частини.
 
-    Не залежать від імені частини, кодування й префікса простору імен: аркуші визначає `workbook.xml.rels`, а елементи
-    приходять від справжнього XML-парсера.
+    Лічильники ведуться по всіх частинах разом: частина з клітинками чи діапазонами об'єднання, хоч би як вона
+    називалася й на що б не посилалася книга, входить у ті самі ліміти.
     """
 
     def __init__(self) -> None:
-        self._sheets: frozenset[str] = frozenset()
-        self._in_sheet = False
         self._merged_cells = 0
         self._cells = 0
+        self._sheets = 0
+        self._grid = 0
+        self._max_row = 0
+        self._max_column = 0
         self._pending: tuple[int, int] | None = None
         self._has_value = False
 
-    def inspect(self, archive: Any) -> PackageRules:
-        xml_parts: set[str] = set()
-        large_parts: set[str] = set()
-        for override in fromstring(read_small_part(archive, _CONTENT_TYPES)):
-            if _local(override.tag) != "Override":
-                continue
-            part = override.get("PartName", "").lstrip("/")
-            content_type = override.get("ContentType", "")
-            if content_type in _WORKBOOK_CONTENT_TYPES and part != _WORKBOOK_PART:
-                raise ScheduleParseError("FILE_PARSE_FAILED", reason="FILE_OPEN_FAILED")
-            if content_type.endswith("+xml"):
-                xml_parts.add(part)
-            if content_type == _SHARED_STRINGS_TYPE:
-                large_parts.add(part)
-        sheets: set[str] = set()
-        for relationship in fromstring(read_small_part(archive, _WORKBOOK_RELS)):
-            kind = relationship.get("Type", "")
-            if relationship.get("TargetMode") == "External":
-                continue
-            target = resolve_target(_WORKBOOK_PART, relationship.get("Target", ""))
-            if kind.endswith(_SHEET_RELATIONSHIPS):
-                sheets.add(target)
-            if kind.endswith(_SHEET_RELATIONSHIPS + _XML_RELATIONSHIPS):
-                xml_parts.add(target)
-            if kind.endswith("/sharedStrings"):
-                large_parts.add(target)
-        if len(sheets) > MAX_SHEETS:
-            raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="TOO_MANY_SHEETS")
-        self._sheets = frozenset(sheets)
-        return PackageRules(xml_parts=frozenset(xml_parts), large_parts=frozenset(large_parts | sheets))
-
-    def start_part(self, name: str) -> None:
-        self._in_sheet = name in self._sheets
+    def start_part(self, _name: str) -> None:
         self._pending = None
+        self._max_row = 0
+        self._max_column = 0
 
     def element(self, name: str, attrib: dict[str, str]) -> None:
-        if not self._in_sheet:
-            return
-        if name == "mergeCell":
+        if name == "sheetData":  # аркуш — це `sheetData`, а не корінь `worksheet`: `openpyxl` шукає саме його
+            self._sheets += 1
+            if self._sheets > MAX_SHEETS:
+                raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="TOO_MANY_SHEETS")
+        elif name == "mergeCell":
             self._merge(attrib.get("ref", ""))
         elif name == "c":
             self._cells += 1
             if self._cells > MAX_BOOK_CELLS:
                 raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="SHEET_TOO_LARGE")
             self._pending = self._position(attrib.get("r"))
+            if self._pending is not None:
+                self._max_column = max(self._max_column, self._pending[0])
+                self._max_row = max(self._max_row, self._pending[1])
             self._has_value = False
         elif name in ("v", "is"):
             self._has_value = True
 
     def end(self, name: str) -> None:
-        if self._in_sheet and name == "c" and self._pending is not None and self._has_value:
-            column, row = self._pending
-            if column > MAX_SHEET_COLUMNS or row > MAX_SHEET_ROWS:
-                raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="SHEET_TOO_LARGE")
         if name == "c":
+            if self._pending is not None and self._has_value:
+                column, row = self._pending
+                if column > MAX_SHEET_COLUMNS or row > MAX_SHEET_ROWS:
+                    raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="SHEET_TOO_LARGE")
             self._pending = None
+
+    def end_part(self, _name: str) -> None:
+        """Сітка, яку створить `iter_rows` для частини (в межах лімітів, порожні клітинки теж)."""
+        self._grid += min(self._max_row, MAX_SHEET_ROWS) * min(self._max_column, MAX_SHEET_COLUMNS)
+        if self._grid > MAX_GRID_CELLS:
+            raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="SHEET_TOO_LARGE")
 
     @staticmethod
     def _position(ref: str | None) -> tuple[int, int] | None:
@@ -148,10 +117,10 @@ def _check_container(content: bytes) -> None:
     check_package(
         content,
         _WORKBOOK_PART,
-        inspect=limits.inspect,
         on_part=limits.start_part,
         on_element=limits.element,
         on_end=limits.end,
+        on_part_end=limits.end_part,
     )
 
 
