@@ -8,27 +8,16 @@ import uuid
 from sqlalchemy.orm import Session
 
 from app.db.models import SessionRow
-from app.schemas.common import Meta, MutationDTO
+from app.schemas.common import Meta
 from app.schemas.errors import ErrorDetail
 from app.schemas.manual import GroupCreatedDTO, GroupCreateIn, LessonCreatedDTO, LessonCreateIn
 from app.schemas.workspace import ManualGroup, ManualLesson
 from app.services.access import Mutation, run_mutation
 from app.services.errors import ApiError, detail, not_found, validation_failed
-from app.services.input import LoadedInput, load_input, save_changes
+from app.services.input import load_input, save_changes
+from app.services.mutations import discipline_or_404, mutation_dto
 
 MAX_GROUP_NAME = 100
-
-
-def _discipline_or_404(loaded: LoadedInput, raw_discipline_id: str):
-    discipline = loaded.effective.discipline(raw_discipline_id)
-    if discipline is None:
-        # Чужа, невідома дисципліна або запис іншого семестру не розкриваються (api.md §2).
-        raise not_found()
-    return discipline
-
-
-def _mutation_dto(result: Mutation) -> MutationDTO:
-    return MutationDTO(changed=result.changed, affected_entity_ids=result.affected_ids, result_reset=False)
 
 
 def normalize_group_name(name: str) -> str:
@@ -40,7 +29,7 @@ def add_group(
 ) -> tuple[GroupCreatedDTO, Meta]:
     def action(row: SessionRow) -> Mutation:
         loaded = load_input(db, row)
-        discipline = _discipline_or_404(loaded, discipline_id)
+        discipline = discipline_or_404(loaded, discipline_id)
         name = normalize_group_name(body.name)
         if not name:
             raise validation_failed([detail("/name", "REQUIRED", "Вкажіть назву групи.")])
@@ -55,7 +44,7 @@ def add_group(
         return Mutation(value=group.id, changed=True, affected_ids=[group.id])
 
     result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
-    return GroupCreatedDTO(group_id=str(result.value), mutation=_mutation_dto(result)), response_meta
+    return GroupCreatedDTO(group_id=str(result.value), mutation=mutation_dto(result)), response_meta
 
 
 def _minutes(value: str) -> int:
@@ -92,7 +81,7 @@ def add_lesson(
 ) -> tuple[LessonCreatedDTO, Meta]:
     def action(row: SessionRow) -> Mutation:
         loaded = load_input(db, row)
-        discipline = _discipline_or_404(loaded, discipline_id)
+        discipline = discipline_or_404(loaded, discipline_id)
         group_ids = [str(g) for g in body.group_ids]
 
         details = _lesson_details(body, group_ids, loaded.effective.effective_week_count)
@@ -122,4 +111,4 @@ def add_lesson(
         return Mutation(value=lesson.id, changed=True, affected_ids=[lesson.id, discipline.id])
 
     result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
-    return LessonCreatedDTO(lesson_id=str(result.value), mutation=_mutation_dto(result)), response_meta
+    return LessonCreatedDTO(lesson_id=str(result.value), mutation=mutation_dto(result)), response_meta
