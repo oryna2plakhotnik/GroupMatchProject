@@ -41,6 +41,8 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
   const [pickerKey, setPickerKey] = useState(0);
   const [names, setNames] = useState<Record<string, string>>({});
   const [results, setResults] = useState<UploadResultLine[]>([]);
+  // Одночасно — один запит, що змінює вхід: інакше другий отримає 412 (повторне рев'ю PR #152, дрібні 3–4).
+  const [replacing, setReplacing] = useState(false);
 
   const upload = useMutation({
     mutationFn: (chosen: File[]) => api.uploadSchedules(chosen, revision),
@@ -92,7 +94,8 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
               name={names[file.id]}
               revision={revision}
               inpReady={inpReady}
-              busy={upload.isPending}
+              busy={upload.isPending || replacing}
+              onBusyChange={setReplacing}
               onReplaced={onReplaced}
               onChanged={onChanged}
             />
@@ -135,15 +138,16 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
         </label>
         <Button
           type="submit"
-          disabled={selected.length === 0 || tooMany !== null}
+          disabled={selected.length === 0 || tooMany !== null || replacing}
           loading={upload.isPending}
-          aria-describedby={tooMany ? "schedule-upload-limit" : undefined}
+          aria-describedby={tooMany || replacing ? "schedule-upload-limit" : undefined}
         >
           {upload.isPending ? "Обробляємо…" : "Додати розклади"}
         </Button>
       </form>
       <div role="status" id="schedule-upload-limit">
         {tooMany && <Alert tone="warn">{tooMany}</Alert>}
+        {replacing && <p className="text-small text-muted">Зачекайте, поки завершиться заміна файлу.</p>}
       </div>
       <ErrorNote error={upload.error} />
     </Card>
@@ -155,13 +159,14 @@ interface RowProps {
   name: string | undefined;
   revision: number;
   inpReady: boolean;
-  /** Триває завантаження: ревізія ось-ось зміниться, тож заміна чекає (рев'ю PR #152, п. 8). */
+  /** Триває інше завантаження чи заміна: ревізія ось-ось зміниться, тож заміна чекає (рев'ю PR #152). */
   busy: boolean;
+  onBusyChange: (busy: boolean) => void;
   onReplaced: (fileId: string, name: string) => void;
   onChanged: () => void;
 }
 
-function ScheduleRow({ file, name, revision, inpReady, busy, onReplaced, onChanged }: RowProps) {
+function ScheduleRow({ file, name, revision, inpReady, busy, onBusyChange, onReplaced, onChanged }: RowProps) {
   const title = scheduleTitle(file.filename, name);
   return (
     <li className="space-y-2.5 rounded-card border border-line p-4">
@@ -197,6 +202,7 @@ function ScheduleRow({ file, name, revision, inpReady, busy, onReplaced, onChang
             title={title}
             revision={revision}
             busy={busy}
+            onBusyChange={onBusyChange}
             onReplaced={onReplaced}
             onChanged={onChanged}
           />
@@ -224,22 +230,27 @@ interface ReplaceProps {
   title: string;
   revision: number;
   busy: boolean;
+  onBusyChange: (busy: boolean) => void;
   onReplaced: (fileId: string, name: string) => void;
   onChanged: () => void;
 }
 
 /** Заміна FAILED-розкладу (PUT /files/{id}); сервер не перевіряє, що це «той самий» розклад (§6.5). */
-function ReplaceButton({ file, title, revision, busy, onReplaced, onChanged }: ReplaceProps) {
+function ReplaceButton({ file, title, revision, busy, onBusyChange, onReplaced, onChanged }: ReplaceProps) {
   const [pickerKey, setPickerKey] = useState(0);
   const replace = useMutation({
     mutationFn: (chosen: File) => api.replaceFile(file.id, chosen, file.generation, revision),
+    onMutate: () => onBusyChange(true),
     onSuccess: (_, chosen) => onReplaced(file.id, chosen.name),
     // Поле скидається й після помилки, щоб той самий файл можна було вибрати знову (повтор після 412).
     onSettled: () => {
       setPickerKey((k) => k + 1);
+      onBusyChange(false);
       onChanged();
     },
   });
+  const waiting = busy && !replace.isPending;
+  const waitingId = `replace-wait-${file.id}`;
 
   return (
     <div className="space-y-2">
@@ -256,12 +267,18 @@ function ReplaceButton({ file, title, revision, busy, onReplaced, onChanged }: R
           aria-label={`Замінити файл: ${title}`}
           className="sr-only"
           disabled={replace.isPending || busy}
+          aria-describedby={waiting ? waitingId : undefined}
           onChange={(e) => {
             const chosen = e.target.files?.[0];
             if (chosen) replace.mutate(chosen);
           }}
         />
       </label>
+      {waiting && (
+        <p id={waitingId} className="text-small text-muted">
+          Зачекайте, поки завершиться інше завантаження чи заміна.
+        </p>
+      )}
       <ErrorNote error={replace.error} />
     </div>
   );
