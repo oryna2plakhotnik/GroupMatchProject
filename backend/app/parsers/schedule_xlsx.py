@@ -5,92 +5,83 @@
 
 import io
 import re
-import zipfile
-import zlib
 from typing import Any
 
 import openpyxl  # type: ignore[import-untyped]  # пакет не постачає типів, а залежність types-openpyxl не додаємо
 
+from app.parsers.ooxml_container import check_package
 from app.parsers.schedule_common import RawRow, ScheduleParseError, build_schedule, cell_text, recognise_header
 
-MAX_UNPACKED_BYTES = 50 * 1024 * 1024  # overview.md §8
-# Розмір аркуша: до 20 000 записів занять (overview.md §8), шаблон має шість колонок. Без цих меж один файл малого
-# розміру з клітинкою в далекому рядку чи діапазоном об'єднання на мільйон рядків вичерпує пам'ять процесу.
-MAX_SHEET_ROWS = 20_000
-MAX_SHEET_COLUMNS = 100
+# Розмір аркуша: шаблон має шість колонок, а реальні розклади — сотні рядків. Без цих меж один файл малого розміру
+# (клітинка в далекому рядку, щільний аркуш, діапазон об'єднання на мільйон рядків) вичерпує час і пам'ять процесу:
+# `openpyxl` створює об'єкт для кожної клітинки. Перевіряється до відкриття книги.
+MAX_SHEET_ROWS = 10_000
+MAX_SHEET_COLUMNS = 30
+MAX_SHEET_CELLS = 100_000
 MAX_MERGED_CELLS = 100_000
-_PROLOG_BYTES = 64 * 1024
-_CHUNK_BYTES = 64 * 1024
-_XML_DECLARATION_RE = re.compile(rb"<!\s*(?:DOCTYPE|ENTITY)", re.IGNORECASE)
-_MERGE_TAG_RE = re.compile(rb"<(?:\w+:)?mergeCell\b")
-_MERGE_REF_RE = re.compile(rb"<(?:\w+:)?mergeCell\b[^>]*?\bref=[\"']([A-Z]{1,5})(\d{1,9}):([A-Z]{1,5})(\d{1,9})[\"']")
-
-# ValueError охоплює UnicodeDecodeError: `zipfile` кидає його, коли ім'я запису позначено як UTF-8, але не є ним.
-_CONTAINER_ERRORS = (zipfile.BadZipFile, zlib.error, OSError, EOFError, RuntimeError, NotImplementedError, ValueError)
+_MERGE_REF_RE = re.compile(r"([A-Z]{1,5})(\d{1,9}):([A-Z]{1,5})(\d{1,9})")
+_CELL_REF_RE = re.compile(r"([A-Z]{1,5})(\d{1,9})")
+_MAX_REF_CHARS = 40
 
 
-def _column_number(letters: bytes) -> int:
+def _column_number(letters: str) -> int:
     number = 0
     for letter in letters:
-        number = number * 26 + letter - ord("A") + 1
+        number = number * 26 + ord(letter) - ord("A") + 1
     return number
 
 
-def _merged_cells_area(sheet_xml: bytes) -> int:
-    """Загальна кількість клітинок у діапазонах об'єднання аркуша. Перевіряється до openpyxl: він створює об'єкт
-    для кожної клітинки діапазону вже під час завантаження книги."""
-    refs = _MERGE_REF_RE.findall(sheet_xml)
-    if len(refs) != len(_MERGE_TAG_RE.findall(sheet_xml)):
-        raise ScheduleParseError("FILE_PARSE_FAILED", reason="INVALID_MERGE")
-    area = 0
-    for first_col, first_row, last_col, last_row in refs:
+class _SheetLimits:
+    """Правила аркуша для кожного елемента XML усіх частин файлу: не залежать від імені, кодування й префікса."""
+
+    def __init__(self) -> None:
+        self._merged_cells = 0
+        self._cells = 0
+
+    def start_part(self, _name: str) -> None:
+        self._cells = 0
+
+    def element(self, name: str, attrib: dict[str, str]) -> None:
+        if name == "mergeCell":
+            self._merge(attrib.get("ref", ""))
+        elif name == "c":
+            self._cells += 1
+            if self._cells > MAX_SHEET_CELLS:
+                raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="SHEET_TOO_LARGE")
+            self._reference(attrib.get("r"), column=True)
+        elif name == "row":
+            self._reference(attrib.get("r"), column=False)
+
+    def _merge(self, ref: str) -> None:
+        match = _MERGE_REF_RE.fullmatch(ref) if len(ref) <= _MAX_REF_CHARS else None
+        if match is None:
+            raise ScheduleParseError("FILE_PARSE_FAILED", reason="INVALID_MERGE")
+        first_col, first_row, last_col, last_row = match.groups()
         columns = abs(_column_number(last_col) - _column_number(first_col)) + 1
         rows = abs(int(last_row) - int(first_row)) + 1
-        area += columns * rows
-    return area
+        self._merged_cells += columns * rows
+        if self._merged_cells > MAX_MERGED_CELLS:
+            raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="MERGED_RANGE_TOO_LARGE")
+
+    @staticmethod
+    def _reference(ref: str | None, *, column: bool) -> None:
+        """Адреса клітинки (`AB12`) або номер рядка (`12`): координати поза межами аркуша відхиляються."""
+        if ref is None or len(ref) > _MAX_REF_CHARS:
+            return
+        if column:
+            match = _CELL_REF_RE.fullmatch(ref)
+            if match is None:
+                return
+            letters, number = match.groups()
+            if _column_number(letters) > MAX_SHEET_COLUMNS or int(number) > MAX_SHEET_ROWS:
+                raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="SHEET_TOO_LARGE")
+        elif ref.isascii() and ref.isdigit() and int(ref) > MAX_SHEET_ROWS:
+            raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="SHEET_TOO_LARGE")
 
 
 def _check_container(content: bytes) -> None:
-    """Тип визначається за вмістом, а не за розширенням. Пошкоджене, небезпечне й завелике відхиляється до розбору."""
-    if not content.startswith(b"PK"):
-        raise ScheduleParseError("UNSUPPORTED_FILE_FORMAT")
-    try:
-        archive = zipfile.ZipFile(io.BytesIO(content))
-    except _CONTAINER_ERRORS as exc:
-        raise ScheduleParseError("FILE_PARSE_FAILED", reason="FILE_OPEN_FAILED") from exc
-    with archive:
-        if "xl/workbook.xml" not in archive.namelist():
-            raise ScheduleParseError("UNSUPPORTED_FILE_FORMAT")
-        infos = archive.infolist()
-        if sum(info.file_size for info in infos) > MAX_UNPACKED_BYTES:
-            raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED")
-        total = 0
-        merged_cells = 0
-        try:
-            for info in infos:
-                if info.is_dir():
-                    continue
-                prolog = b""
-                is_xml = info.filename.endswith((".xml", ".rels"))
-                is_sheet = info.filename.startswith("xl/worksheets/") and info.filename.endswith(".xml")
-                sheet_xml = bytearray()
-                with archive.open(info) as member:
-                    while chunk := member.read(_CHUNK_BYTES):
-                        total += len(chunk)  # заявлений розмір у заголовку архіву може не збігатися з реальним
-                        if total > MAX_UNPACKED_BYTES:
-                            raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED")
-                        if is_xml and len(prolog) < _PROLOG_BYTES:
-                            prolog += chunk[: _PROLOG_BYTES - len(prolog)]
-                        if is_sheet:
-                            sheet_xml += chunk
-                if _XML_DECLARATION_RE.search(prolog):
-                    raise ScheduleParseError("FILE_PARSE_FAILED", reason="XML_ENTITIES")
-                if is_sheet:
-                    merged_cells += _merged_cells_area(bytes(sheet_xml))
-                    if merged_cells > MAX_MERGED_CELLS:
-                        raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="MERGED_RANGE_TOO_LARGE")
-        except _CONTAINER_ERRORS as exc:
-            raise ScheduleParseError("FILE_PARSE_FAILED", reason="FILE_OPEN_FAILED") from exc
+    limits = _SheetLimits()
+    check_package(content, "xl/workbook.xml", on_part=limits.start_part, on_element=limits.element)
 
 
 def _find_header(grid: list[list[Any]]) -> tuple[int, dict[str, int]] | None:
