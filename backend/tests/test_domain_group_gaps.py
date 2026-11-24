@@ -126,7 +126,7 @@ def test_overlap_inside_a_group_is_not_a_gap():
     assert result.group_gaps == {"g1": []}
 
 
-def test_manual_group_without_lessons_has_no_lessons_gap():
+def test_manual_group_without_lessons_has_no_lessons_reason():
     result = build(
         [inp(ALGEBRA)],
         manualGroups=[{"id": "m1", "disciplineId": f"d:{ALGEBRA}", "name": "М1"}],

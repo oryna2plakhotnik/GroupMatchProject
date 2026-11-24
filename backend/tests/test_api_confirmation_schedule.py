@@ -13,6 +13,8 @@ from test_api_files_schedule import items
 from test_api_mapping import MATH_STATISTICS, assert_error, discipline_id, revision
 from test_parser_schedule_xlsx import build_xlsx, row
 
+from app.services.confirmation import _GAP_MESSAGES
+
 INP = fixture_bytes("inp_sample_2025_2026.pdf")
 COURSE = f"{MATH_STATISTICS}, Тестенко А.Б."
 
@@ -116,7 +118,7 @@ def test_group_with_unknown_weeks_cannot_be_confirmed(new_session):
 
     error = assert_error(confirm_group(s, broken), 409, "GROUP_INCOMPLETE")
 
-    assert error["message"]
+    assert "тижн" in error["message"], "повідомлення називає причину: заняття без відомих тижнів"
     assert revision(s) == before, "відмова ревізію не змінює"
     assert group_of(s.input(), broken)["status"] == "UNCHECKED_MISSING_DATA"
     assert confirm_group(s, complete).status_code == 200, "інша група тієї самої дисципліни підтверджується"
@@ -195,3 +197,55 @@ def test_stale_revision_is_rejected_for_imported_group(new_session):
 
     assert_error(confirm_group(s, group, revision=s.revision + 5), 412, "INPUT_REVISION_MISMATCH")
     assert group_of(s.input(), group)["status"] == "UNCHECKED_MISSING_DATA"
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Доповнення за ШІ-рев'ю (тести додано до виправлення; код не змінювався)
+# ---------------------------------------------------------------------------------------------------------------
+
+
+def test_confirmed_group_that_later_gets_a_gap_cannot_be_confirmed_again(new_session):
+    """Чинним підтвердження лишається, лише поки прогалин немає: після дубля з другого файлу повтор дає 409."""
+    first = schedule_of(row(course=COURSE, group="1", weeks="2-11"))
+    s = session_with(new_session, first)
+    group = group_id(map_math(s), "1")
+    assert confirm_group(s, group).status_code == 200
+    second = schedule_of(row(course=COURSE, group="1", weeks="2-11", day="Вівторок", room="2-202"))
+    items(s.upload([("SCHEDULE", "s2.xlsx", second)]))
+    map_math(s)
+    assert group_of(s.input(), group)["status"] == "UNCHECKED_MISSING_DATA", "дубль зробив підтвердження нечинним"
+    before = revision(s)
+
+    assert_error(confirm_group(s, group), 409, "GROUP_INCOMPLETE")
+
+    assert revision(s) == before
+
+
+def test_manual_group_of_discipline_with_unresolved_record_is_blocked_too(new_session):
+    """Фіксує поточну поведінку: нерозв'язаний запис блокує всі групи дисципліни, зокрема ручні (НП-2,
+    domain-model.md §5.1). Чи застосовується це до групи з суто ручними заняттями, у `api.md` §6 не визначено
+    (відкрите питання, `04-schedules-mapping.md` §14)."""
+    lab = schedule_of(row(course=COURSE, group="Лабораторна"), row(course=COURSE, group="1", weeks="2-11"))
+    s = session_with(new_session, lab)
+    data = map_math(s)
+    discipline = discipline_id(data, MATH_STATISTICS)
+    created = s.post(f"/disciplines/{discipline}/groups", json={"name": "М1"})
+    assert created.status_code == 201, created.text
+    manual = created.json()["data"]["groupId"]
+    lesson = {
+        "type": "PRACTICE",
+        "groupIds": [manual],
+        "day": 3,
+        "startTime": "13:30",
+        "endTime": "14:50",
+        "weeks": list(range(1, 15)),
+        "room": None,
+        "teacher": None,
+    }
+    assert s.post(f"/disciplines/{discipline}/lessons", json=lesson).status_code == 201
+
+    assert_error(confirm_group(s, manual), 409, "GROUP_INCOMPLETE")
+
+
+def test_every_gap_reason_has_a_message():
+    assert set(_GAP_MESSAGES) == {"NO_LESSONS", "UNPLACED_LESSON", "UNRESOLVED_DUPLICATE", "UNRESOLVED_RECORD"}
