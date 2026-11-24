@@ -9,7 +9,7 @@ from typing import Any
 
 import openpyxl  # type: ignore[import-untyped]  # пакет не постачає типів, а залежність types-openpyxl не додаємо
 
-from app.parsers.ooxml_container import check_package
+from app.parsers.schedule_ooxml_container import check_package
 from app.parsers.schedule_common import RawRow, ScheduleParseError, build_schedule, cell_text, recognise_header
 
 # Розмір аркуша: шаблон має шість колонок, а реальні розклади — сотні рядків. Без цих меж один файл малого розміру
