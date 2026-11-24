@@ -19,15 +19,19 @@ from openpyxl.reader.excel import load_workbook
 from test_parser_schedule_xlsx import build_xlsx, parse_one, row
 from test_parser_schedule_xlsx_hardening import rejected, with_merge_ref
 
-from app.parsers import schedule_common
+from app.parsers import schedule_common, schedule_ooxml_container
 from app.parsers.schedule_common import ScheduleParseError
 from app.parsers.schedule_ooxml_container import (
     MAX_ELEMENTS_PER_LARGE_PART,
     MAX_ELEMENTS_PER_PART,
     MAX_XML_PART_BYTES,
+    MAX_XML_PART_BYTES_OTHER,
+    MAX_XML_TOTAL_BYTES,
+    MAX_ZIP_ENTRIES,
 )
 from app.parsers.schedule_xlsx import (
     MAX_BOOK_CELLS,
+    MAX_GRID_CELLS,
     MAX_SHEET_COLUMNS,
     MAX_SHEET_ROWS,
     MAX_SHEETS,
@@ -112,16 +116,17 @@ def test_huge_merge_is_rejected_in_a_sheet_stored_under_a_nonstandard_path(workb
     assert rejected(content) == "IMPORT_LIMIT_EXCEEDED"
 
 
-def test_sheet_part_without_xml_extension_is_rejected(workbook_is_never_loaded):
-    """Аркуш, на який веде `workbook.xml.rels`, має бути `.xml`: інакше його не відрізнити від двійкового вмісту."""
+def test_huge_merge_is_rejected_in_a_sheet_part_with_a_binary_extension(workbook_is_never_loaded):
+    """Ліміти діють на кожну XML-подібну частину, а не лише на ту, що має розширення `.xml`."""
     content = rewrite(huge_merge_book(), rename={SHEET: "xl/worksheets/sheet1.bin"})
-    assert rejected(content) == "FILE_PARSE_FAILED"
+    assert rejected(content) == "IMPORT_LIMIT_EXCEEDED"
 
 
-def test_sheet_part_padded_with_whitespace_is_rejected(workbook_is_never_loaded):
-    """Обхід за повторним рев'ю: 5000 пробілів перед вмістом ховали аркуш `.bin` від визначення типу за початком."""
-    content = rewrite(huge_merge_book(), {SHEET: lambda d: b" " * 5000 + d}, rename={SHEET: "xl/worksheets/s.bin"})
-    assert rejected(content) == "FILE_PARSE_FAILED"
+@pytest.mark.parametrize("padding", [5000, 200_000])
+def test_sheet_part_padded_with_whitespace_is_still_checked(padding, workbook_is_never_loaded):
+    """Пробіли перед вмістом (понад 4096 байтів і понад розмір чанка) не ховають аркуш `.bin` від перевірки."""
+    content = rewrite(huge_merge_book(), {SHEET: lambda d: b" " * padding + d}, rename={SHEET: "xl/worksheets/s.bin"})
+    assert rejected(content) == "IMPORT_LIMIT_EXCEEDED"
 
 
 def test_huge_merge_is_rejected_when_the_tag_prefix_contains_a_hyphen(workbook_is_never_loaded):
@@ -362,6 +367,15 @@ def test_flood_of_elements_below_the_limit_is_accepted():
     assert len(payload["lessons"]) == 1
 
 
+def test_non_sheet_xml_part_over_its_smaller_size_limit_is_rejected(workbook_is_never_loaded):
+    """Службові частини (стилі, тема) малі: для них ліміт розміру менший, ніж для аркуша."""
+    padding = b" " * (MAX_XML_PART_BYTES_OTHER + 1)
+    content = rewrite(
+        build_xlsx([row()]), {"xl/styles.xml": lambda d: d.replace(b"</styleSheet>", padding + b"</styleSheet>")}
+    )
+    assert rejected(content) == "IMPORT_LIMIT_EXCEEDED"
+
+
 def test_xml_part_over_the_size_limit_is_rejected(workbook_is_never_loaded):
     """Довгий токен дає квадратичний час у старих версіях libexpat (2.5.0 і раніше), версія на сервері невідома."""
     padding = b" " * (MAX_XML_PART_BYTES + 1)
@@ -374,37 +388,75 @@ def test_xml_part_over_the_size_limit_is_rejected(workbook_is_never_loaded):
 # ---------------------------------------------------------------------------------------------------------------
 
 
-def test_part_with_an_unknown_extension_is_rejected(workbook_is_never_loaded):
-    assert rejected(with_parts(build_xlsx([row()]), {"xl/media/data.dat": b"x"})) == "FILE_PARSE_FAILED"
+def test_sheet_with_a_nonstandard_relationship_type_is_still_limited(workbook_is_never_loaded):
+    """`openpyxl` читає аркуш за `<sheet r:id>` незалежно від `Type` зв'язку (третє рев'ю, Н-Б1)."""
+    content = rewrite(
+        huge_merge_book(),
+        {"xl/_rels/workbook.xml.rels": lambda d: d.replace(b'relationships/worksheet"', b'relationships/foo"')},
+    )
+    assert rejected(content) == "IMPORT_LIMIT_EXCEEDED"
+
+
+def test_dot_dot_in_a_part_name_does_not_hide_a_sheet(workbook_is_never_loaded):
+    """`openpyxl` відкриває запис за буквальним іменем `xl/foo/../worksheets/sheet1.xml` (третє рев'ю, Н-Б2)."""
+    content = rewrite(huge_merge_book(), rename={SHEET: "xl/foo/../worksheets/sheet1.xml"})
+    assert rejected(content) == "IMPORT_LIMIT_EXCEEDED"
+
+
+def comments_part(count: int) -> bytes:
+    body = b'<comment ref="A1"><text><t>x</t></text></comment>' * count
+    return (
+        f'<?xml version="1.0" encoding="UTF-8"?><comments xmlns="{MAIN_NS}"><commentList>'.encode()
+        + body
+        + b"</commentList></comments>"
+    )
+
+
+@pytest.mark.parametrize("name", ["xl/comments1.xml", "xl/comments1.bin", "xl/media/comments.dat", "xl/comments1"])
+def test_oversized_xml_part_is_rejected_whatever_its_name_or_extension(name, workbook_is_never_loaded):
+    """Коментарі аркуша в `comments1.bin` із 600 000 `<comment>` давали 15 с і 985 МБ (третє рев'ю, Н-Б3)."""
+    content = with_parts(build_xlsx([row()]), {name: comments_part(MAX_ELEMENTS_PER_PART)})
+    assert rejected(content) == "IMPORT_LIMIT_EXCEEDED"
+
+
+def test_xml_entities_in_a_part_with_a_binary_extension_are_rejected(workbook_is_never_loaded):
+    part = b'<?xml version="1.0"?><!DOCTYPE r [<!ENTITY a "b">]><r/>'
+    assert rejected(with_parts(build_xlsx([row()]), {"xl/embeddings/data.bin": part})) == "FILE_PARSE_FAILED"
 
 
 @pytest.mark.parametrize(
     ("name", "data"),
     [
         ("xl/media/image1.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 100),
+        ("xl/media/image2.tif", b"II*\x00" + b"\x00" * 100),  # NUL серед перших байтів, але не UTF-16
+        ("xl/media/image3.emf", b"\x01\x00\x00\x00" + b"\x00" * 100),
         ("xl/printerSettings/printerSettings1.bin", b"\x00\x01\x02" * 100),
-        # VML зі старих коментарів Excel не є коректним XML (`<br>` без закриття): його не розбираємо, лише обмежуємо.
+        # Типи, яких немає в короткому переліку, але які Office пише: їх не відхиляємо за розширенням (Н-В2).
+        ("xl/media/icon.svg", b'<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"><g/></svg>'),
+        ("xl/media/image4.webp", b"RIFF\x00\x00\x00\x00WEBP"),
+        ("xl/media/image5.wdp", b"II\xbc\x01"),
+        ("xl/fonts/font1.odttf", b"\x13\x37" * 200),
+        ("xl/embeddings/nested.xlsx", b"PK\x03\x04" + b"\x00" * 50),
+        ("xl/media/doc.pdf", b"%PDF-1.4\n"),
+        ("xl/media/video.mp4", b"\x00\x00\x00\x18ftypmp42"),
+        # VML зі старих коментарів Excel не є коректним XML (`<br>` без закриття): його не розбираємо суворо.
         ("xl/drawings/vmlDrawing1.vml", b"<xml><v:shape><br></v:shape></xml>"),
     ],
 )
-def test_ordinary_binary_and_vml_parts_are_accepted(name, data):
+def test_ordinary_office_parts_are_accepted(name, data):
     payload, _ = parse_schedule_xlsx(with_parts(build_xlsx([row()]), {name: data}))
     assert len(payload["lessons"]) == 1
 
 
-def test_workbook_declared_at_another_path_is_rejected(workbook_is_never_loaded):
-    """`openpyxl` шукає книгу за `[Content_Types].xml`; обманка в `xl/workbook.xml` не повинна обходити перевірку."""
-
-    def workbook_copy(path: str) -> bytes:
-        with zipfile.ZipFile(io.BytesIO(build_xlsx([row()]))) as archive:
-            return archive.read(path)
-
+def test_core_properties_in_a_psmdcp_part_are_accepted():
+    """Типово для файлів із `System.IO.Packaging`/EPPlus: частина `.psmdcp` із Override `core-properties+xml` (Н-В2)."""
+    name = "package/services/metadata/core-properties/abc.psmdcp"
+    data = b'<?xml version="1.0"?><coreProperties xmlns="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"/>'
     override = (
-        '<Override PartName="/xl/other.xml" '
-        'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+        f'<Override PartName="/{name}" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
     )
-    content = with_parts(build_xlsx([row()]), {"xl/other.xml": workbook_copy("xl/workbook.xml")}, override)
-    assert rejected(content) == "FILE_PARSE_FAILED"
+    payload, _ = parse_schedule_xlsx(with_parts(build_xlsx([row()]), {name: data}, override))
+    assert len(payload["lessons"]) == 1
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -422,3 +474,60 @@ def test_empty_formatted_cell_outside_the_sheet_limits_is_not_an_error(ref):
     )
     payload, _ = parse_schedule_xlsx(content)
     assert len(payload["lessons"]) == 1
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Третє рев'ю: порожні відформатовані клітинки матеріалізуються в `iter_rows`, загальні бюджети
+# ---------------------------------------------------------------------------------------------------------------
+
+
+def sheet_with_one_empty_cell(ref: str) -> bytes:
+    head = f'<?xml version="1.0" encoding="UTF-8"?><worksheet {SHEET_NS}>'
+    return f'{head}<sheetData><row r="1"><c r="{ref}" s="0"/></row></sheetData></worksheet>'.encode()
+
+
+def test_many_sheets_with_one_far_empty_cell_each_are_rejected_before_the_workbook_is_loaded(workbook_is_never_loaded):
+    """20 аркушів по одній порожній клітинці `AD10000`: `iter_rows` створив би 6 млн об'єктів (18 с, 1,2 ГБ, Н-Б4)."""
+    assert 2 * MAX_SHEET_ROWS * MAX_SHEET_COLUMNS > MAX_GRID_CELLS
+    sheet = sheet_with_one_empty_cell(f"{column_letters(MAX_SHEET_COLUMNS)}{MAX_SHEET_ROWS}")
+    changes = {f"xl/worksheets/sheet{n}.xml": (lambda _data: sheet) for n in range(1, MAX_SHEETS + 1)}
+    assert rejected(rewrite(workbook_with_sheets(MAX_SHEETS), changes)) == "IMPORT_LIMIT_EXCEEDED"
+
+
+def test_one_sheet_with_a_far_empty_cell_is_accepted_and_its_grid_is_bounded():
+    far = f"{column_letters(MAX_SHEET_COLUMNS)}{MAX_SHEET_ROWS}"
+    content = rewrite(
+        build_xlsx([row()]),
+        {
+            SHEET: lambda d: d.replace(
+                b"</sheetData>", f'<row r="{MAX_SHEET_ROWS}"><c r="{far}" s="0"/></row></sheetData>'.encode()
+            )
+        },
+    )
+    started = time.monotonic()
+    payload, _ = parse_schedule_xlsx(content)
+    assert len(payload["lessons"]) == 1
+    assert time.monotonic() - started < 10.0
+
+
+def test_total_xml_size_of_the_workbook_is_limited(workbook_is_never_loaded):
+    """Кілька великих частин під ліміт кожної разом дають понад 9 с у старих версіях libexpat (Н-В1)."""
+    padding = b" " * (MAX_XML_PART_BYTES - 1000)
+    parts = {
+        f"xl/worksheets/extra{n}.xml": f'<?xml version="1.0"?><worksheet {SHEET_NS}><sheetData>'.encode()
+        + padding
+        + b"</sheetData></worksheet>"
+        for n in range(MAX_XML_TOTAL_BYTES // len(padding) + 1)
+    }
+    assert rejected(with_parts(build_xlsx([row()]), parts)) == "IMPORT_LIMIT_EXCEEDED"
+
+
+def test_number_of_zip_entries_is_limited(workbook_is_never_loaded):
+    parts = {f"xl/media/f{n}.bin": b"x" for n in range(MAX_ZIP_ENTRIES + 1)}
+    assert rejected(with_parts(build_xlsx([row()]), parts)) == "IMPORT_LIMIT_EXCEEDED"
+
+
+def test_scan_has_a_wall_clock_budget(monkeypatch, workbook_is_never_loaded):
+    """Страхівка від повільного парсера на сервері з іншою libexpat: перевірка не триває довше за бюджет."""
+    monkeypatch.setattr(schedule_ooxml_container, "MAX_SCAN_SECONDS", -1.0)
+    assert rejected(build_xlsx([row()])) == "IMPORT_LIMIT_EXCEEDED"
