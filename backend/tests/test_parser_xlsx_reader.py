@@ -24,15 +24,6 @@ from collections.abc import Callable
 from xml.sax.saxutils import escape
 
 import pytest
-from app.parsers.schedule_xlsx_reader import (
-    MAX_BOOK_CELLS,
-    MAX_CELL_TEXT_CHARS,
-    MAX_MERGED_CELLS,
-    MAX_SHEET_COLUMNS,
-    MAX_SHEET_ROWS,
-    MAX_SHEETS,
-    iter_sheets,
-)
 from conftest import fixture_bytes
 from openpyxl import Workbook
 from openpyxl.reader.excel import load_workbook
@@ -49,6 +40,16 @@ from app.parsers.schedule_ooxml_container import (
     MAX_ZIP_ENTRIES,
 )
 from app.parsers.schedule_xlsx import parse_schedule_xlsx
+from app.parsers.schedule_xlsx_reader import (
+    MAX_BOOK_CELLS,
+    MAX_BOOK_TEXT_CHARS,
+    MAX_CELL_TEXT_CHARS,
+    MAX_MERGED_CELLS,
+    MAX_SHEET_COLUMNS,
+    MAX_SHEET_ROWS,
+    MAX_SHEETS,
+    iter_sheets,
+)
 
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -252,7 +253,8 @@ def test_formula_results_use_the_cached_value():
         f'<row r="1">{cell("A1", "str", "<f>A2&amp;A3</f><v>рез</v>")}{cell("B1", None, "<f>1+1</f><v>2</v>")}'
         f'{cell("C1", None, "<f>1+1</f>")}</row><row r="2">{cell("A2", None, "<v>1</v>")}</row>'
     )
-    assert grid_of(package([sheet_xml(body)])) == [["рез", 2, None], [1, None, None]]
+    # формула без кешованого значення — порожня клітинка: ширину сітки задають лише клітинки зі значенням
+    assert grid_of(package([sheet_xml(body)])) == [["рез", 2], [1, None]]
 
 
 def test_booleans_errors_and_numbers():
@@ -410,7 +412,7 @@ def test_parser_does_not_touch_openpyxl(openpyxl_is_never_used):
 
 def test_only_the_needed_parts_are_opened(opened_parts):
     parse_schedule_xlsx(fixture_bytes("schedule_sample.xlsx"))
-    assert sorted(set(opened_parts)) == [WORKBOOK, WORKBOOK_RELS, SHEET]
+    assert set(opened_parts) == {WORKBOOK, WORKBOOK_RELS, SHEET}
     assert len(opened_parts) == 3, "кожну частину відкрито не більше одного разу"
 
 
@@ -448,7 +450,7 @@ def vector_external_links(base: bytes) -> bytes:
         rewrite(
             base,
             {
-                WORKBOOK: lambda d: d.replace(
+                WORKBOOK: lambda d: with_r_prefix(d).replace(
                     b"</sheets>", b"</sheets><externalReferences>" + refs.encode() + b"</externalReferences>"
                 ),
                 WORKBOOK_RELS: lambda d: d.replace(b"</Relationships>", rels.encode() + b"</Relationships>"),
@@ -458,12 +460,15 @@ def vector_external_links(base: bytes) -> bytes:
     )
 
 
+def with_r_prefix(workbook: bytes) -> bytes:
+    """`openpyxl` оголошує `xmlns:r` лише на `<sheet>`; для елементів поза ним префікс оголошуємо на кореневому."""
+    return workbook.replace(b"<workbook ", f'<workbook xmlns:r="{REL_NS}" '.encode(), 1)
+
+
 def vector_pivot_caches(base: bytes) -> bytes:
     caches = "".join(f'<pivotCache cacheId="{n}" r:id="rId500"/>' for n in range(10_000))
-    return rewrite(
-        base,
-        {WORKBOOK: lambda d: d.replace(b"</workbook>", f"<pivotCaches>{caches}</pivotCaches></workbook>".encode())},
-    )
+    tail = f"<pivotCaches>{caches}</pivotCaches></workbook>".encode()
+    return rewrite(base, {WORKBOOK: lambda d: with_r_prefix(d).replace(b"</workbook>", tail)})
 
 
 def vector_comments(base: bytes) -> bytes:
@@ -504,8 +509,15 @@ VECTORS = [
     vector_comments,
     vector_comment_range,
     vector_bloated_styles,
-    vector_defined_names,
 ]
+
+
+def test_workbook_with_a_flood_of_defined_names_is_rejected_quickly(openpyxl_is_never_used):
+    """Книга — службова частина, яку ми читаємо цілком (за нею шукаємо аркуші), тож для неї діє менший ліміт
+    елементів: 300 000 імен у `workbook.xml` відхиляються, а не ігноруються."""
+    started = time.monotonic()
+    assert rejected(vector_defined_names(build_xlsx([row()]))) == "IMPORT_LIMIT_EXCEEDED"
+    assert time.monotonic() - started < TIME_LIMIT
 
 
 @pytest.mark.parametrize("make", VECTORS, ids=lambda make: make.__name__)
@@ -534,13 +546,9 @@ def dense_rows(rows: int, columns: int, first_row: int = 100) -> str:
 
 
 def test_limits_are_small_and_explicit():
-    assert (MAX_SHEET_ROWS, MAX_SHEET_COLUMNS, MAX_BOOK_CELLS, MAX_SHEETS, MAX_CELL_TEXT_CHARS) == (
-        10_000,
-        30,
-        100_000,
-        20,
-        2000,
-    )
+    assert (MAX_SHEET_ROWS, MAX_SHEET_COLUMNS, MAX_BOOK_CELLS, MAX_SHEETS) == (10_000, 30, 100_000, 20)
+    assert 24_000 < MAX_CELL_TEXT_CHARS, "зафіксовані тести hardening обробляють клітинку з 24 000 знаків"
+    assert MAX_CELL_TEXT_CHARS < MAX_BOOK_TEXT_CHARS
 
 
 def test_cells_are_counted_over_the_whole_workbook_not_per_sheet():
@@ -644,7 +652,7 @@ def test_cell_text_is_limited():
 
 
 def test_cell_text_limit_counts_all_runs_of_a_cell():
-    runs = "".join("<r><t>" + "а" * 500 + "</t></r>" for _ in range(5))
+    runs = "".join("<r><t>" + "а" * (MAX_CELL_TEXT_CHARS // 4) + "</t></r>" for _ in range(5))
     body = f'<row r="1">{cell("A1", "inlineStr", f"<is>{runs}</is>")}</row>'
     assert rejected_iter(package([sheet_xml(body)])) == ("IMPORT_LIMIT_EXCEEDED", "CELL_TEXT_TOO_LONG")
 
@@ -664,6 +672,27 @@ def test_long_shared_string_is_rejected_only_when_a_cell_uses_it():
     used = sheet_xml(f'<row r="1">{cell("A1", "s", "<v>0</v>")}</row>')
     assert rejected_iter(package([used], shared=shared)) == ("IMPORT_LIMIT_EXCEEDED", "CELL_TEXT_TOO_LONG")
     assert time.monotonic() - started < 5.0
+
+
+def test_long_shared_string_referenced_by_many_cells_exhausts_the_text_budget():
+    """Один довгий спільний рядок, на який посилаються десятки клітинок: 7,5 млн знаків × 60 клітинок давали 60 с у
+    `_find_header`. Бюджет тексту рахує кожне посилання, тож такий файл відхиляється одразу."""
+    text = "a" * (MAX_CELL_TEXT_CHARS - 1)
+    references = MAX_BOOK_TEXT_CHARS // len(text) + 2
+    rows = "".join(f'<row r="{n}">{cell(f"A{n}", "s", "<v>0</v>")}</row>' for n in range(1, references + 1))
+    content = package([sheet_xml(rows)], shared=shared_strings(f"<si><t>{text}</t></si>"))
+    started = time.monotonic()
+    assert rejected_iter(content) == ("IMPORT_LIMIT_EXCEEDED", "SHEET_TOO_LARGE")
+    assert time.monotonic() - started < TIME_LIMIT
+
+
+def test_cell_of_24000_characters_is_still_processed():
+    """Зафіксовані тести hardening: така клітинка обробляється швидко й без відмови."""
+    cell_text = "а. " * 8000
+    started = time.monotonic()
+    payload, _ = parse_one(course=cell_text)
+    assert time.monotonic() - started < TIME_LIMIT
+    assert len(payload["courses"]) == 1
 
 
 def test_course_cell_just_under_the_split_limit_is_processed_quickly():
