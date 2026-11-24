@@ -18,7 +18,8 @@ from app.parsers.schedule_ooxml_container import check_package
 # об'єднання, а `iter_rows` — для кожної позиції сітки до найдальшої клітинки (навіть порожньої).
 # Ліміти діють на кожну XML-частину з клітинками чи `sheetData`, а не лише на аркуші за зв'язками книги: роль частини
 # за іменем, розширенням, коренем чи `Type` зв'язку не береться до уваги.
-# Перевіряються лише ті ліміти, що стосуються XML-проходу до `load_workbook`; ліміти записів — після розбору.
+# XML-прохід до `load_workbook` відхиляє те, що вже було б дорого створити; сітку `iter_rows` додатково перевіряє
+# `_check_grid` за розмірами самої бібліотеки (після `load_workbook`, до читання). Ліміти записів — після розбору.
 MAX_SHEET_ROWS = 10_000  # для клітинок зі значенням
 MAX_SHEET_COLUMNS = 30  # для клітинок зі значенням
 MAX_BOOK_CELLS = 100_000  # усі клітинки (елементи `<c>`) усіх аркушів разом, з порожніми відформатованими
@@ -27,9 +28,12 @@ MAX_GRID_CELLS = MAX_SHEET_ROWS * MAX_SHEET_COLUMNS
 MAX_SHEETS = 20
 MAX_MERGED_CELLS = 100_000
 _MERGE_REF_RE = re.compile(r"([A-Z]{1,5})(\d{1,9}):([A-Z]{1,5})(\d{1,9})")
-_CELL_REF_RE = re.compile(r"([A-Z]{1,5})(\d{1,9})")
+# Адреса клітинки за граматикою `openpyxl` (`coordinate_from_string`): без урахування регістру, з необов'язковим `$`,
+# цифри без верхньої межі. Вужча граматика пропускала б клітинки, які бібліотека читає (четверте рев'ю, Б-1).
+_CELL_REF_RE = re.compile(r"\$?([A-Za-z]{1,3})\$?(\d+)")
 _MAX_REF_CHARS = 40
 _WORKBOOK_PART = "xl/workbook.xml"
+_LARGE_ROOTS = frozenset({"worksheet", "sst"})  # аркуш і `sharedStrings`: більший ліміт розміру й елементів
 
 
 def _column_number(letters: str) -> int:
@@ -96,9 +100,16 @@ class _BookLimits:
 
     @staticmethod
     def _position(ref: str | None) -> tuple[int, int] | None:
-        """(колонка, рядок) за адресою клітинки `AB12`; адреса без розбору — None."""
-        match = _CELL_REF_RE.fullmatch(ref) if ref is not None and len(ref) <= _MAX_REF_CHARS else None
-        return (_column_number(match.group(1)), int(match.group(2))) if match else None
+        """(колонка, рядок) за адресою клітинки `AB12`; без адреси чи з адресою поза граматикою — None.
+
+        Задовга адреса (понад `_MAX_REF_CHARS` знаків) не буває справжньою: вона вважається такою, що лежить за межами.
+        """
+        if ref is None:
+            return None
+        if len(ref) > _MAX_REF_CHARS:
+            return (MAX_SHEET_COLUMNS + 1, MAX_SHEET_ROWS + 1)
+        match = _CELL_REF_RE.fullmatch(ref)
+        return (_column_number(match.group(1).upper()), int(match.group(2))) if match else None
 
     def _merge(self, ref: str) -> None:
         match = _MERGE_REF_RE.fullmatch(ref) if len(ref) <= _MAX_REF_CHARS else None
@@ -121,6 +132,7 @@ def _check_container(content: bytes) -> None:
         on_element=limits.element,
         on_end=limits.end,
         on_part_end=limits.end_part,
+        large_roots=_LARGE_ROOTS,
     )
 
 
@@ -160,6 +172,20 @@ def _raw_text(values: list[Any], index: int | None) -> str | None:
     return cell_text(values[index])
 
 
+def _check_grid(workbook: Any) -> None:
+    """Сітка, яку створить `iter_rows`, за розмірами самої бібліотеки (`max_row`, `max_column` усіх аркушів).
+
+    Завершальна перевірка до читання: вона не залежить від того, як адресу клітинки записано у файлі, тож закриває
+    будь-який обхід XML-проходу (регістр, `$`, довгі цифри, клітинка без `r`). Об'єкти клітинок уже створено, але їх
+    не більше за `MAX_BOOK_CELLS`; перевіряється те, що додасть читання: позиції сітки для порожніх клітинок.
+    """
+    grid = sum(
+        min(sheet.max_row, MAX_SHEET_ROWS) * min(sheet.max_column, MAX_SHEET_COLUMNS) for sheet in workbook.worksheets
+    )
+    if grid > MAX_GRID_CELLS:
+        raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="SHEET_TOO_LARGE")
+
+
 def parse_schedule_xlsx(content: bytes) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Повертає (SchedulePayload, попередження) або кидає ScheduleParseError."""
     _check_container(content)
@@ -169,6 +195,7 @@ def parse_schedule_xlsx(content: bytes) -> tuple[dict[str, Any], list[dict[str, 
         raise ScheduleParseError("FILE_PARSE_FAILED", reason="FILE_OPEN_FAILED") from exc
 
     try:
+        _check_grid(workbook)
         for sheet_number, sheet in enumerate(workbook.worksheets, start=1):
             # Дані поза межами вже відхилено до відкриття книги; порожні відформатовані клітинки за межами не читаємо.
             grid = [

@@ -45,7 +45,6 @@ MAX_ELEMENTS_PER_PART = 50_000  # `styles`, тема, книга та інші �
 MAX_ELEMENTS_PER_LARGE_PART = 300_000  # аркуші й `sharedStrings`: 100 000 клітинок із `<c>` і `<v>` — це 200 000
 MAX_XML_ELEMENTS = 600_000  # у всьому файлі
 MAX_SCAN_SECONDS = 5.0  # страхівка від повільної libexpat; на звичайному файлі перевірка триває соті частки секунди
-_LARGE_ROOTS = frozenset({"worksheet", "sst"})
 _CHUNK_BYTES = 64 * 1024
 _UTF8_BOM = b"\xef\xbb\xbf"
 _WHITESPACE = b" \t\r\n"
@@ -61,8 +60,17 @@ OnEnd = Callable[[str], None]
 OnPartEnd = Callable[[str], None]
 
 
-def _limit(reason: str = "SHEET_TOO_LARGE") -> ScheduleParseError:
-    return ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason=reason)
+# Причини записано літералами в кожному конструкторі: `test_parser_reasons_are_found_in_source` шукає саме їх.
+def _too_large() -> ScheduleParseError:
+    return ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="SHEET_TOO_LARGE")
+
+
+def _too_many_parts() -> ScheduleParseError:
+    return ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="TOO_MANY_PARTS")
+
+
+def _scan_timeout() -> ScheduleParseError:
+    return ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="SCAN_TIMEOUT")
 
 
 def _open_failed() -> ScheduleParseError:
@@ -80,16 +88,16 @@ class _Budget:
     def spend_element(self) -> None:
         self.elements -= 1
         if self.elements < 0:
-            raise _limit()
+            raise _too_large()
 
     def spend_bytes(self, count: int) -> None:
         self.xml_bytes -= count
         if self.xml_bytes < 0:
-            raise _limit()
+            raise _too_large()
 
     def check_time(self) -> None:
         if time.monotonic() > self.deadline:
-            raise _limit("SCAN_TIMEOUT")
+            raise _scan_timeout()
 
 
 class _XmlTarget:
@@ -99,7 +107,14 @@ class _XmlTarget:
     Роль частини за іменем чи зв'язками не використовується.
     """
 
-    def __init__(self, on_element: OnElement | None, on_end: OnEnd | None, budget: _Budget) -> None:
+    def __init__(
+        self,
+        on_element: OnElement | None,
+        on_end: OnEnd | None,
+        budget: _Budget,
+        large_roots: frozenset[str],
+    ) -> None:
+        self._large_roots = large_roots
         self._on_element = on_element
         self._on_end = on_end
         self._budget = budget
@@ -111,13 +126,13 @@ class _XmlTarget:
         name = tag.rpartition("}")[2]
         if not self._root_seen:
             self._root_seen = True
-            if name in _LARGE_ROOTS:
+            if name in self._large_roots:
                 self._elements_left = MAX_ELEMENTS_PER_LARGE_PART
                 self.byte_limit = MAX_XML_PART_BYTES
         self._budget.spend_element()
         self._elements_left -= 1
         if self._elements_left < 0:
-            raise _limit()
+            raise _too_large()
         if self._on_element is not None:
             self._on_element(name, attrib)
 
@@ -158,13 +173,15 @@ def check_package(
     on_element: OnElement | None = None,
     on_end: OnEnd | None = None,
     on_part_end: OnPartEnd | None = None,
+    large_roots: frozenset[str] = frozenset(),
 ) -> None:
     """Перевіряє ZIP-контейнер і розбирає кожну XML-подібну частину потоково.
 
     `main_part` — обов'язкова частина формату (`xl/workbook.xml`); її відсутність — `UNSUPPORTED_FILE_FORMAT`.
     `on_part(name)` викликається перед кожною розібраною частиною, `on_element(localname, attrib)` — для кожного
     елемента, `on_end(localname)` — після нього, `on_part_end(name)` — після успішно розібраної частини.
-    Правила формату можуть кидати `ScheduleParseError`.
+    Правила формату можуть кидати `ScheduleParseError`. `large_roots` — кореневі елементи, частини яких можуть бути
+    великими (XLSX: `worksheet`, `sst`; DOCX: `document`); решта частин має менші ліміти розміру й елементів.
     """
     if not content.startswith(b"PK"):
         raise ScheduleParseError("UNSUPPORTED_FILE_FORMAT")
@@ -175,13 +192,13 @@ def check_package(
     with archive:
         infos = archive.infolist()
         if len(infos) > MAX_ZIP_ENTRIES:
-            raise _limit("TOO_MANY_PARTS")
+            raise _too_many_parts()
         if main_part not in archive.namelist():
             raise ScheduleParseError("UNSUPPORTED_FILE_FORMAT")
         if sum(info.file_size for info in infos) > MAX_UNPACKED_BYTES:
             raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED")
         try:
-            _scan_parts(archive, infos, on_part, on_element, on_end, on_part_end)
+            _scan_parts(archive, infos, on_part, on_element, on_end, on_part_end, large_roots)
         except DefusedXmlException as exc:  # це ValueError: ловиться раніше за CONTAINER_ERRORS
             raise ScheduleParseError("FILE_PARSE_FAILED", reason="XML_ENTITIES") from exc
         except ParseError as exc:
@@ -197,6 +214,7 @@ def _scan_parts(
     on_element: OnElement | None,
     on_end: OnEnd | None,
     on_part_end: OnPartEnd | None,
+    large_roots: frozenset[str],
 ) -> None:
     total = 0
     budget = _Budget()
@@ -229,14 +247,14 @@ def _scan_parts(
                             break  # двійкова частина: ні розбирати, ні відхиляти
                         if on_part is not None:
                             on_part(info.filename)
-                        target = _XmlTarget(on_element, on_end, budget)
+                        target = _XmlTarget(on_element, on_end, budget, large_roots)
                         parser = XMLParser(target=target, encoding="utf-8", forbid_dtd=True, forbid_entities=True)
                         if not known_xml:
                             chunk = start
                     part_bytes += len(chunk)
                     budget.spend_bytes(len(chunk))
                     if part_bytes > target.byte_limit:
-                        raise _limit()
+                        raise _too_large()
                     parser.feed(chunk)
                 if parser is not None:
                     parser.close()
