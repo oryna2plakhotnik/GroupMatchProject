@@ -5,6 +5,7 @@
 """
 
 from dataclasses import dataclass
+from typing import Literal, cast
 
 from sqlalchemy.orm import Session
 
@@ -75,7 +76,7 @@ def set_attendance(
 
 @dataclass
 class _Confirmed:
-    readiness: str
+    readiness: Literal["FULL", "PARTIAL"]
     summary: PlanListSummary
     issues: list[InputIssue]
 
@@ -127,22 +128,24 @@ def confirm_plan_list(
         if changed:
             loaded.changes.plan_list_confirmed = True
             save_changes(loaded)
+            # Перерахунок після зміни прапорця: readiness залежить від planListConfirmed.
             loaded = load_input(db, row)
         effective = loaded.effective
+        # readiness = EMPTY відхилено вище, тож тут лише FULL або PARTIAL.
+        readiness: Literal["FULL", "PARTIAL"] = "FULL" if effective.readiness == "FULL" else "PARTIAL"
         confirmed = _Confirmed(
-            readiness=effective.readiness,
+            readiness=readiness,
             summary=plan_list_summary(effective),
             issues=[issue_dto(i) for i in effective.issues],
         )
         return Mutation(value=confirmed, changed=changed, affected_ids=[])
 
     result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
-    confirmed = result.value
-    assert isinstance(confirmed, _Confirmed)
+    confirmed = cast(_Confirmed, result.value)
     return (
         InputConfirmedDTO(
             mutation=mutation_dto(result),
-            readiness=confirmed.readiness,  # type: ignore[arg-type]
+            readiness=confirmed.readiness,
             included_discipline_ids=confirmed.summary.included_discipline_ids,
             unaccounted_discipline_ids=confirmed.summary.unaccounted_discipline_ids,
             unchecked_group_ids=confirmed.summary.unchecked_group_ids,
