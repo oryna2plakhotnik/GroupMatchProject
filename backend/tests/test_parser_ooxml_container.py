@@ -541,3 +541,61 @@ def test_sheet_data_under_another_root_element_is_counted_like_a_sheet(workbook_
     )
     parts = {f"xl/decoy{n}.xml": far for n in range(MAX_SHEETS)}
     assert rejected(with_parts(build_xlsx([row()]), parts)) == "IMPORT_LIMIT_EXCEEDED"
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Четверте рев'ю, Б-1: ліміт сітки не залежить від граматики адреси клітинки
+# ---------------------------------------------------------------------------------------------------------------
+
+
+def twenty_sheets_with(sheet: bytes) -> bytes:
+    changes = {f"xl/worksheets/sheet{n}.xml": (lambda _data: sheet) for n in range(1, MAX_SHEETS + 1)}
+    return rewrite(workbook_with_sheets(MAX_SHEETS), changes)
+
+
+def sheet_without_cell_addresses() -> bytes:
+    """Рядок 10 000 із 30 клітинок без `r`: позицію `openpyxl` визначає сам (рядок із `<row r>`, колонки підряд)."""
+    head = f'<?xml version="1.0" encoding="UTF-8"?><worksheet {SHEET_NS}>'
+    cells = '<c s="0"/>' * MAX_SHEET_COLUMNS
+    return f'{head}<sheetData><row r="{MAX_SHEET_ROWS}">{cells}</row></sheetData></worksheet>'.encode()
+
+
+@pytest.mark.parametrize(
+    "ref",
+    [
+        pytest.param("ad10000", id="нижній регістр"),
+        pytest.param("Ad10000", id="змішаний регістр"),
+        pytest.param("AD0000000000010000", id="понад 9 цифр з нулями"),
+        pytest.param("AD" + "0" * 30 + "10000", id="довга адреса"),
+    ],
+)
+def test_far_empty_cell_is_counted_in_the_grid_whatever_the_address_spelling(ref):
+    """`openpyxl` читає адресу без урахування регістру й без верхньої межі цифр; сітку він матеріалізує так само
+    (20 аркушів, 11–15 с і 1257 МБ за вимірами рев'юерки). Перевірка спирається на дані самої бібліотеки."""
+    assert rejected(twenty_sheets_with(sheet_with_one_empty_cell(ref))) == "IMPORT_LIMIT_EXCEEDED"
+
+
+def test_cells_without_addresses_are_counted_in_the_grid():
+    assert rejected(twenty_sheets_with(sheet_without_cell_addresses())) == "IMPORT_LIMIT_EXCEEDED"
+
+
+@pytest.mark.parametrize("ref", ["ae12", "AD10001", "ad10001", "A" + "0" * 12 + "10001"])
+def test_lowercase_or_padded_address_of_a_valued_cell_outside_the_limits_is_rejected_not_dropped(ref):
+    """Значення поза межами не губиться мовчки через інший запис адреси."""
+    head = f'<?xml version="1.0" encoding="UTF-8"?><worksheet {SHEET_NS}>'
+    sheet = f'{head}<sheetData><row r="1"><c r="{ref}"><v>1</v></c></row></sheetData></worksheet>'.encode()
+    assert rejected(rewrite(build_xlsx([row()]), {SHEET: lambda _data: sheet})) == "IMPORT_LIMIT_EXCEEDED"
+
+
+def test_large_roots_are_a_parameter_of_the_container_check():
+    """DOCX у 4.7 має корінь `document`: його частині потрібен той самий більший ліміт, що аркушу XLSX."""
+    body = b"<w:p/>" * (MAX_ELEMENTS_PER_PART + 1)
+    part = b'<?xml version="1.0"?><document xmlns:w="urn:w">' + body + b"</document>"
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as archive:
+        archive.writestr("word/document.xml", part)
+    content = out.getvalue()
+    with pytest.raises(ScheduleParseError) as small:
+        schedule_ooxml_container.check_package(content, "word/document.xml")
+    assert small.value.code == "IMPORT_LIMIT_EXCEEDED"
+    schedule_ooxml_container.check_package(content, "word/document.xml", large_roots=frozenset({"document"}))
