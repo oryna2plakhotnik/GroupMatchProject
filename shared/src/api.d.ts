@@ -604,6 +604,8 @@ export interface components {
             lessons: components["schemas"]["LessonDTO"][];
             /** Mappings */
             mappings: components["schemas"]["MappingDTO"][];
+            /** Schedulecourses */
+            scheduleCourses: components["schemas"]["ScheduleCourseDTO"][];
             /** Mappingcandidates */
             mappingCandidates: components["schemas"]["MappingCandidateDTO"][];
             /** Unresolvedrecords */
@@ -795,6 +797,17 @@ export interface components {
             disciplineIds: string[];
             /** Message */
             message: string;
+        };
+        /** ScheduleCourseDTO */
+        ScheduleCourseDTO: {
+            /** Id */
+            id: string;
+            /** Fileid */
+            fileId: string;
+            /** Name */
+            name: string;
+            /** Location */
+            location: string;
         };
         /** SelectionCondition */
         SelectionCondition: {

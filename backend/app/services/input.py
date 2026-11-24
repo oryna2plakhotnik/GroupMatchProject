@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.db.models import SessionRow, SourceFileRow, WorkspaceRow
 from app.domain.effective import EffectiveInput, SourceFile, build_effective_input
+from app.domain.matching import mapping_candidates
+from app.domain.schedule_courses import read_schedule_courses
 from app.repositories.files import list_files
 from app.repositories.sessions import get_workspace
 from app.schemas.errors import ErrorObject
@@ -17,8 +19,10 @@ from app.schemas.input import (
     InputDTO,
     InputIssue,
     LessonDTO,
+    MappingCandidateDTO,
     ProvenanceDTO,
     ProvenanceSourceDTO,
+    ScheduleCourseDTO,
     WarningDTO,
 )
 from app.schemas.session import PeriodDTO, SessionStateDTO
@@ -31,6 +35,7 @@ class LoadedInput:
     workspace: WorkspaceRow
     changes: WorkspaceChanges
     effective: EffectiveInput
+    sources: list[SourceFile]
 
 
 def load_input(db: Session, row: SessionRow) -> LoadedInput:
@@ -39,7 +44,7 @@ def load_input(db: Session, row: SessionRow) -> LoadedInput:
     changes = WorkspaceChanges.model_validate(workspace.changes)
     sources = [SourceFile(str(f.id), f.generation, f.source_type, f.status, f.payload) for f in files]
     effective = build_effective_input(row.semester, row.week_count, sources, changes)
-    return LoadedInput(files=files, workspace=workspace, changes=changes, effective=effective)
+    return LoadedInput(files=files, workspace=workspace, changes=changes, effective=effective, sources=sources)
 
 
 def save_changes(loaded: LoadedInput) -> None:
@@ -78,8 +83,14 @@ def _manual_provenance() -> ProvenanceDTO:
     return ProvenanceDTO(sources=[], added_manually=True, manually_edited_fields=[])
 
 
+def _confirmed_mappings(changes: WorkspaceChanges) -> dict[str, list[str]]:
+    """Підтверджені зіставлення `{disciplineId: [courseRecordId]}` (типізований `Mapping` — у частині PUT mapping)."""
+    return {m["disciplineId"]: list(m["courseRecordIds"]) for m in changes.mappings}
+
+
 def input_dto(row: SessionRow, loaded: LoadedInput) -> InputDTO:
     e = loaded.effective
+    courses = read_schedule_courses(loaded.sources)
     placeable = CalendarPlacementDTO(status="PLACEABLE", reasons=[])
     return InputDTO(
         period=period_dto(row, e.effective_week_count),
@@ -139,9 +150,18 @@ def input_dto(row: SessionRow, loaded: LoadedInput) -> InputDTO:
             )
             for x in e.lessons
         ],
-        # Розкладів у першому епіку немає: зіставлень і нерозв'язаних записів не виникає.
+        # Зіставлень, групи й заняття розкладів (4.2) і `PUT …/mapping` додають інші частини Епіку 4; кандидат лише
+        # пропонує відповідник і нічого не підтверджує (НП-8).
         mappings=[],
-        mapping_candidates=[],
+        schedule_courses=[
+            ScheduleCourseDTO(id=c.id, file_id=c.file_id, name=c.name, location=c.location) for c in courses
+        ],
+        mapping_candidates=[
+            MappingCandidateDTO(
+                discipline_id=c.discipline_id, course_record_ids=list(c.course_record_ids), match_kind=c.match_kind
+            )
+            for c in mapping_candidates(e.disciplines, courses, _confirmed_mappings(loaded.changes))
+        ],
         unresolved_records=[],
         issues=[
             InputIssue(

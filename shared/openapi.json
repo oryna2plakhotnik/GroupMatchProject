@@ -1896,6 +1896,13 @@
             "type": "array",
             "title": "Mappings"
           },
+          "scheduleCourses": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleCourseDTO"
+            },
+            "type": "array",
+            "title": "Schedulecourses"
+          },
           "mappingCandidates": {
             "items": {
               "$ref": "#/components/schemas/MappingCandidateDTO"
@@ -1929,6 +1936,7 @@
           "groups",
           "lessons",
           "mappings",
+          "scheduleCourses",
           "mappingCandidates",
           "unresolvedRecords",
           "issues"
@@ -2542,6 +2550,35 @@
           "message"
         ],
         "title": "ResultWarning"
+      },
+      "ScheduleCourseDTO": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "fileId": {
+            "type": "string",
+            "title": "Fileid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "fileId",
+          "name",
+          "location"
+        ],
+        "title": "ScheduleCourseDTO"
       },
       "SelectionCondition": {
         "properties": {
