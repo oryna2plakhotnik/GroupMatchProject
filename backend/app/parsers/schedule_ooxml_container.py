@@ -1,25 +1,31 @@
 """Перевірка контейнера OOXML (XLSX, надалі DOCX) до розбору документа (data-model.md §6.3.1, overview.md §8).
 
-Спільна для форматів: розмір, пошкодження, XML-сутності й обмеження вмісту. Перевірка не покладається на регулярні
-вирази по сирих байтах, на розташування чи на вигляд початку частини:
+Спільна для форматів: розмір, пошкодження, XML-сутності й обмеження вмісту. Головне правило: перевірка не залежить
+від того, що файл *стверджує* про свої частини (ім'я, розширення, `Type` зв'язку, `Target`, `Content_Types`), бо
+`openpyxl` читає частину так, як на неї посилається книга, а не так, як вона названа. Тому:
 
-- частини з розширенням `.xml`, `.rels`, `.psmdcp` та ті, які формат оголосив XML (`PackageRules.xml_parts`: аркуші,
-  `styles`, `sharedStrings`), розбираються справжнім парсером (`defusedxml`) потоково, без побудови дерева, і лише як
-  UTF-8 (UTF-16 і UTF-32 тому не розбираються);
-- двійкові частини з короткого переліку розширень (зображення, `.bin`, `.vml`) не розбираються, а частина з невідомим
-  розширенням відхиляється: тип не визначається за вмістом, тож його не підробити відступом чи кодуванням;
+- кожна частина, що виглядає як XML за вмістом (перший значущий символ після BOM і будь-якої кількості пробілів — `<`)
+  чи має розширення `.xml`, `.rels`, `.psmdcp`, розбирається справжнім парсером (`defusedxml`) потоково, без дерева,
+  з однаковими обмеженнями, хоч би як вона називалася;
+- частини, які не виглядають як XML (зображення, шрифти, вкладені файли), не розбираються й не відхиляються за
+  розширенням: перелік розширень, які пише Office, відкритий (`.svg`, `.odttf`, `.webp`, `.xlsx`…);
+- `.vml` зі старих коментарів Excel не є коректним XML (`<br>` без закриття), тож для нього помилку розбору
+  ігноруємо, а обмеження (розмір, елементи, сутності) діють так само;
+- UTF-16 і UTF-32 відхиляються за першими байтами: парсер сам відрізняє їх за BOM чи `\\0<` і примусове кодування
+  ігнорує;
 - коментарі й інструкції обробки в XML-частинах відхиляються: вони не потрібні документу й ховають вміст від
-  перевірок, а довгий коментар чи атрибут дає квадратичний час у старих версіях libexpat.
+  перевірок;
+- є загальні бюджети: кількість записів ZIP, розмір XML-частини (аркуш і `sharedStrings` більший, решта менший),
+  загальний обсяг XML, елементів і час перевірки.
 
 Правила формату отримують елементи через `on_element`. Вміст документа не логується.
 """
 
 import io
-import posixpath
+import time
 import zipfile
 import zlib
 from collections.abc import Callable
-from dataclasses import dataclass
 from typing import Any
 from xml.etree.ElementTree import ParseError
 
@@ -29,18 +35,22 @@ from defusedxml.ElementTree import XMLParser  # type: ignore[import-untyped]
 from app.parsers.schedule_common import ScheduleParseError
 
 MAX_UNPACKED_BYTES = 50 * 1024 * 1024  # overview.md §8
-# Реальні частини розкладу малі (аркуш ~50 КБ, `styles` ~25 КБ), ліміти на порядки більші за них, але не дозволяють
-# файлу малого розміру зайняти парсер на десятки секунд і сотні мегабайтів (рев'ю PR #137).
-MAX_XML_PART_BYTES = 8 * 1024 * 1024
+# Реальні частини розкладу малі (аркуш ~50 КБ, `styles` ~25 КБ); ліміти на порядки більші, але не дозволяють файлу
+# малого розміру зайняти парсер на десятки секунд і сотні мегабайтів (рев'ю PR #137).
+MAX_ZIP_ENTRIES = 2000
+MAX_XML_PART_BYTES = 8 * 1024 * 1024  # аркуш (`worksheet`) і `sharedStrings` (`sst`)
+MAX_XML_PART_BYTES_OTHER = 2 * 1024 * 1024  # решта XML-частин
+MAX_XML_TOTAL_BYTES = 16 * 1024 * 1024  # усі XML-частини разом
 MAX_ELEMENTS_PER_PART = 50_000  # `styles`, тема, книга та інші службові частини
 MAX_ELEMENTS_PER_LARGE_PART = 300_000  # аркуші й `sharedStrings`: 100 000 клітинок із `<c>` і `<v>` — це 200 000
 MAX_XML_ELEMENTS = 600_000  # у всьому файлі
+MAX_SCAN_SECONDS = 5.0  # страхівка від повільної libexpat; на звичайному файлі перевірка триває соті частки секунди
+_LARGE_ROOTS = frozenset({"worksheet", "sst"})
 _CHUNK_BYTES = 64 * 1024
-
+_UTF8_BOM = b"\xef\xbb\xbf"
+_WHITESPACE = b" \t\r\n"
 _XML_EXTENSIONS = (".xml", ".rels", ".psmdcp")
-# Двійкові й «майже XML» частини, які Office пише поряд із розміткою. `.vml` зі старих коментарів Excel не є коректним
-# XML (`<br>` без закриття), тому його не розбираємо; розмір обмежує загальний ліміт розпакованого вмісту.
-_BINARY_EXTENSIONS = (".png", ".jpg", ".jpeg", ".jpe", ".gif", ".bmp", ".tif", ".tiff", ".emf", ".wmf", ".bin", ".vml")
+_LENIENT_EXTENSIONS = (".vml",)
 
 # ValueError охоплює UnicodeDecodeError: `zipfile` кидає його, коли ім'я запису позначено як UTF-8, але не є ним.
 CONTAINER_ERRORS = (zipfile.BadZipFile, zlib.error, OSError, EOFError, RuntimeError, NotImplementedError, ValueError)
@@ -48,57 +58,68 @@ CONTAINER_ERRORS = (zipfile.BadZipFile, zlib.error, OSError, EOFError, RuntimeEr
 OnPart = Callable[[str], None]
 OnElement = Callable[[str, dict[str, str]], None]
 OnEnd = Callable[[str], None]
+OnPartEnd = Callable[[str], None]
 
 
-@dataclass(frozen=True)
-class PackageRules:
-    """Що формат знає про свої частини.
-
-    `xml_parts` — частини, які обов'язково XML і мають бути `.xml` (аркуші, стилі, рядки): за їхнім іменем тип не
-    визначається. `large_parts` — частини, яким дозволено більше елементів (аркуші й `sharedStrings`).
-    """
-
-    xml_parts: frozenset[str] = frozenset()
-    large_parts: frozenset[str] = frozenset()
+def _limit(reason: str = "SHEET_TOO_LARGE") -> ScheduleParseError:
+    return ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason=reason)
 
 
-Inspect = Callable[[zipfile.ZipFile], PackageRules]
+def _open_failed() -> ScheduleParseError:
+    return ScheduleParseError("FILE_PARSE_FAILED", reason="FILE_OPEN_FAILED")
 
 
-class _ElementBudget:
-    """Скільки елементів XML обробляє перевірка в усьому файлі."""
+class _Budget:
+    """Скільки елементів, байтів XML і секунд витрачає перевірка в усьому файлі."""
 
     def __init__(self) -> None:
-        self._left = MAX_XML_ELEMENTS
+        self.elements = MAX_XML_ELEMENTS
+        self.xml_bytes = MAX_XML_TOTAL_BYTES
+        self.deadline = time.monotonic() + MAX_SCAN_SECONDS
 
-    def spend(self) -> None:
-        self._left -= 1
-        if self._left < 0:
-            raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="SHEET_TOO_LARGE")
+    def spend_element(self) -> None:
+        self.elements -= 1
+        if self.elements < 0:
+            raise _limit()
+
+    def spend_bytes(self, count: int) -> None:
+        self.xml_bytes -= count
+        if self.xml_bytes < 0:
+            raise _limit()
+
+    def check_time(self) -> None:
+        if time.monotonic() > self.deadline:
+            raise _limit("SCAN_TIMEOUT")
 
 
 class _XmlTarget:
-    """Цільовий об'єкт парсера: не будує дерева, лише передає елементи правилам формату."""
+    """Цільовий об'єкт парсера: не будує дерева, лише передає елементи правилам формату.
 
-    def __init__(
-        self,
-        on_element: OnElement | None,
-        on_end: OnEnd | None,
-        budget: _ElementBudget,
-        part_limit: int,
-    ) -> None:
+    Корінь визначає, скільки елементів і байтів дозволено частині: аркуш і `sharedStrings` — більше, решта — менше.
+    Роль частини за іменем чи зв'язками не використовується.
+    """
+
+    def __init__(self, on_element: OnElement | None, on_end: OnEnd | None, budget: _Budget) -> None:
         self._on_element = on_element
         self._on_end = on_end
         self._budget = budget
-        self._part_left = part_limit
+        self._elements_left = MAX_ELEMENTS_PER_PART
+        self.byte_limit = MAX_XML_PART_BYTES_OTHER
+        self._root_seen = False
 
     def start(self, tag: str, attrib: dict[str, str]) -> None:
-        self._budget.spend()
-        self._part_left -= 1
-        if self._part_left < 0:
-            raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="SHEET_TOO_LARGE")
+        name = tag.rpartition("}")[2]
+        if not self._root_seen:
+            self._root_seen = True
+            if name in _LARGE_ROOTS:
+                self._elements_left = MAX_ELEMENTS_PER_LARGE_PART
+                self.byte_limit = MAX_XML_PART_BYTES
+        self._budget.spend_element()
+        self._elements_left -= 1
+        if self._elements_left < 0:
+            raise _limit()
         if self._on_element is not None:
-            self._on_element(tag.rpartition("}")[2], attrib)
+            self._on_element(name, attrib)
 
     def end(self, tag: str) -> None:
         if self._on_end is not None:
@@ -108,61 +129,42 @@ class _XmlTarget:
         pass
 
     def comment(self, text: str) -> None:
-        raise ScheduleParseError("FILE_PARSE_FAILED", reason="FILE_OPEN_FAILED")
+        raise _open_failed()
 
     def pi(self, target: str, data: str | None) -> None:
-        raise ScheduleParseError("FILE_PARSE_FAILED", reason="FILE_OPEN_FAILED")
+        raise _open_failed()
 
     def close(self) -> None:
         pass
 
 
 def _is_wide_encoding(head: bytes) -> bool:
-    """UTF-16 і UTF-32 (з BOM чи без) мають NUL серед перших байтів: офісні програми пишуть UTF-8.
-
-    Сам парсер відрізняє UTF-16 за BOM або `\\0<` і ігнорує примусове кодування, тож перевірка потрібна окремо.
-    """
-    return b"\x00" in head[:4] or head[:2] in (b"\xff\xfe", b"\xfe\xff")
-
-
-def _open_failed() -> ScheduleParseError:
-    return ScheduleParseError("FILE_PARSE_FAILED", reason="FILE_OPEN_FAILED")
-
-
-def resolve_target(base_part: str, target: str) -> str:
-    """Шлях частини за `Target` зв'язку: абсолютний (`/xl/…`) або відносно теки частини-власника."""
-    if target.startswith("/"):
-        return posixpath.normpath(target[1:])
-    return posixpath.normpath(posixpath.join(posixpath.dirname(base_part), target))
-
-
-def read_small_part(archive: zipfile.ZipFile, name: str, limit: int = 1024 * 1024) -> bytes:
-    """Службова частина (зв'язки, типи вмісту) для правил формату: читається цілком, але не понад `limit`."""
-    try:
-        with archive.open(name) as member:
-            data = member.read(limit + 1)
-    except KeyError:
-        raise _open_failed() from None
-    if len(data) > limit:
-        raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="SHEET_TOO_LARGE")
-    return data
+    """UTF-16/UTF-32 XML: BOM або перша пара «`<` чи пробіл і NUL». У двійкових даних (PNG, TIFF, EMF, MP4) такого
+    немає: вони не починаються з пари «знак XML і NUL»."""
+    if head[:2] in (b"\xff\xfe", b"\xfe\xff") or head[:4] == b"\x00\x00\xfe\xff":
+        return True
+    significant = b"<" + _WHITESPACE
+    pair = head[:2]
+    if len(pair) == 2 and ((pair[1] == 0 and pair[0] in significant) or (pair[0] == 0 and pair[1] in significant)):
+        return True
+    return head[:4] in (b"<\x00\x00\x00", b"\x00\x00\x00<")
 
 
 def check_package(
     content: bytes,
     main_part: str,
     *,
-    inspect: Inspect | None = None,
     on_part: OnPart | None = None,
     on_element: OnElement | None = None,
     on_end: OnEnd | None = None,
+    on_part_end: OnPartEnd | None = None,
 ) -> None:
-    """Перевіряє ZIP-контейнер і розбирає кожну XML-частину потоково.
+    """Перевіряє ZIP-контейнер і розбирає кожну XML-подібну частину потоково.
 
     `main_part` — обов'язкова частина формату (`xl/workbook.xml`); її відсутність — `UNSUPPORTED_FILE_FORMAT`.
-    `inspect(archive)` читає службові частини й повертає `PackageRules`. `on_part(name)` викликається перед кожною
-    XML-частиною, `on_element(localname, attrib)` — для кожного елемента, `on_end(localname)` — після нього. Правила
-    формату можуть кидати `ScheduleParseError`. Тип частини визначається за іменем, а не за вмістом.
+    `on_part(name)` викликається перед кожною розібраною частиною, `on_element(localname, attrib)` — для кожного
+    елемента, `on_end(localname)` — після нього, `on_part_end(name)` — після успішно розібраної частини.
+    Правила формату можуть кидати `ScheduleParseError`.
     """
     if not content.startswith(b"PK"):
         raise ScheduleParseError("UNSUPPORTED_FILE_FORMAT")
@@ -171,74 +173,75 @@ def check_package(
     except CONTAINER_ERRORS as exc:
         raise _open_failed() from exc
     with archive:
+        infos = archive.infolist()
+        if len(infos) > MAX_ZIP_ENTRIES:
+            raise _limit("TOO_MANY_PARTS")
         if main_part not in archive.namelist():
             raise ScheduleParseError("UNSUPPORTED_FILE_FORMAT")
-        infos = archive.infolist()
         if sum(info.file_size for info in infos) > MAX_UNPACKED_BYTES:
             raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED")
         try:
-            rules = inspect(archive) if inspect is not None else PackageRules()
-            _scan_parts(archive, infos, rules, on_part, on_element, on_end)
-        except (DefusedXmlException, ParseError) as exc:  # DefusedXmlException — ValueError: ловиться раніше за нього
-            raise _xml_error(exc) from exc
+            _scan_parts(archive, infos, on_part, on_element, on_end, on_part_end)
+        except DefusedXmlException as exc:  # це ValueError: ловиться раніше за CONTAINER_ERRORS
+            raise ScheduleParseError("FILE_PARSE_FAILED", reason="XML_ENTITIES") from exc
+        except ParseError as exc:
+            raise _open_failed() from exc
         except CONTAINER_ERRORS as exc:
             raise _open_failed() from exc
-
-
-def _xml_error(exc: Exception) -> ScheduleParseError:
-    if isinstance(exc, DefusedXmlException):
-        return ScheduleParseError("FILE_PARSE_FAILED", reason="XML_ENTITIES")
-    return _open_failed()
 
 
 def _scan_parts(
     archive: zipfile.ZipFile,
     infos: list[zipfile.ZipInfo],
-    rules: PackageRules,
     on_part: OnPart | None,
     on_element: OnElement | None,
     on_end: OnEnd | None,
+    on_part_end: OnPartEnd | None,
 ) -> None:
     total = 0
-    budget = _ElementBudget()
+    budget = _Budget()
     for info in infos:
         if info.is_dir():
             continue
-        name = info.filename
-        lower = name.lower()
-        is_xml = lower.endswith(_XML_EXTENSIONS)
-        if name in rules.xml_parts:
-            if not lower.endswith(".xml"):
-                raise _open_failed()
-            is_xml = True
-        elif not is_xml and not lower.endswith(_BINARY_EXTENSIONS):
-            raise _open_failed()  # невідомий тип частини: його не можна ні розібрати, ні вважати безпечним
+        lower = info.filename.lower()
+        known_xml = lower.endswith(_XML_EXTENSIONS)
+        lenient = lower.endswith(_LENIENT_EXTENSIONS)
         parser: Any = None
+        target: _XmlTarget | None = None
+        first = True
         part_bytes = 0
-        first_chunk = True
-        if is_xml:
-            if on_part is not None:
-                on_part(name)
-            limit = MAX_ELEMENTS_PER_LARGE_PART if name in rules.large_parts else MAX_ELEMENTS_PER_PART
-            parser = XMLParser(
-                target=_XmlTarget(on_element, on_end, budget, limit),
-                # Однобайтове кодування з не-ASCII текстом не розбереться; UTF-16/32 відсікає перевірка вище.
-                encoding="utf-8",
-                forbid_dtd=True,
-                forbid_entities=True,
-            )
-        with archive.open(info) as member:
-            while chunk := member.read(_CHUNK_BYTES):
-                total += len(chunk)  # заявлений розмір у заголовку архіву може не збігатися з реальним
-                if total > MAX_UNPACKED_BYTES:
-                    raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED")
-                if parser is not None:
-                    if first_chunk and _is_wide_encoding(chunk):
+        try:
+            with archive.open(info) as member:
+                while chunk := member.read(_CHUNK_BYTES):
+                    total += len(chunk)  # заявлений розмір у заголовку архіву може не збігатися з реальним
+                    if total > MAX_UNPACKED_BYTES:
+                        raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED")
+                    budget.check_time()
+                    if first and _is_wide_encoding(chunk):
                         raise _open_failed()
-                    first_chunk = False
+                    first = False
+                    if target is None:
+                        # Тип частини за вмістом: пробіли перед `<` (скільки завгодно) не ховають XML.
+                        start = chunk.removeprefix(_UTF8_BOM).lstrip(_WHITESPACE)
+                        if not start:
+                            continue
+                        if not (known_xml or lenient or start.startswith(b"<")):
+                            break  # двійкова частина: ні розбирати, ні відхиляти
+                        if on_part is not None:
+                            on_part(info.filename)
+                        target = _XmlTarget(on_element, on_end, budget)
+                        parser = XMLParser(target=target, encoding="utf-8", forbid_dtd=True, forbid_entities=True)
+                        if not known_xml:
+                            chunk = start
                     part_bytes += len(chunk)
-                    if part_bytes > MAX_XML_PART_BYTES:
-                        raise ScheduleParseError("IMPORT_LIMIT_EXCEEDED", reason="SHEET_TOO_LARGE")
+                    budget.spend_bytes(len(chunk))
+                    if part_bytes > target.byte_limit:
+                        raise _limit()
                     parser.feed(chunk)
-        if parser is not None:
-            parser.close()
+                if parser is not None:
+                    parser.close()
+                    if on_part_end is not None:
+                        on_part_end(info.filename)
+        except ParseError:
+            if not lenient:
+                raise
