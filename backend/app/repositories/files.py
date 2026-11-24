@@ -19,7 +19,9 @@ def list_files(db: Session, session_id: uuid.UUID) -> list[SourceFileRow]:
 
 def get_file(db: Session, session_id: uuid.UUID, file_id: uuid.UUID) -> SourceFileRow | None:
     stmt = select(SourceFileRow).where(SourceFileRow.session_id == session_id, SourceFileRow.id == file_id)
-    return db.execute(stmt).scalar_one_or_none()
+    # populate_existing: сесія БД з `expire_on_commit=False` не оновлює об'єкт, що вже є в identity map, і повертала б
+    # застарілий файл (той самий клас помилки, що для `SessionRow` у repositories/sessions.py).
+    return db.execute(stmt.execution_options(populate_existing=True)).scalar_one_or_none()
 
 
 def add_file(db: Session, row: SourceFileRow) -> None:

@@ -81,7 +81,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Додавання файлів (у першому епіку — лише ІНП) */
+        /** Додавання файлів (ІНП і розклади) */
         post: operations["upload_files_api_v1_files_post"];
         delete?: never;
         options?: never;
@@ -97,7 +97,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Заміна файлу (у першому епіку — лише ІНП у стані FAILED) */
+        /** Заміна файлу в стані FAILED (ІНП або розклад) */
         put: operations["replace_file_api_v1_files__file_id__put"];
         post?: never;
         delete?: never;

@@ -8,8 +8,10 @@
 логується й не потрапляє в повідомлення про помилки: `message` описує лише причину.
 """
 
+import io
 import re
 import uuid
+import zipfile
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -92,6 +94,25 @@ class RawRow:
     group: str | None
     weeks: str | None
     room: str | None
+
+
+def detect_schedule_format(content: bytes) -> str:
+    """Формат за вмістом, а не за розширенням: ZIP із `xl/workbook.xml` — XLSX, із `word/document.xml` — DOCX.
+
+    Усе інше, зокрема непрочитний ZIP, — OTHER: тип за вмістом визначити не можна (data-model.md §6.3.1).
+    """
+    if not content.startswith(b"PK"):
+        return "OTHER"
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            names = set(archive.namelist())
+    except (zipfile.BadZipFile, OSError, EOFError, RuntimeError, NotImplementedError, ValueError):
+        return "OTHER"  # ValueError охоплює UnicodeDecodeError для імені запису не в UTF-8
+    if "xl/workbook.xml" in names:
+        return "XLSX"
+    if "word/document.xml" in names:
+        return "DOCX"
+    return "OTHER"
 
 
 def cell_text(value: Any) -> str | None:
