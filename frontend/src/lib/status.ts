@@ -4,6 +4,7 @@ import {
   DISCIPLINE_STATUS_LABELS,
   FILE_STATUS_LABELS,
   GROUP_STATUS_LABELS,
+  MATCH_KIND_LABELS,
   READINESS_LABELS,
 } from "./labels";
 
@@ -50,7 +51,14 @@ const READINESS: Record<string, Omit<StatusView, "label">> = {
   FULL: { tone: "ok", icon: "check-circle" },
 };
 
-export const fileStatusView = (status: string) => pick(FILE, FILE_STATUS_LABELS, status);
+// Схожа назва — привід перевірити, а не рекомендація: тон попередження, не «успіх».
+const MATCH_KIND: Record<string, Omit<StatusView, "label">> = {
+  EXACT: { tone: "info", icon: "link" },
+  APPROXIMATE: { tone: "warn", icon: "link" },
+};
+
+export const matchKindView = (kind: string) => pick(MATCH_KIND, MATCH_KIND_LABELS, kind);
+export const fileStatusView =(status: string) => pick(FILE, FILE_STATUS_LABELS, status);
 export const groupStatusView = (status: string) => pick(GROUP, GROUP_STATUS_LABELS, status);
 export const disciplineStatusView = (status: string) => pick(DISCIPLINE, DISCIPLINE_STATUS_LABELS, status);
 export const readinessView = (readiness: string) => pick(READINESS, READINESS_LABELS, readiness);

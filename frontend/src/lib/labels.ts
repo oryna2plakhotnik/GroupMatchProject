@@ -33,6 +33,25 @@ export const GROUP_STATUS_LABELS: Record<string, string> = {
   UNCHECKED_MISSING_DATA: "Неперевірена",
 };
 
+export const MATCH_KIND_LABELS: Record<string, string> = {
+  EXACT: "Точний збіг назви",
+  APPROXIMATE: "Схожа назва — перевірте",
+};
+
+/** Причини, чому заняття не можна розмістити в календарі (`CalendarPlacementDTO.reasons`, api.md §3). */
+export const UNPLACED_REASON_LABELS: Record<string, string> = {
+  MAPPING_UNCONFIRMED: "зіставлення не підтверджено",
+  PERIOD_UNCONFIRMED: "період розкладу не підтверджено",
+  UNRESOLVED_MEMBERSHIP: "невідомо, до яких груп належить",
+  UNRESOLVED_DUPLICATE: "є нерозв’язаний дубль",
+  UNSUPPORTED_LESSON_MODEL: "тип заняття не підтримується",
+  MISSING_DAY: "не вказано день",
+  MISSING_TIME: "не вказано час",
+  INVALID_TIME: "некоректний час",
+  MISSING_WEEKS: "не вказано тижні",
+  AMBIGUOUS_DATA: "неоднозначні дані",
+};
+
 export const LESSON_TYPE_LABELS: Record<string, string> = {
   LECTURE: "Лекція (спільна)",
   PRACTICE: "Практичне",

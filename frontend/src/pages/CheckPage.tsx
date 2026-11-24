@@ -13,7 +13,6 @@ import StatusChip from "../ui/StatusChip";
 import Stepper from "../ui/Stepper";
 
 const NOT_IMPLEMENTED = [
-  "Додавання розкладів (XLSX, DOCX) і зіставлення",
   "Аналіз сумісності й категорії груп",
   "Загальний календар усіх занять",
   "Збереження HTML-звіту",
@@ -34,6 +33,8 @@ export default function CheckPage() {
   if (!inpFile || !isInpReady(inpFile.status)) return <Navigate to="/add" replace />;
 
   const issueCount = data.issues.length;
+  // Записи розкладу, які не вдалося віднести до жодної дисципліни, не належать жодній картці.
+  const orphanRecords = data.unresolvedRecords.filter((r) => r.disciplineId === null);
   const semesterLabel = SEMESTER_LABELS[data.period.semester];
 
   return (
@@ -132,6 +133,21 @@ export default function CheckPage() {
         </Card>
       </section>
 
+      {orphanRecords.length > 0 && (
+        <section className="space-y-3">
+          <SectionBar>Записи розкладу без дисципліни</SectionBar>
+          <Alert tone="warn" title="Ці записи не вдалося віднести до жодної дисципліни ІНП">
+            <ul className="mt-1 list-disc pl-[18px]">
+              {orphanRecords.map((record) => (
+                <li key={record.id}>
+                  {record.message} ({record.location})
+                </li>
+              ))}
+            </ul>
+          </Alert>
+        </section>
+      )}
+
       {data.disciplines.length > 0 && (
         <section className="space-y-3">
           <SectionBar>Дисципліни ІНП · {semesterLabel.toLowerCase()} семестр</SectionBar>
@@ -142,6 +158,10 @@ export default function CheckPage() {
                 discipline={d}
                 groups={data.groups.filter((g) => g.disciplineId === d.id)}
                 lessons={data.lessons.filter((l) => l.disciplineId === d.id)}
+                candidates={data.mappingCandidates.filter((c) => c.disciplineId === d.id)}
+                courses={data.scheduleCourses}
+                files={data.files}
+                unresolved={data.unresolvedRecords.filter((r) => r.disciplineId === d.id)}
                 revision={revision}
                 weekLimit={data.period.effectiveWeekCount}
                 onChanged={refresh}

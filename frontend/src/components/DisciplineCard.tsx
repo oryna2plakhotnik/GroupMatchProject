@@ -1,26 +1,48 @@
 import { useState } from "react";
-import type { DisciplineDTO, GroupDTO, LessonDTO } from "../api";
+import type {
+  DisciplineDTO,
+  FileDTO,
+  GroupDTO,
+  LessonDTO,
+  MappingCandidateDTO,
+  ScheduleCourseDTO,
+  UnresolvedRecordDTO,
+} from "../api";
 import { DAY_LABELS, DISCIPLINE_TYPE_LABELS, LESSON_TYPE_LABELS } from "../lib/labels";
+import { emptyDisciplineNote, lessonSources, unplacedReasonLabels } from "../lib/mapping";
 import { dataCompleteView, disciplineStatusView, groupStatusView, MANUAL_VIEW } from "../lib/status";
 import { formatWeeks } from "../lib/weeks";
+import Alert from "../ui/Alert";
 import Button from "../ui/Button";
 import Card from "../ui/Card";
+import Chip from "../ui/Chip";
 import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
 import LessonForm from "./LessonForm";
+import MappingBlock from "./MappingBlock";
 
 interface Props {
   discipline: DisciplineDTO;
   groups: GroupDTO[];
   lessons: LessonDTO[];
+  /** Кандидати зіставлення цієї дисципліни (`InputDTO.mappingCandidates`). */
+  candidates: MappingCandidateDTO[];
+  /** Усі курси чинних розкладів сесії: за ними підписуються кандидати. */
+  courses: ScheduleCourseDTO[];
+  files: FileDTO[];
+  /** Записи розкладу цієї дисципліни, які ще не можна включити до занять. */
+  unresolved: UnresolvedRecordDTO[];
   revision: number;
   weekLimit: number;
   onChanged: () => void | Promise<unknown>;
 }
 
 /** Рядок заняття: на desktop — таблична сітка, на mobile — тип і час окремими рядками, решта в рядок. */
-function LessonLine({ lesson }: { lesson: LessonDTO }) {
+function LessonLine({ lesson, files }: { lesson: LessonDTO; files: FileDTO[] }) {
   const optional = "text-muted empty:hidden md:text-ink md:empty:block";
+  const unplaced = lesson.calendarPlacement.status === "UNPLACED";
+  const sources = lessonSources(lesson.provenance, files);
+  const weeks = formatWeeks(lesson.weeks);
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-0.5 py-2 text-[14px] leading-5 md:grid md:grid-cols-[150px_170px_110px_90px_minmax(0,1fr)_auto] md:py-1.5">
       <span className="basis-full font-semibold md:basis-auto">
@@ -29,17 +51,40 @@ function LessonLine({ lesson }: { lesson: LessonDTO }) {
       <span className="basis-full md:basis-auto">
         {lesson.day ? DAY_LABELS[lesson.day] : "день не вказано"}, {lesson.startTime ?? "?"}–{lesson.endTime ?? "?"}
       </span>
-      <span className={optional}>тижні {formatWeeks(lesson.weeks)}</span>
+      <span className={optional}>{lesson.weeks && lesson.weeks.length > 0 ? `тижні ${weeks}` : weeks}</span>
       <span className={optional}>{lesson.room ? `ауд. ${lesson.room}` : null}</span>
       <span className={optional}>{lesson.teacher || null}</span>
       <span className="empty:hidden md:empty:block">
         {lesson.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
+        {unplaced && (
+          <Chip tone="warn" icon="alert">
+            Не розміщено
+          </Chip>
+        )}
       </span>
+      {(sources.length > 0 || unplaced) && (
+        <span className="basis-full text-small text-muted md:col-span-full">
+          {sources.length > 0 && `Джерело: ${sources.join(", ")}`}
+          {sources.length > 0 && unplaced && " · "}
+          {unplaced && `у календарі не показується: ${unplacedReasonLabels(lesson.calendarPlacement.reasons).join("; ")}`}
+        </span>
+      )}
     </li>
   );
 }
 
-export default function DisciplineCard({ discipline, groups, lessons, revision, weekLimit, onChanged }: Props) {
+export default function DisciplineCard({
+  discipline,
+  groups,
+  lessons,
+  candidates,
+  courses,
+  files,
+  unresolved,
+  revision,
+  weekLimit,
+  onChanged,
+}: Props) {
   const [open, setOpen] = useState(false);
   const lessonById = new Map(lessons.map((l) => [l.id, l]));
   const lectures = lessons.filter((l) => l.type === "LECTURE");
@@ -60,12 +105,22 @@ export default function DisciplineCard({ discipline, groups, lessons, revision, 
         </div>
       </div>
 
+      {discipline.status === "NEEDS_MATCHING_CONFIRMATION" && (
+        <MappingBlock
+          discipline={discipline}
+          candidates={candidates}
+          courses={courses}
+          revision={revision}
+          onChanged={onChanged}
+        />
+      )}
+
       {lectures.length > 0 && (
         <div>
           <p className="text-small text-muted">Спільні лекції (обов’язкові для всіх груп)</p>
           <ul>
             {lectures.map((l) => (
-              <LessonLine key={l.id} lesson={l} />
+              <LessonLine key={l.id} lesson={l} files={files} />
             ))}
           </ul>
         </div>
@@ -85,7 +140,7 @@ export default function DisciplineCard({ discipline, groups, lessons, revision, 
                 {own.length > 0 ? (
                   <ul className="mt-1">
                     {own.map((l) => (
-                      <LessonLine key={l.id} lesson={l} />
+                      <LessonLine key={l.id} lesson={l} files={files} />
                     ))}
                   </ul>
                 ) : (
@@ -100,10 +155,20 @@ export default function DisciplineCard({ discipline, groups, lessons, revision, 
         </ul>
       ) : discipline.status === "NO_SCHEDULED_CLASSES" ? (
         <p className="text-small text-muted">Регулярних занять немає: вибір групи не потрібен.</p>
-      ) : (
-        <p className="text-small text-muted">
-          Груп і занять ще немає. Розклади додаються в наступній версії — поки що додайте їх вручну.
-        </p>
+      ) : discipline.status === "NEEDS_MATCHING_CONFIRMATION" ? null : (
+        <p className="text-small text-muted">{emptyDisciplineNote(discipline.status, courses.length > 0)}</p>
+      )}
+
+      {unresolved.length > 0 && (
+        <Alert tone="warn" title="Не вдалося розмістити записи розкладу">
+          <ul className="mt-1 list-disc pl-[18px]">
+            {unresolved.map((record) => (
+              <li key={record.id}>
+                {record.message} ({record.location})
+              </li>
+            ))}
+          </ul>
+        </Alert>
       )}
 
       <div>
