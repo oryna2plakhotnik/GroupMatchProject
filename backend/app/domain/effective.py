@@ -2,13 +2,24 @@
 
 Чиста функція: на вході знімки джерел і WorkspaceChanges, на виході дисципліни, групи, заняття,
 issues і готовність. Нічого не зберігає; ефективний вхід не матеріалізується (data-model.md §8).
-У першому епіку джерелом є лише ІНП, тому зіставлень і розкладів немає.
+Записи розкладів входять лише через підтверджені зіставлення (епік 4 §6.4, `domain/schedule_records.py`).
 """
 
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.domain.matching import MappingCandidate, mapping_candidates
 from app.domain.period import effective_week_count
+from app.domain.schedule_courses import ScheduleCourse, read_schedule_courses
+from app.domain.schedule_records import (
+    ImportedLesson,
+    ScheduleRecords,
+    UnresolvedRecord,
+    confirmed_mappings,
+    duplicate_group_ids,
+    placement_reasons,
+    read_schedule_records,
+)
 from app.schemas.workspace import WorkspaceChanges
 
 ACTIVE_FILE_STATUSES = ("PROCESSED", "PROCESSED_WITH_WARNINGS")
@@ -52,21 +63,27 @@ class Group:
     added_manually: bool
     lesson_ids: list[str] = field(default_factory=list)
     status: str = "UNCHECKED_MISSING_DATA"
+    # Походження імпортованої групи; у ручної групи джерел немає.
+    sources: list[SourceRef] = field(default_factory=list)
 
 
 @dataclass
 class Lesson:
     id: str
     discipline_id: str
-    type: str
+    type: str | None
     group_ids: list[str]
-    day: int
-    start_time: str
-    end_time: str
-    weeks: list[int]
+    day: int | None
+    start_time: str | None
+    end_time: str | None
+    weeks: list[int] | None
     room: str | None
     teacher: str | None
     added_manually: bool
+    sources: list[SourceRef] = field(default_factory=list)
+    # calendarPlacement (api.md §3): PLACEABLE лише за порожнього переліку причин.
+    placement_status: str = "PLACEABLE"
+    placement_reasons: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -86,6 +103,10 @@ class EffectiveInput:
     issues: list[Issue]
     readiness: str
     effective_week_count: int
+    unresolved_records: list[UnresolvedRecord] = field(default_factory=list)
+    # Курси чинних розкладів і кандидати зіставлення: одне джерело і для статусу дисципліни, і для InputDTO.
+    schedule_courses: list[ScheduleCourse] = field(default_factory=list)
+    mapping_candidates: list[MappingCandidate] = field(default_factory=list)
 
     def discipline(self, discipline_id: str) -> Discipline | None:
         return next((d for d in self.disciplines if d.id == discipline_id), None)
@@ -139,22 +160,90 @@ def build_effective_input(
         if m.semester == semester
     ]
     discipline_ids = {d.id for d in disciplines}
+    mappings = confirmed_mappings(changes.mappings)
+    records = read_schedule_records(semester, files, mappings, discipline_ids)
+    duplicates = duplicate_group_ids(records.groups)
 
     groups = [
         Group(id=g.id, discipline_id=g.discipline_id, name=g.name, added_manually=True)
         for g in changes.manual_groups
         if g.discipline_id in discipline_ids
     ]
+    groups += [
+        Group(
+            id=g.id,
+            discipline_id=g.discipline_id,
+            name=g.name,
+            added_manually=False,
+            sources=[SourceRef(g.file_id, g.generation, g.id, g.location)],
+        )
+        for g in records.groups
+    ]
     group_ids_by_discipline: dict[str, list[str]] = {}
     for g in groups:
         group_ids_by_discipline.setdefault(g.discipline_id, []).append(g.id)
 
+    lessons = _manual_lessons(changes, discipline_ids, group_ids_by_discipline)
+    lessons += _imported_lessons(records, group_ids_by_discipline, duplicates)
+
+    groups_by_id = {g.id: g for g in groups}
+    for lesson in lessons:
+        for group_id in lesson.group_ids:
+            groups_by_id[group_id].lesson_ids.append(lesson.id)
+
+    _set_group_statuses(groups, lessons, records, duplicates, set(changes.confirmed_group_ids))
+
+    courses = read_schedule_courses(files)
+    candidate_list = mapping_candidates(disciplines, courses, mappings)
+    candidates = {c.discipline_id for c in candidate_list}
+    mapped = {discipline_id for discipline_id, course_ids in mappings.items() if course_ids}
+    no_classes = set(changes.no_scheduled_classes_discipline_ids)
+    for d in disciplines:
+        own_groups = [g for g in groups if g.discipline_id == d.id]
+        if d.id in no_classes:
+            d.status = "NO_SCHEDULED_CLASSES"
+        elif d.id in mapped or any(g.lesson_ids for g in own_groups):
+            d.status = "CONFIRMED"
+        elif d.id in candidates:
+            # Кандидат лише пропонує відповідник: issue MAPPING_UNCONFIRMED не створюється (рішення Т2 за 14.1).
+            d.status = "NEEDS_MATCHING_CONFIRMATION"
+        else:
+            d.status = "NOT_FOUND_IN_SCHEDULE"
+        d.data_complete = d.status == "NO_SCHEDULED_CLASSES" or (
+            d.status == "CONFIRMED" and bool(own_groups) and all(g.status == "COMPLETE" for g in own_groups)
+        )
+
+    issues = _issues(disciplines, groups, records, duplicates)
+
+    if not disciplines:
+        readiness = "EMPTY"
+    elif changes.plan_list_confirmed and not issues and all(d.data_complete for d in disciplines):
+        readiness = "FULL"
+    else:
+        readiness = "PARTIAL"
+
+    return EffectiveInput(
+        disciplines=disciplines,
+        groups=groups,
+        lessons=lessons,
+        issues=issues,
+        readiness=readiness,
+        effective_week_count=effective_week_count(week_count, (lesson.weeks for lesson in lessons)),
+        unresolved_records=records.unresolved,
+        schedule_courses=courses,
+        mapping_candidates=candidate_list,
+    )
+
+
+def _manual_lessons(
+    changes: WorkspaceChanges, discipline_ids: set[str], group_ids_by_discipline: dict[str, list[str]]
+) -> list[Lesson]:
     lessons = []
     for m in changes.manual_lessons:
         if m.discipline_id not in discipline_ids:
             continue
         discipline_groups = group_ids_by_discipline.get(m.discipline_id, [])
-        # Спільна лекція — один запис, обов'язковий для всіх груп дисципліни (НП-2).
+        # Спільна лекція — один запис, обов'язковий для всіх груп дисципліни, зокрема імпортованих (НП-2).
         group_ids = (
             list(discipline_groups) if m.type == "LECTURE" else [g for g in m.group_ids if g in discipline_groups]
         )
@@ -173,29 +262,77 @@ def build_effective_input(
                 added_manually=True,
             )
         )
+    return lessons
 
-    groups_by_id = {g.id: g for g in groups}
-    for lesson in lessons:
-        for group_id in lesson.group_ids:
-            groups_by_id[group_id].lesson_ids.append(lesson.id)
 
-    confirmed = set(changes.confirmed_group_ids)
-    for g in groups:
-        g.status = "COMPLETE" if g.id in confirmed and g.lesson_ids else "UNCHECKED_MISSING_DATA"
-
-    no_classes = set(changes.no_scheduled_classes_discipline_ids)
-    for d in disciplines:
-        own_groups = [g for g in groups if g.discipline_id == d.id]
-        if d.id in no_classes:
-            d.status = "NO_SCHEDULED_CLASSES"
-        elif any(g.lesson_ids for g in own_groups):
-            d.status = "CONFIRMED"
-        else:
-            d.status = "NOT_FOUND_IN_SCHEDULE"
-        d.data_complete = d.status == "NO_SCHEDULED_CLASSES" or (
-            d.status == "CONFIRMED" and bool(own_groups) and all(g.status == "COMPLETE" for g in own_groups)
+def _imported_lessons(
+    records: ScheduleRecords, group_ids_by_discipline: dict[str, list[str]], duplicates: set[str]
+) -> list[Lesson]:
+    lessons = []
+    for x in records.lessons:
+        is_lecture = x.type == "LECTURE"
+        # Лекція розкладу — для всіх груп зіставленої дисципліни, зокрема ручних (data-model.md §6.3).
+        group_ids = list(group_ids_by_discipline.get(x.discipline_id, [])) if is_lecture else list(x.group_record_ids)
+        reasons = placement_reasons(
+            period_confirmed=x.period_confirmed,
+            membership_known=_membership_known(x),
+            duplicate=any(g in duplicates for g in x.group_record_ids),
+            day=x.day,
+            start_time=x.start_time,
+            end_time=x.end_time,
+            weeks=x.weeks,
         )
+        lessons.append(
+            Lesson(
+                id=x.id,
+                discipline_id=x.discipline_id,
+                type=x.type,
+                group_ids=group_ids,
+                day=x.day,
+                start_time=x.start_time,
+                end_time=x.end_time,
+                weeks=x.weeks,
+                room=x.room,
+                teacher=x.teacher,
+                added_manually=False,
+                sources=[SourceRef(x.file_id, x.generation, x.id, x.location)],
+                placement_status="UNPLACED" if reasons else "PLACEABLE",
+                placement_reasons=reasons,
+            )
+        )
+    return lessons
 
+
+def _membership_known(x: ImportedLesson) -> bool:
+    """Лекція — для всіх груп дисципліни; практичне — для груп запису; тип `null` означає невідому належність."""
+    return x.type == "LECTURE" or (x.type == "PRACTICE" and bool(x.group_record_ids))
+
+
+def _set_group_statuses(
+    groups: list[Group], lessons: list[Lesson], records: ScheduleRecords, duplicates: set[str], confirmed: set[str]
+) -> None:
+    """COMPLETE — лише підтверджена група з повними даними всіх обов'язкових занять (domain-model.md §3.4)."""
+    lessons_by_id = {lesson.id: lesson for lesson in lessons}
+    # Нерозв'язаний запис із невідомою належністю може бути обов'язковим для будь-якої групи дисципліни,
+    # тож повноту її груп підтвердити не можна (НП-2, domain-model.md §5.1).
+    blocked_disciplines = {r.discipline_id for r in records.unresolved if r.discipline_id is not None}
+    blocked_disciplines |= {x.discipline_id for x in records.lessons if not _membership_known(x)}
+    blocked_groups = {g for r in records.unresolved for g in r.group_ids}
+    for g in groups:
+        complete = (
+            g.id in confirmed
+            and bool(g.lesson_ids)
+            and g.id not in duplicates
+            and g.id not in blocked_groups
+            and g.discipline_id not in blocked_disciplines
+            and all(lessons_by_id[i].placement_status == "PLACEABLE" for i in g.lesson_ids)
+        )
+        g.status = "COMPLETE" if complete else "UNCHECKED_MISSING_DATA"
+
+
+def _issues(
+    disciplines: list[Discipline], groups: list[Group], records: ScheduleRecords, duplicates: set[str]
+) -> list[Issue]:
     issues = []
     for d in disciplines:
         if d.semester is None:
@@ -209,6 +346,17 @@ def build_effective_input(
                     "Не визначено семестр дисципліни. Вкажіть його.",
                 )
             )
+        if d.id in records.period_unconfirmed_discipline_ids:
+            # Одне issue на дисципліну з записами розкладу невідомого семестру (рішення Т1, епік 4 §14 п. 8).
+            issues.append(
+                Issue(
+                    "PERIOD_UNCONFIRMED",
+                    d.id,
+                    None,
+                    None,
+                    "Семестр розкладу із заняттями дисципліни не визначено: ці заняття не розміщуються в календарі.",
+                )
+            )
         if d.status == "NOT_FOUND_IN_SCHEDULE":
             issues.append(
                 Issue(
@@ -220,21 +368,22 @@ def build_effective_input(
                 )
             )
         for g in groups:
-            if g.discipline_id == d.id and g.status == "UNCHECKED_MISSING_DATA":
+            if g.discipline_id != d.id:
+                continue
+            if g.id in duplicates:
+                issues.append(
+                    Issue(
+                        "UNRESOLVED_DUPLICATE",
+                        d.id,
+                        g.id,
+                        g.id,
+                        "Група з такою самою назвою є в іншому файлі розкладу: можливий дубль, записи не об'єднано.",
+                    )
+                )
+            # Дисципліна без планових занять повна й вибору групи не потребує (api.md §3, domain-model.md §3.5).
+            if g.status == "UNCHECKED_MISSING_DATA" and d.status != "NO_SCHEDULED_CLASSES":
                 issues.append(Issue("INCOMPLETE_GROUP", d.id, g.id, None, "Склад занять групи не підтверджено."))
-
-    if not disciplines:
-        readiness = "EMPTY"
-    elif changes.plan_list_confirmed and not issues and all(d.data_complete for d in disciplines):
-        readiness = "FULL"
-    else:
-        readiness = "PARTIAL"
-
-    return EffectiveInput(
-        disciplines=disciplines,
-        groups=groups,
-        lessons=lessons,
-        issues=issues,
-        readiness=readiness,
-        effective_week_count=effective_week_count(week_count, (lesson.weeks for lesson in lessons)),
-    )
+        issues += [Issue(r.code, d.id, None, r.id, r.message) for r in records.unresolved if r.discipline_id == d.id]
+    # Записи без курсу не належать жодній дисципліні, але не пропускаються мовчки (AGENTS.md §6).
+    issues += [Issue(r.code, None, None, r.id, r.message) for r in records.unresolved if r.discipline_id is None]
+    return issues
