@@ -571,3 +571,16 @@ def test_replace_with_content_added_in_another_session_is_allowed(new_session):
     failed = failed_schedule(s)
     r = s.replace(failed["id"], "a.xlsx", SCHEDULE, expected_generation=1)
     assert r.status_code == 200, r.text
+
+
+def test_replace_with_the_same_content_is_not_a_duplicate_of_itself(new_session, db):
+    """Файл не вважається дублем самого себе (`f.id != file_row.id`): файл, що став FAILED через сумарний ліміт,
+    розбирається без помилки, тож доходить до перевірки дубля й далі до ліміту (рев'ю PR #138, зауваження 2)."""
+    s = new_session("SPRING")
+    items(s.upload([("SCHEDULE", "a.xlsx", many_groups_schedule("А", 3000))]))
+    candidate = many_groups_schedule("Б", 3000)
+    over_limit = items(s.upload([("SCHEDULE", "b.xlsx", candidate)]))[0]["file"]
+    assert over_limit["status"] == "FAILED"
+    r = s.replace(over_limit["id"], "b.xlsx", candidate, expected_generation=1)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "IMPORT_LIMIT_EXCEEDED", r.text
+    assert [(r_["status"], r_["generation"]) for r_ in schedule_rows(db, s.id)] == [("PROCESSED", 1), ("FAILED", 1)]
