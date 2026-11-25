@@ -31,6 +31,7 @@ export default function MappingBlock({ discipline, candidates, courses, revision
       api.confirmMapping(discipline.id, candidate.courseRecordIds, revision),
     onMutate: (candidate) => setPendingKind(candidate.matchKind),
     // Мутація лишається в очікуванні, доки дані не оновлено: наступний запит не піде зі старою ревізією.
+    // Помилка перечитування (`invalidateQueries` без `throwOnError`) мутацію не скасовує: підтвердження вже збережене.
     onSuccess: async () => {
       await onChanged();
     },
@@ -38,6 +39,8 @@ export default function MappingBlock({ discipline, candidates, courses, revision
     onSettled: () => setPendingKind(null),
   });
 
+  // Статус NEEDS_MATCHING_CONFIRMATION за контрактом означає наявність кандидата (domain/effective.py), тож порожній
+  // список можливий лише на мить між оновленнями даних; окремого тексту для нього немає (Епік 4 §14 п. 22–23).
   if (shown.length === 0) return null;
 
   const conflict = mappingErrorMessage(confirm.error);

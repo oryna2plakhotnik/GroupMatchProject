@@ -58,7 +58,7 @@ const MATCH_KIND: Record<string, Omit<StatusView, "label">> = {
 };
 
 export const matchKindView = (kind: string) => pick(MATCH_KIND, MATCH_KIND_LABELS, kind);
-export const fileStatusView =(status: string) => pick(FILE, FILE_STATUS_LABELS, status);
+export const fileStatusView = (status: string) => pick(FILE, FILE_STATUS_LABELS, status);
 export const groupStatusView = (status: string) => pick(GROUP, GROUP_STATUS_LABELS, status);
 export const disciplineStatusView = (status: string) => pick(DISCIPLINE, DISCIPLINE_STATUS_LABELS, status);
 export const readinessView = (readiness: string) => pick(READINESS, READINESS_LABELS, readiness);
