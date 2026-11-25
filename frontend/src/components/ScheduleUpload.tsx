@@ -1,9 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { api, type FileDTO } from "../api";
 import {
-  FILE_NAME_NOT_STORED_NOTE,
   MAX_FILES_PER_REQUEST,
   namesByFileId,
   scheduleTitle,
@@ -38,8 +36,6 @@ function filesWord(n: number): string {
 interface Props {
   files: FileDTO[];
   revision: number;
-  /** ІНП опрацьовано: крок перевірки доступний, туди можна вести по ручне додавання. */
-  inpReady: boolean;
   onChanged: () => void;
 }
 
@@ -48,7 +44,7 @@ interface Props {
  * Назви вибраних файлів живуть лише в стані цієї сторінки: на сервер, у localStorage чи логи вони не потрапляють
  * (§14 п. 10). Стани, причини й тексти помилок визначає сервер.
  */
-export default function ScheduleUpload({ files, revision, inpReady, onChanged }: Props) {
+export default function ScheduleUpload({ files, revision, onChanged }: Props) {
   const schedules = files.filter((f) => f.sourceType === "SCHEDULE");
   const [showAll, setShowAll] = useState(false);
   const [limitMessage, setLimitMessage] = useState<string | null>(null);
@@ -85,7 +81,6 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
   const hiddenCount = schedules.length - visible.length;
   const hiddenFailedCount = schedules.slice(visible.length).filter((f) => f.status === "FAILED").length;
 
-  const nameUnknown = schedules.some((f) => !names[f.id]);
   // Після успішної заміни підказки останнього результату («замініть його…») вже неактуальні.
   const onReplaced = (fileId: string, name: string) => {
     setNames((prev) => ({ ...prev, [fileId]: name }));
@@ -166,7 +161,6 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
               file={file}
               name={names[file.id]}
               revision={revision}
-              inpReady={inpReady}
               busy={upload.isPending || replacing}
               onBusyChange={setReplacing}
               onReplaced={onReplaced}
@@ -193,7 +187,6 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
           <Icon name={showAll ? "chevron-up" : "chevron-down"} size={18} />
         </button>
       )}
-      {nameUnknown && <p className="text-small text-muted">{FILE_NAME_NOT_STORED_NOTE}</p>}
 
       <ErrorNote error={upload.error} />
     </Card>
@@ -204,7 +197,6 @@ interface RowProps {
   file: FileDTO;
   name: string | undefined;
   revision: number;
-  inpReady: boolean;
   /** Триває інше завантаження чи заміна: ревізія ось-ось зміниться, тож заміна чекає (рев'ю PR #152). */
   busy: boolean;
   onBusyChange: (busy: boolean) => void;
@@ -212,20 +204,39 @@ interface RowProps {
   onChanged: () => void;
 }
 
-function ScheduleRow({ file, name, revision, inpReady, busy, onBusyChange, onReplaced, onChanged }: RowProps) {
+function ScheduleRow({ file, name, revision, busy, onBusyChange, onReplaced, onChanged }: RowProps) {
   const title = scheduleTitle(file.filename, name);
+  const failed = file.status === "FAILED";
+  const statusView = fileStatusView(file.status);
+  // Розклад, який не вдалося опрацювати, не блокує крок (групи можна додати вручну), тож — попередження, не помилка (макет).
+  const chipView = failed ? { ...statusView, tone: "warn" as const, icon: "alert" as const } : statusView;
   return (
-    <li className="space-y-2.5 rounded-ctl border border-line bg-soft p-3.5">
-      <div className="flex flex-wrap items-center gap-3">
-        <Icon name="file" size={20} className="text-accent" />
-        <span className="min-w-0 break-words text-xs font-semibold">{title}</span>
-        <StatusChip view={fileStatusView(file.status)} />
+    <li className="space-y-2 rounded-ctl border border-line bg-soft px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <span className="flex min-w-0 items-center gap-2.5">
+          <Icon name="file" size={18} className="shrink-0 text-accent" />
+          <span className="min-w-0 break-words text-xs font-semibold">{title}</span>
+        </span>
+        <StatusChip view={chipView} />
       </div>
 
-      {file.error && (
-        <Alert tone="err" title="Причина">
-          {file.error.message}
-        </Alert>
+      {failed && (
+        // Повідомлення й «Замінити» в одному рядку; стан очікування й помилка заміни переносяться під нього (basis-full).
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-ctl bg-warn-bg px-2.5 py-2 text-small text-warn-fg">
+          <span className="flex min-w-0 flex-1 items-start gap-2">
+            <Icon name="alert" size={16} className="mt-0.5" />
+            {file.error?.message ?? "Файл не вдалося опрацювати."}
+          </span>
+          <ReplaceButton
+            file={file}
+            title={title}
+            revision={revision}
+            busy={busy}
+            onBusyChange={onBusyChange}
+            onReplaced={onReplaced}
+            onChanged={onChanged}
+          />
+        </div>
       )}
 
       {file.warnings.length > 0 && (
@@ -239,33 +250,6 @@ function ScheduleRow({ file, name, revision, inpReady, busy, onBusyChange, onRep
             ))}
           </ul>
         </Alert>
-      )}
-
-      {file.status === "FAILED" && (
-        <div className="flex flex-wrap items-start gap-4">
-          <ReplaceButton
-            file={file}
-            title={title}
-            revision={revision}
-            busy={busy}
-            onBusyChange={onBusyChange}
-            onReplaced={onReplaced}
-            onChanged={onChanged}
-          />
-          <span className="text-small text-muted">
-            {inpReady ? (
-              <>
-                Або додайте групи й заняття вручну на кроці{" "}
-                <Link to="/check" className="font-semibold text-accent underline">
-                  перевірки даних
-                </Link>
-                .
-              </>
-            ) : (
-              "Або додайте групи й заняття вручну на кроці перевірки даних, коли ІНП буде опрацьовано."
-            )}
-          </span>
-        </div>
       )}
     </li>
   );
@@ -299,13 +283,13 @@ function ReplaceButton({ file, title, revision, busy, onBusyChange, onReplaced, 
   const waitingId = `replace-wait-${file.id}`;
 
   return (
-    <div className="space-y-2">
+    <>
       <label
-        className={`${buttonClass({ variant: "secondary", size: "sm" })} ${
+        className={`inline-flex shrink-0 items-center rounded text-xs font-semibold text-warn-fg underline ${
           replace.isPending || busy ? "pointer-events-none opacity-60" : "cursor-pointer"
         } focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
       >
-        {replace.isPending ? "Обробляємо…" : "Замінити файл"}
+        {replace.isPending ? "Обробляємо…" : "Замінити"}
         <input
           key={pickerKey}
           type="file"
@@ -321,11 +305,13 @@ function ReplaceButton({ file, title, revision, busy, onBusyChange, onReplaced, 
         />
       </label>
       {waiting && (
-        <p id={waitingId} className="text-small text-muted">
+        <p id={waitingId} className="basis-full text-small">
           Зачекайте, поки завершиться інше завантаження чи заміна.
         </p>
       )}
-      <ErrorNote error={replace.error} />
-    </div>
+      <div className="basis-full empty:hidden">
+        <ErrorNote error={replace.error} />
+      </div>
+    </>
   );
 }
