@@ -6,11 +6,18 @@ import type {
   LessonDTO,
   MappingCandidateDTO,
   ScheduleCourseDTO,
+  Semester,
   UnresolvedRecordDTO,
 } from "../api";
 import { DAY_LABELS, DISCIPLINE_TYPE_LABELS, LESSON_TYPE_LABELS } from "../lib/labels";
 import { emptyDisciplineNote, lessonSources, unplacedReasonLabels } from "../lib/mapping";
-import { dataCompleteView, disciplineStatusView, groupStatusView, MANUAL_VIEW } from "../lib/status";
+import {
+  dataCompleteView,
+  disciplineStatusView,
+  groupStatusView,
+  MANUAL_VIEW,
+  manuallyEditedView,
+} from "../lib/status";
 import { formatWeeks } from "../lib/weeks";
 import Alert from "../ui/Alert";
 import Button from "../ui/Button";
@@ -18,6 +25,9 @@ import Card from "../ui/Card";
 import Chip from "../ui/Chip";
 import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
+import AttendanceButton from "./AttendanceButton";
+import DisciplineEditForm from "./DisciplineEditForm";
+import GroupConfirmButton from "./GroupConfirmButton";
 import LessonForm from "./LessonForm";
 import MappingBlock from "./MappingBlock";
 
@@ -34,6 +44,8 @@ interface Props {
   unresolved: UnresolvedRecordDTO[];
   revision: number;
   weekLimit: number;
+  /** Семестр сесії: потрібен формі типу й семестру. Без нього форма не показується. */
+  sessionSemester?: Semester;
   onChanged: () => void | Promise<unknown>;
 }
 
@@ -83,9 +95,12 @@ export default function DisciplineCard({
   unresolved,
   revision,
   weekLimit,
+  sessionSemester,
   onChanged,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const edited = manuallyEditedView(discipline.provenance.manuallyEditedFields);
   const lessonById = new Map(lessons.map((l) => [l.id, l]));
   const lectures = lessons.filter((l) => l.type === "LECTURE");
 
@@ -102,8 +117,13 @@ export default function DisciplineCard({
           <StatusChip view={disciplineStatusView(discipline.status)} />
           <StatusChip view={dataCompleteView(discipline.dataComplete)} />
           {discipline.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
+          {edited && <StatusChip view={edited} />}
         </div>
       </div>
+
+      {discipline.status !== "NEEDS_MATCHING_CONFIRMATION" && (
+        <AttendanceButton discipline={discipline} revision={revision} onChanged={onChanged} />
+      )}
 
       {discipline.status === "NEEDS_MATCHING_CONFIRMATION" && (
         <MappingBlock
@@ -152,6 +172,7 @@ export default function DisciplineCard({
                     Занять немає: додайте заняття, інакше дані дисципліни неповні.
                   </p>
                 )}
+                <GroupConfirmButton group={g} disciplineName={discipline.name} revision={revision} onChanged={onChanged} />
               </li>
             );
           })}
@@ -174,11 +195,30 @@ export default function DisciplineCard({
         </Alert>
       )}
 
-      <div>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <Button variant="link" icon={open ? "chevron-up" : "plus"} onClick={() => setOpen(!open)} aria-expanded={open}>
           {open ? "Сховати форму" : "Додати групу або заняття вручну"}
         </Button>
+        {sessionSemester && (
+          <Button
+            variant="link"
+            icon={editOpen ? "chevron-up" : "pencil"}
+            onClick={() => setEditOpen(!editOpen)}
+            aria-expanded={editOpen}
+          >
+            {editOpen ? "Сховати тип і семестр" : "Змінити тип або семестр"}
+          </Button>
+        )}
       </div>
+
+      {editOpen && sessionSemester && (
+        <DisciplineEditForm
+          discipline={discipline}
+          sessionSemester={sessionSemester}
+          revision={revision}
+          onChanged={onChanged}
+        />
+      )}
 
       {open && (
         <LessonForm

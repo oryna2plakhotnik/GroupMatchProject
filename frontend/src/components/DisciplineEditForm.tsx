@@ -1,0 +1,91 @@
+import { useMutation } from "@tanstack/react-query";
+import { useId, useState } from "react";
+import { api, type DisciplineDTO, type DisciplinePatchIn, type Semester } from "../api";
+import { DISCIPLINE_TYPE_LABELS, SEMESTER_LABELS } from "../lib/labels";
+import ConfirmDialog from "../ui/ConfirmDialog";
+import Dropdown from "../ui/Dropdown";
+import { Field } from "../ui/Field";
+import ErrorNote from "./ErrorNote";
+
+const TYPE_OPTIONS = Object.entries(DISCIPLINE_TYPE_LABELS).map(([value, label]) => ({ value, label }));
+const SEMESTER_OPTIONS = Object.entries(SEMESTER_LABELS).map(([value, label]) => ({ value, label }));
+
+interface Props {
+  discipline: DisciplineDTO;
+  sessionSemester: Semester;
+  revision: number;
+  /** Оновлення даних сесії; якщо повертає проміс, форма чекає на його завершення. */
+  onChanged: () => void | Promise<unknown>;
+}
+
+/**
+ * Виправлення типу й семестру дисципліни ІНП (US-06, US-08). Кожен вибір одразу зберігається окремим `PATCH`.
+ * Семестр, відмінний від семестру сесії, спершу підтверджується в діалозі: дисципліна зникне з переліку цієї сесії,
+ * а повернути її з інтерфейсу не можна (епік 2 §6.6). Скасування діалогу запиту не робить.
+ */
+export default function DisciplineEditForm({ discipline, sessionSemester, revision, onChanged }: Props) {
+  const uid = useId();
+  const [pendingSemester, setPendingSemester] = useState<Semester | null>(null);
+
+  const mutation = useMutation({
+    mutationFn: (patch: DisciplinePatchIn) => api.patchDiscipline(discipline.id, patch, revision),
+    // Мутація лишається в очікуванні, доки дані не оновлено: наступний запит не піде зі старою ревізією.
+    onSuccess: async () => {
+      setPendingSemester(null);
+      await onChanged();
+    },
+    onError: async () => {
+      setPendingSemester(null);
+      await onChanged();
+    },
+  });
+
+  function chooseType(value: string) {
+    if (value === discipline.type) return;
+    mutation.mutate({ type: value as NonNullable<DisciplinePatchIn["type"]> });
+  }
+
+  function chooseSemester(value: string) {
+    const semester = value as Semester;
+    if (semester === discipline.semester) return;
+    if (semester === sessionSemester) mutation.mutate({ semester });
+    else setPendingSemester(semester);
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Тип дисципліни" htmlFor={`${uid}-type`}>
+          <Dropdown
+            id={`${uid}-type`}
+            value={discipline.type ?? ""}
+            options={TYPE_OPTIONS}
+            listLabel="Тип дисципліни"
+            onChange={chooseType}
+          />
+        </Field>
+        <Field label="Семестр" htmlFor={`${uid}-semester`}>
+          <Dropdown
+            id={`${uid}-semester`}
+            value={discipline.semester ?? ""}
+            options={SEMESTER_OPTIONS}
+            listLabel="Семестр"
+            onChange={chooseSemester}
+          />
+        </Field>
+      </div>
+      <ErrorNote error={mutation.error} />
+      <ConfirmDialog
+        open={pendingSemester !== null}
+        title="Змінити семестр дисципліни?"
+        confirmLabel="Змінити семестр"
+        onCancel={() => setPendingSemester(null)}
+        onConfirm={() => {
+          if (pendingSemester) mutation.mutate({ semester: pendingSemester });
+        }}
+      >
+        Дисципліна зникне з переліку цієї сесії. Повернути її з інтерфейсу не можна: для цього потрібна нова сесія.
+      </ConfirmDialog>
+    </div>
+  );
+}
