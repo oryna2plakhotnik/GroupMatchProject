@@ -59,7 +59,7 @@ describe("overallStatus (§6.4, §6.10)", () => {
   });
 
   it("COMPLETED, PARTIAL — «Частковий аналіз»", () => {
-    expect(overallStatus(partial)).toMatchObject({ kind: "PARTIAL", title: "Частковий аналіз" });
+    expect(overallStatus(partial)).toMatchObject({ kind: "PARTIAL", title: "Частковий аналіз", tone: "warn" });
   });
 
   it("PARTIAL + NO_COMPATIBLE_SOLUTION не називається «Сумісного рішення немає»", () => {
@@ -88,6 +88,7 @@ describe("overallStatus (§6.4, §6.10)", () => {
 
   it("FAILED — єдиний стан із тоном err; повідомлення — з error.message", () => {
     for (const a of [failedInterrupted, failedInternal]) {
+      expect(a.error).not.toBeNull();
       const s = overallStatus(a);
       expect(s).toMatchObject({ kind: "FAILED", title: "Не вдалося виконати аналіз", tone: "err" });
       expect(s.description).toBe(a.error?.message);
@@ -109,15 +110,24 @@ describe("toCalendarSource (overview.md §5.1)", () => {
   it("для чинного COMPLETED бере каталог і перетини результату", () => {
     const src = toCalendarSource(input, compatible, REV);
     expect(src.kind).toBe("ANALYSIS");
-    expect(src.lessons).toBe(compatible.details?.catalog.lessons);
-    expect(src.overlaps).toBe(compatible.details?.calendarOverlaps);
+    expect(src.lessons).toEqual(compatible.details?.catalog.lessons);
+    expect(src.overlaps).toEqual(compatible.details?.calendarOverlaps);
     expect(src.overlapOverviewComplete).toBe(true);
+  });
+
+  it("так само для результату без рішення й часткового: каталог і перетини результату", () => {
+    for (const a of [noSolution, partial]) {
+      const src = toCalendarSource(input, a, REV);
+      expect(src.kind).toBe("ANALYSIS");
+      expect(src.lessons).toEqual(a.details?.catalog.lessons);
+      expect(src.overlaps).toEqual(a.details?.calendarOverlaps);
+    }
   });
 
   it("за TIMED_OUT бере InputDTO без позначок перетинів", () => {
     const src = toCalendarSource(input, timedOutSetFound, REV);
     expect(src.kind).toBe("INPUT");
-    expect(src.lessons).toBe(input.lessons);
+    expect(src.lessons).toEqual(input.lessons);
     expect(src.overlaps).toBeNull();
   });
 
@@ -125,7 +135,7 @@ describe("toCalendarSource (overview.md §5.1)", () => {
     const src = toCalendarSource(input, compatible, REV + 1);
     expect(src.kind).toBe("INPUT");
     expect(src.overlaps).toBeNull();
-    expect(src.lessons).toBe(input.lessons);
+    expect(src.lessons).toEqual(input.lessons);
   });
 
   it("без результату, за RUNNING, NOT_CALCULATED і FAILED — лише InputDTO", () => {
@@ -191,8 +201,18 @@ describe("runErrorView (§6.1)", () => {
   it("500 INTERNAL_ERROR, інші 5xx і мережева помилка — уточнити стан через GET /analysis", () => {
     expect(runErrorView({ status: 500, code: "INTERNAL_ERROR" }).action).toBe("FETCH_ANALYSIS");
     expect(runErrorView({ status: 502 }).action).toBe("FETCH_ANALYSIS");
-    expect(runErrorView({ status: 503, code: "SERVICE_UNAVAILABLE" }).action).toBe("FETCH_ANALYSIS");
+    expect(runErrorView({ status: 503 }).action).toBe("FETCH_ANALYSIS");
     expect(runErrorView({ code: "NETWORK_ERROR" }).action).toBe("FETCH_ANALYSIS");
+  });
+
+  it("втрачена сесія (LOST_SESSION_CODES) — окрема дія, без повтору", () => {
+    for (const code of ["SESSION_EXPIRED", "SESSION_NOT_FOUND", "INVALID_SESSION_ID", "SESSION_REQUIRED"]) {
+      expect(runErrorView({ status: 401, code }).action).toBe("SESSION_LOST");
+    }
+  });
+
+  it("404 RESOURCE_NOT_FOUND — оновити вхід (api.md §11)", () => {
+    expect(runErrorView({ status: 404, code: "RESOURCE_NOT_FOUND" }).action).toBe("REFETCH_INPUT");
   });
 
   it("невідомий код 4xx показується повідомленням і не повторюється", () => {

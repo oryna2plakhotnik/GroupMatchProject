@@ -4,7 +4,7 @@
 import type { AnalysisDTO } from "../../../api";
 import { completed, discipline, group, lesson, overlap } from "./builders";
 
-const disciplines = ["А", "Б", "В", "Г", "Д"].map((l) => discipline(`d-${l}`, `Дисципліна ${l}`));
+const disciplines = ["А", "Б", "В", "Г", "Д", "Е"].map((l) => discipline(`d-${l}`, `Дисципліна ${l}`));
 
 const groups = [
   group("g-А1", "d-А", "А1", ["l-А1"]),
@@ -16,6 +16,8 @@ const groups = [
   group("g-Г1", "d-Г", "Г1", ["l-Г-лекція", "l-Г1"]),
   group("g-Г2", "d-Г", "Г2", ["l-Г-лекція", "l-Г2"]),
   group("g-Д1", "d-Д", "Д1", ["l-Д1"]),
+  group("g-Е1", "d-Е", "Е1", ["l-Е1"]),
+  group("g-Е2", "d-Е", "Е2", ["l-Е2"]),
 ];
 
 const lessons = [
@@ -29,6 +31,8 @@ const lessons = [
   lesson({ id: "l-Г1", disciplineId: "d-Г", groupIds: ["g-Г1"], day: 5, startTime: "10:00", endTime: "11:20" }),
   lesson({ id: "l-Г2", disciplineId: "d-Г", groupIds: ["g-Г2"], day: 5, startTime: "10:30", endTime: "11:50" }),
   lesson({ id: "l-Д1", disciplineId: "d-Д", groupIds: ["g-Д1"], day: 1, startTime: "13:00", endTime: "14:20" }),
+  lesson({ id: "l-Е1", disciplineId: "d-Е", groupIds: ["g-Е1"], day: 1, startTime: "15:00", endTime: "16:20" }),
+  lesson({ id: "l-Е2", disciplineId: "d-Е", groupIds: ["g-Е2"], day: 2, startTime: "15:00", endTime: "16:20" }),
 ];
 
 export const catalog = { disciplines, groups, lessons, unresolvedRecords: [], issues: [] };
@@ -55,6 +59,15 @@ export const compatible = completed(
       })),
       {
         disciplineId: "d-Г",
+        classificationMode: "GLOBAL",
+        category: "INDEPENDENT",
+        qualification: null,
+        foundGroupCount: 2,
+        admissibleGroupCount: 2,
+        explanation: "Умовне пояснення: групу можна змінити окремо за явно зазначених умов.",
+      },
+      {
+        disciplineId: "d-Е",
         classificationMode: "GLOBAL",
         category: "INDEPENDENT",
         qualification: null,
@@ -94,13 +107,36 @@ export const compatible = completed(
             { disciplineId: "d-Б", groupId: "g-Б1" },
             { disciplineId: "d-В", groupId: "g-В1" },
             { disciplineId: "d-Д", groupId: "g-Д1" },
+            { disciplineId: "d-Е", groupId: "g-Е1" },
           ],
           proofScope: "FULL_PLAN",
-          explanation: "Умовне пояснення: заміна Г1 → Г2 доведена за групами А1, Б1, В1, Д1.",
+          explanation: "Умовне пояснення: заміна Г1 → Г2 доведена за групами А1, Б1, В1, Д1, Е1.",
         },
         packageIds: [],
       },
       { groupId: "g-Д1", disciplineId: "d-Д", compatibility: "FEASIBLE", replacementType: null, singleReplacement: null, packageIds: [] },
+      { groupId: "g-Е1", disciplineId: "d-Е", compatibility: "FEASIBLE", replacementType: null, singleReplacement: null, packageIds: [] },
+      {
+        groupId: "g-Е2",
+        disciplineId: "d-Е",
+        compatibility: "FEASIBLE",
+        replacementType: "SINGLE",
+        singleReplacement: {
+          fromGroupId: "g-Е1",
+          toGroupId: "g-Е2",
+          mode: "GLOBAL",
+          conditions: [
+            { disciplineId: "d-А", groupId: "g-А1" },
+            { disciplineId: "d-Б", groupId: "g-Б1" },
+            { disciplineId: "d-В", groupId: "g-В1" },
+            { disciplineId: "d-Г", groupId: "g-Г1" },
+            { disciplineId: "d-Д", groupId: "g-Д1" },
+          ],
+          proofScope: "FULL_PLAN",
+          explanation: "Умовне пояснення: заміна Е1 → Е2 доведена за групами А1, Б1, В1, Г1, Д1.",
+        },
+        packageIds: [],
+      },
     ],
     linkedPackages: [
       {
@@ -125,14 +161,14 @@ export const compatible = completed(
     ],
     catalog,
     calendarOverlaps: [
-      overlap(["l-Г1", "l-Г2"], "ALTERNATIVE_GROUPS", { day: 5, overlapStartTime: "10:30", overlapEndTime: "11:20", isInevitable: false, proofScope: "FULL_PLAN" }),
-      overlap(["l-А2", "l-Б1"], "CROSS_DISCIPLINE", { day: 2, overlapStartTime: "10:30", overlapEndTime: "11:20", jointGroupIds: ["g-А2", "g-Б1"], isInevitable: false, proofScope: "FULL_PLAN" }),
+      overlap(["l-Г1", "l-Г2"], "ALTERNATIVE_GROUPS", { day: 5, overlapStartTime: "10:30", overlapEndTime: "11:20", isInevitable: null, proofScope: null }),
+      overlap(["l-А2", "l-Б1"], "CROSS_DISCIPLINE", { day: 2, overlapStartTime: "10:30", overlapEndTime: "11:20", isInevitable: false, proofScope: "FULL_PLAN" }),
     ],
     registrationGuide: [],
     warnings: [
       {
         code: "SINGLE_REPLACEMENTS_NOT_COMPOSABLE",
-        disciplineIds: ["d-Г"],
+        disciplineIds: ["d-Г", "d-Е"],
         message: "Окремі заміни різних дисциплін не обов’язково сумісні між собою.",
       },
     ],

@@ -11,7 +11,8 @@ import {
   inevitableLabel,
 } from "./analysisLabels";
 
-// Тексти й тони — `docs/epics/05-results-calendar.md` §6.5, §6.7 і §6.10 (затверджено Т1, задача #133).
+// Тексти й тони — `docs/epics/05-results-calendar.md` §6.5, §6.7 і §6.10 (тексти §6.10 затверджено Т1, задача #133).
+// Самі тести затверджує Т1 окремо (PR #166); суфікс П-1 для NO_CONFLICT_FREE_GROUP — її рішення (див. PR).
 
 const GLOBAL_FULL = { mode: "GLOBAL", coverage: "FULL" } as const;
 const LOCAL_FULL = { mode: "LOCAL", coverage: "FULL" } as const;

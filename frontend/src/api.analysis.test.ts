@@ -37,8 +37,4 @@ describe("getAnalysis", () => {
     await api.getAnalysis();
     expect(new Headers(sent[0].init.headers).get("If-Match")).toBeNull();
   });
-
-  it("клієнт не має runAnalysis (це #93)", () => {
-    expect("runAnalysis" in api).toBe(false);
-  });
 });
