@@ -174,9 +174,11 @@
 - `admissibleGroupCount` показується лише тоді, коли він не `null`. `foundGroupCount` підписується як кількість знайдених груп, а не допустимих.
 - `SINGLE`:
   - показуються `fromGroupId → toGroupId`, `conditions` і `explanation`;
-  - умови видно завжди: їх не можна сховати за безумовним формулюванням (US-21).
+  - умови видно завжди: їх не можна сховати за безумовним формулюванням (US-21);
+  - за `proofScope = VERIFIED_SUBSET` — «лише для перевіреної частини»; за `FULL_PLAN` додаткового підпису немає (рішення Т1, 25.11).
 - Пакет:
   - показуються всі `changes` («Дисципліна: група → група»), `conditions` і для LOCAL — `remainingConflicts` із деталями;
+  - за `proofScope = VERIFIED_SUBSET` — «лише для перевіреної частини»; за `FULL_PLAN` додаткового підпису немає (рішення Т1, 25.11);
   - підпис — «Приклад перевіреного пакета» (`isExample`). Слова «мінімальний», «єдиний», «неминучий» не використовуються.
 - Попередження `SINGLE_REPLACEMENTS_NOT_COMPOSABLE` показується біля замін.
 - Орієнтири (позиція «Бажано»):
@@ -281,7 +283,7 @@
 | `NOT_FINISHED` | «Перевірку не завершено» | `warn` | Категорія не публікується (`api.md` §8) |
 | `NO_GROUP_CHOICE` | «Вибір групи не потрібен» | `neu` | Дисципліна без регулярних занять |
 
-**`proofScope`** (для `CalendarOverlapDTO` і `remainingConflicts`). Підпис описує межі доведення того значення `isInevitable`, біля якого стоїть, а не саму неминучість: `isInevitable` може бути `true`, `false` або `null` (§6.7). Показується лише разом із підписом `isInevitable` (не окремо) і не показується, коли `proofScope = null`. Для `SingleReplacementContext`, `ChangePackage` і орієнтирів запису, де є те саме поле, діє §6.5, а не ці підписи.
+**`proofScope`** (для `CalendarOverlapDTO` і `remainingConflicts`). Підпис описує межі доведення того значення `isInevitable`, біля якого стоїть, а не саму неминучість: `isInevitable` може бути `true`, `false` або `null` (§6.7). Показується лише разом із підписом `isInevitable` (не окремо) і не показується, коли `proofScope = null`. Для `SingleReplacementContext`, `ChangePackage` і орієнтирів запису, де є те саме поле, діє §6.5 («лише для перевіреної частини» за `VERIFIED_SUBSET`), а не ці підписи.
 
 | Значення | Підпис | Тон |
 | --- | --- | --- |
@@ -410,7 +412,7 @@
    - `compatibility` FEASIBLE і UNDETERMINED;
    - `qualification` UNVERIFIED, NOT_FINISHED, NO_GROUP_CHOICE;
    - 10 кодів `CalendarPlacementDTO.reasons`;
-   - `proofScope` FULL_PLAN / VERIFIED_SUBSET;
+   - `proofScope` FULL_PLAN / VERIFIED_SUBSET (закрито §6.10 і §6.5);
    - стани FAILED і RUNNING (закрито §6.10: підписи — в §6.4, тони — в §6.10);
    - стан `COMPLETED` + `NO_COMPATIBLE_SOLUTION` + `coverage = PARTIAL` (закрито §6.10: пояснення до рядка «Частковий аналіз» з §6.4, а не безумовне «Сумісного рішення немає», за Епіком 3 §14.3).
    - **Пропозиція:** Р1 готує тексти в дизайні 5.0, а Р2 вносить їх у `analysisLabels.ts` (§6.9); формулювання не мають суперечити НП-3, НП-4, НП-10 і `AGENTS.md` §6.
