@@ -25,6 +25,10 @@ README описує погоджений обсяг MVP. Точні бізнес
 
 ---
 
+## Розгорнутий сервіс
+
+Frontend: [groupmatch-ashy.vercel.app](https://groupmatch-ashy.vercel.app) (Vercel) · API [groupmatch-api.onrender.com](https://groupmatch-api.onrender.com/api/v1/health) (Render). Після простою перший запит до API триває до ~40 с (холодний старт безкоштовного тарифу). Перевірка після деплою: `API_URL=https://groupmatch-api.onrender.com WEB_URL=https://groupmatch-ashy.vercel.app npm run smoke:deploy`.
+
 ## Walking Skeleton: поточний стан і запуск
 
 Реалізовано позиції «Обов’язково» першого сценарію (`docs/epics/first-scenario.md`): анонімна сесія (`POST /sessions`, `GET /session`), імпорт ІНП (`POST /files`, `PUT /files/{id}` для файлу у стані FAILED), `GET /input`, ручне додавання груп і занять (`POST /disciplines/{id}/groups`, `POST /disciplines/{id}/lessons`), міграції `0001`–`0003`. UI: старт сесії → додавання ІНП → перелік дисциплін обраного семестру з формами груп і занять. З «Бажано» реалізовано очищення прострочених сесій (ADR-0005): при запуску backend і щогодини, поки процес працює; `SESSION_CLEANUP_ENABLED` і `SESSION_CLEANUP_INTERVAL_SECONDS` у `.env`. Інші позиції «Бажано» та «Якщо лишиться час», розклади, підтвердження переліку, аналіз, календар і експорт **не реалізовано**.

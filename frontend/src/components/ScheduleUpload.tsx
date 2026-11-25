@@ -19,6 +19,10 @@ import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
 import ErrorNote from "./ErrorNote";
 
+/** Перелік довший за це число згортається до перших `COLLAPSED_SHOWN` файлів (макет: «Переглянути всі файли (ще 3)»). */
+const COLLAPSE_AFTER = 3;
+const COLLAPSED_SHOWN = 2;
+
 const ACCEPT =
   ".xlsx,.docx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet," +
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -46,6 +50,7 @@ interface Props {
  */
 export default function ScheduleUpload({ files, revision, inpReady, onChanged }: Props) {
   const schedules = files.filter((f) => f.sourceType === "SCHEDULE");
+  const [showAll, setShowAll] = useState(false);
   const [limitMessage, setLimitMessage] = useState<string | null>(null);
   // Вибір, зроблений під час триваючої обробки, відкидається: кажемо про це, а не мовчимо.
   const [ignored, setIgnored] = useState(false);
@@ -72,7 +77,17 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
     if (!busy) setIgnored(false);
   }, [busy]);
 
+  // Довгий перелік згортається до перших файлів, щоб блок лишався компактним. Сховані файли з помилкою не губляться:
+  // про них каже постійна сповістка над кнопкою розгортання.
+  const collapsible = schedules.length > COLLAPSE_AFTER;
+  const collapsed = collapsible && !showAll;
+  const visible = collapsed ? schedules.slice(0, COLLAPSED_SHOWN) : schedules;
+  const hiddenCount = schedules.length - visible.length;
+  const hiddenFiles = schedules.slice(visible.length);
+  const hiddenFailedCount = hiddenFiles.filter((f) => f.status === "FAILED").length;
+  const hiddenWarnedCount = hiddenFiles.filter((f) => f.status !== "FAILED" && f.warnings.length > 0).length;
   const nameUnknown = schedules.some((f) => !names[f.id]);
+
   // Після успішної заміни підказки останнього результату («замініть його…») вже неактуальні.
   const onReplaced = (fileId: string, name: string) => {
     setNames((prev) => ({ ...prev, [fileId]: name }));
@@ -90,8 +105,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
         )}
       </div>
       <p id="schedule-upload-hint" className="text-small text-muted">
-        XLSX (можна кілька одночасно). DOCX поки не підтримується: такий файл буде відхилено з поясненням. За раз — не
-        більше {MAX_FILES_PER_REQUEST} файлів.
+        XLSX (до {MAX_FILES_PER_REQUEST} за раз). DOCX тимчасово не підтримується
       </p>
 
       <label
@@ -147,8 +161,8 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
       </div>
 
       {schedules.length > 0 && (
-        <ul className="space-y-3">
-          {schedules.map((file) => (
+        <ul id="schedule-files-list" className="space-y-3">
+          {visible.map((file) => (
             <ScheduleRow
               key={file.id}
               file={file}
@@ -163,7 +177,31 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
           ))}
         </ul>
       )}
+      {hiddenFailedCount + hiddenWarnedCount > 0 && (
+        <Alert tone="warn">
+          Серед схованих файлів:{" "}
+          {[
+            hiddenFailedCount > 0 && `не опрацьовано — ${hiddenFailedCount}`,
+            hiddenWarnedCount > 0 && `з попередженнями — ${hiddenWarnedCount}`,
+          ]
+            .filter(Boolean)
+            .join(", ")}
+          . Розгорніть список, щоб переглянути причини.
+        </Alert>
+      )}
       {nameUnknown && <p className="text-small text-muted">{FILE_NAME_NOT_STORED_NOTE}</p>}
+      {collapsible && (
+        <button
+          type="button"
+          aria-expanded={showAll}
+          aria-controls="schedule-files-list"
+          onClick={() => setShowAll(!showAll)}
+          className="inline-flex items-center gap-1 self-start rounded text-small font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {showAll ? "Згорнути список" : `Переглянути всі файли (ще ${hiddenCount})`}
+          <Icon name={showAll ? "chevron-up" : "chevron-down"} size={18} />
+        </button>
+      )}
 
       <ErrorNote error={upload.error} />
     </Card>
@@ -184,18 +222,49 @@ interface RowProps {
 
 function ScheduleRow({ file, name, revision, inpReady, busy, onBusyChange, onReplaced, onChanged }: RowProps) {
   const title = scheduleTitle(file.filename, name);
+  const failed = file.status === "FAILED";
+  // «Не опрацьовано» — червоне (помилка), «Опрацьовано з попередженнями» — жовте: кольори не повинні зливатися.
+  const statusView = fileStatusView(file.status);
   return (
-    <li className="space-y-2.5 rounded-ctl border border-line bg-soft p-3.5">
-      <div className="flex flex-wrap items-center gap-3">
-        <Icon name="file" size={20} className="text-accent" />
-        <span className="min-w-0 break-words text-xs font-semibold">{title}</span>
-        <StatusChip view={fileStatusView(file.status)} />
+    <li className="space-y-2 rounded-ctl border border-line bg-soft px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <span className="flex min-w-0 items-center gap-2.5">
+          <Icon name="file" size={18} className="shrink-0 text-accent" />
+          <span className="min-w-0 break-words text-xs font-semibold">{title}</span>
+        </span>
+        <StatusChip view={statusView} />
       </div>
 
-      {file.error && (
-        <Alert tone="err" title="Причина">
-          {file.error.message}
-        </Alert>
+      {failed && (
+        // Повідомлення й «Замінити» в одному рядку; стан очікування й помилка заміни переносяться під нього (basis-full).
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-ctl border border-err-bd bg-err-bg px-2.5 py-2 text-small text-err-fg">
+          <span className="flex min-w-0 flex-1 items-start gap-2">
+            <Icon name="x-circle" size={16} className="mt-0.5" />
+            {file.error?.message ?? "Файл не вдалося опрацювати."}
+          </span>
+          <ReplaceButton
+            file={file}
+            title={title}
+            revision={revision}
+            busy={busy}
+            onBusyChange={onBusyChange}
+            onReplaced={onReplaced}
+            onChanged={onChanged}
+          />
+          <p className="basis-full">
+            {inpReady ? (
+              <>
+                Або додайте групи й заняття вручну на кроці{" "}
+                <Link to="/check" className="font-semibold underline">
+                  перевірки даних
+                </Link>
+                .
+              </>
+            ) : (
+              "Або додайте групи й заняття вручну на кроці перевірки даних, коли ІНП буде опрацьовано."
+            )}
+          </p>
+        </div>
       )}
 
       {file.warnings.length > 0 && (
@@ -209,33 +278,6 @@ function ScheduleRow({ file, name, revision, inpReady, busy, onBusyChange, onRep
             ))}
           </ul>
         </Alert>
-      )}
-
-      {file.status === "FAILED" && (
-        <div className="flex flex-wrap items-start gap-4">
-          <ReplaceButton
-            file={file}
-            title={title}
-            revision={revision}
-            busy={busy}
-            onBusyChange={onBusyChange}
-            onReplaced={onReplaced}
-            onChanged={onChanged}
-          />
-          <span className="text-small text-muted">
-            {inpReady ? (
-              <>
-                Або додайте групи й заняття вручну на кроці{" "}
-                <Link to="/check" className="font-semibold text-accent underline">
-                  перевірки даних
-                </Link>
-                .
-              </>
-            ) : (
-              "Або додайте групи й заняття вручну на кроці перевірки даних, коли ІНП буде опрацьовано."
-            )}
-          </span>
-        </div>
       )}
     </li>
   );
@@ -269,9 +311,9 @@ function ReplaceButton({ file, title, revision, busy, onBusyChange, onReplaced, 
   const waitingId = `replace-wait-${file.id}`;
 
   return (
-    <div className="space-y-2">
+    <>
       <label
-        className={`${buttonClass({ variant: "secondary", size: "sm" })} ${
+        className={`inline-flex min-h-6 shrink-0 items-center rounded text-xs font-semibold text-err-fg underline ${
           replace.isPending || busy ? "pointer-events-none opacity-60" : "cursor-pointer"
         } focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
       >
@@ -291,11 +333,13 @@ function ReplaceButton({ file, title, revision, busy, onBusyChange, onReplaced, 
         />
       </label>
       {waiting && (
-        <p id={waitingId} className="text-small text-muted">
+        <p id={waitingId} className="basis-full text-small">
           Зачекайте, поки завершиться інше завантаження чи заміна.
         </p>
       )}
-      <ErrorNote error={replace.error} />
-    </div>
+      <div className="basis-full empty:hidden">
+        <ErrorNote error={replace.error} />
+      </div>
+    </>
   );
 }

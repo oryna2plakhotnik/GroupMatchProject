@@ -4,19 +4,22 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { api, ApiError, LOST_SESSION_CODES, sessionStore, type Semester } from "../api";
 import ErrorNote from "../components/ErrorNote";
 import HealthCheck from "../HealthCheck";
-import { SEMESTER_LABELS, STANDARD_WEEKS_HINT } from "../lib/labels";
+import { SEMESTER_NAMES, SEMESTER_QUALIFIERS, STANDARD_WEEKS_HINT } from "../lib/labels";
 import Alert from "../ui/Alert";
 import Button from "../ui/Button";
 import Card from "../ui/Card";
-import Dropdown from "../ui/Dropdown";
 import { Field } from "../ui/Field";
 import Icon from "../ui/Icon";
 
-const SEMESTER_OPTIONS = Object.entries(SEMESTER_LABELS).map(([value, label]) => ({ value, label }));
+const SEMESTER_OPTIONS = Object.entries(SEMESTER_NAMES).map(([value, name]) => ({
+  value: value as Semester,
+  name,
+  qualifier: SEMESTER_QUALIFIERS[value],
+}));
 const HOW_IT_WORKS = [
-  "Завантажте ІНП (PDF) і розклади (XLSX/DOCX).",
+  "Завантажте ІНП (PDF) і розклади (XLSX).",
   "Перевірте розпізнані групи й додайте відсутні вручну.",
-  "Отримайте календар і статичний HTML-звіт.",
+  "Отримайте календар і статичний HTML-звіт (буде доступно згодом).",
 ];
 const WEEKS_MIN = 1;
 const WEEKS_MAX = 30;
@@ -72,13 +75,13 @@ export default function StartPage() {
           <Icon name="calendar" size={14} />5 кроків · від ІНП до звіту
         </p>
         <h1 className="text-[28px] font-semibold leading-9 tracking-tight md:text-[40px] md:leading-[44px]">
-          Знайдіть сумісні групи
+          Перевірте сумісність груп
           <br />
           до початку запису в САЗ
         </h1>
         <p className="mx-auto max-w-[580px] text-body text-muted">
-          Зберіть усі розклади в один календар, перевірте перетини та отримайте чесний розбір залежностей між
-          замінами.
+          Додайте ІНП і розклади та перевірте розпізнані дані. Далі сервіс покаже перетини між групами та залежності
+          між замінами.
         </p>
       </div>
 
@@ -96,15 +99,40 @@ export default function StartPage() {
           }}
         >
           <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_255px]">
-            <Field label="Семестр" htmlFor="semester">
-              <Dropdown
-                id="semester"
-                value={semester}
-                options={SEMESTER_OPTIONS}
-                onChange={(value) => setSemester(value as Semester)}
-                listLabel="Семестр"
-              />
-            </Field>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <span id="semester-label" className="text-small font-medium leading-[18px]">
+                Семестр
+              </span>
+              {/* Сегментований перемикач на нативних радіокнопках: клавіатура (стрілки) і читачі екрана працюють «з коробки». */}
+              <div
+                role="radiogroup"
+                aria-labelledby="semester-label"
+                className="flex h-10 gap-1 rounded-ctl border border-line-strong bg-soft p-1"
+              >
+                {SEMESTER_OPTIONS.map((option) => (
+                  <label
+                    key={option.value}
+                    className={`flex flex-1 cursor-pointer items-center justify-center rounded-md border px-2 text-small font-medium focus-within:outline focus-within:outline-2 focus-within:outline-halo ${
+                      semester === option.value
+                        ? "border-outline bg-sel text-ink"
+                        : "border-transparent text-muted hover:bg-info-bg"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="semester"
+                      value={option.value}
+                      checked={semester === option.value}
+                      onChange={() => setSemester(option.value)}
+                      className="sr-only"
+                    />
+                    {/* «Літній (ДПВС)» на вузькому екрані не вміщується: уточнення лишається лише для читачів екрана. */}
+                    {option.name}
+                    {option.qualifier && <span className="max-sm:sr-only">&nbsp;({option.qualifier})</span>}
+                  </label>
+                ))}
+              </div>
+            </div>
             <Field label="Тижнів у семестрі" htmlFor="weeks">
               <div className="flex h-10 overflow-hidden rounded-ctl border border-line-strong bg-soft focus-within:outline focus-within:outline-2 focus-within:outline-halo">
                 <button
@@ -142,9 +170,6 @@ export default function StartPage() {
           </Button>
         </form>
         <ErrorNote error={create.error} />
-        <p className="text-small text-muted">
-          Обліковий запис не потрібен: робота зберігається в цьому браузері 7 днів після останньої дії.
-        </p>
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2 md:gap-6">
@@ -159,7 +184,7 @@ export default function StartPage() {
           </ol>
           <p className="flex gap-2 pt-1 text-small font-medium text-info-fg">
             <Icon name="info" className="mt-0.5" />
-            Поки доступно: імпорт ІНП і ручне додавання груп
+            Поки доступно: імпорт ІНП і розкладів XLSX, ручне додавання груп
           </p>
         </Card>
         <Card className="space-y-2.5">
@@ -168,11 +193,6 @@ export default function StartPage() {
           <p className="text-small">Якщо дані неповні, висновки стосуються лише перевіреної частини.</p>
         </Card>
       </div>
-
-      <p className="flex items-start justify-center gap-2.5 text-center text-small text-muted">
-        <Icon name="lock" className="mt-0.5" />
-        ПІБ і номер заліковки не зчитуються. Оригінали файлів видаляються одразу після обробки.
-      </p>
 
       {import.meta.env.DEV && <HealthCheck />}
     </div>

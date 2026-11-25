@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { api, type DisciplineDTO, type DisciplinePatchIn, type Semester } from "../api";
-import { DISCIPLINE_TYPE_LABELS, SEMESTER_LABELS } from "../lib/labels";
+import { DISCIPLINE_TYPE_LABELS, SEMESTER_NAMES, SEMESTER_QUALIFIERS } from "../lib/labels";
 import { useBusy } from "../lib/useBusy";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import Dropdown from "../ui/Dropdown";
@@ -9,7 +9,10 @@ import { Field } from "../ui/Field";
 import ErrorNote from "./ErrorNote";
 
 const TYPE_OPTIONS = Object.entries(DISCIPLINE_TYPE_LABELS).map(([value, label]) => ({ value, label }));
-const SEMESTER_OPTIONS = Object.entries(SEMESTER_LABELS).map(([value, label]) => ({ value, label }));
+const SEMESTER_OPTIONS = Object.entries(SEMESTER_NAMES).map(([value, name]) => ({
+  value,
+  label: SEMESTER_QUALIFIERS[value] ? `${name} (${SEMESTER_QUALIFIERS[value]})` : name,
+}));
 
 interface Props {
   discipline: DisciplineDTO;
