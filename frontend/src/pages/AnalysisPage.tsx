@@ -24,7 +24,7 @@ export default function AnalysisPage() {
   if (!inpFile || !isInpReady(inpFile.status)) return <Navigate to="/add" replace />;
 
   return (
-    <div className="mx-auto max-w-[848px] space-y-6">
+    <div className="mx-auto w-full max-w-[848px] space-y-6">
       <h1 className="sr-only">Виконуємо аналіз</h1>
 
       <Stepper current={3} />

@@ -74,7 +74,7 @@ export default function Layout() {
         </div>
       </header>
 
-      <main className={`${CONTAINER} flex-1 py-6 md:py-8`}>
+      <main className={`${CONTAINER} flex flex-1 flex-col py-6 md:py-8`}>
         <Outlet />
       </main>
 

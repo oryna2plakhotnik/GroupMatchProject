@@ -18,12 +18,3 @@ export default function Card({ as: Tag = "div", dashed, compact, className = "",
     </Tag>
   );
 }
-
-/** Смуга секції (малі великі літери), плоска. */
-export function SectionBar({ children }: { children: ReactNode }) {
-  return (
-    <h2 className="rounded-ctl border border-bar-bd bg-bar px-4 py-[9px] text-xs font-semibold uppercase tracking-[0.08em] text-bar-fg">
-      {children}
-    </h2>
-  );
-}

@@ -1,12 +1,11 @@
 import { Link, Navigate } from "react-router-dom";
 import DisciplineCard from "../components/DisciplineCard";
 import ErrorNote from "../components/ErrorNote";
-import { SEMESTER_LABELS } from "../lib/labels";
-import { fileStatusView, isInpReady, readinessView } from "../lib/status";
+import { isInpReady, readinessView } from "../lib/status";
 import { useInput } from "../lib/useInput";
 import Alert from "../ui/Alert";
 import { buttonClass } from "../ui/Button";
-import Card, { SectionBar } from "../ui/Card";
+import Card from "../ui/Card";
 import Chip from "../ui/Chip";
 import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
@@ -35,7 +34,6 @@ export default function CheckPage() {
   const issueCount = data.issues.length;
   // Записи розкладу, які не вдалося віднести до жодної дисципліни, не належать жодній картці.
   const orphanRecords = data.unresolvedRecords.filter((r) => r.disciplineId === null);
-  const semesterLabel = SEMESTER_LABELS[data.period.semester];
 
   const completeCount = data.disciplines.filter((d) => d.dataComplete).length;
 
@@ -52,74 +50,41 @@ export default function CheckPage() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-7">
-          <section className="space-y-3">
-            <SectionBar>Сесія</SectionBar>
-            <Card compact>
-              <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-3">
-                <dl className="flex flex-wrap gap-x-10 gap-y-2">
-                  <div>
-                    <dt className="text-xs text-muted">Семестр</dt>
-                    <dd className="font-semibold">{semesterLabel}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted">Навчальних тижнів</dt>
-                    <dd className="font-semibold">{data.period.weekCount}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted">Дійсна до</dt>
-                    <dd className="font-semibold">{new Date(meta.expiresAt).toLocaleString("uk-UA")}</dd>
-                  </div>
-                </dl>
-                {data.period.effectiveWeekCount > data.period.weekCount && (
-                  <Chip tone="warn" icon="alert">
-                    Заняття сягають {data.period.effectiveWeekCount}-го тижня
-                  </Chip>
-                )}
-              </div>
-            </Card>
-          </section>
-
-          <section className="space-y-3">
-            <SectionBar>Індивідуальний навчальний план</SectionBar>
-            <Card className="space-y-3.5">
-              <div className="flex flex-wrap items-center gap-3">
-                <Icon name="file" size={20} className="text-accent" />
-                <span className="font-mono text-small">{inpFile.filename}</span>
-                <StatusChip view={fileStatusView(inpFile.status)} />
-              </div>
-              {inpFile.warnings.length > 0 && (
-                <Alert tone="warn" title="Під час опрацювання є попередження">
-                  <ul className="mt-1 list-disc pl-[18px]">
-                    {inpFile.warnings.map((w, i) => (
-                      <li key={i}>
-                        {w.message}
-                        {w.location ? ` (${w.location})` : ""}
-                      </li>
-                    ))}
-                  </ul>
-                </Alert>
-              )}
-            </Card>
-          </section>
+          {/* Блоків «Сесія» й «ІНП» у макеті немає: семестр і тижні — у шапці, статус файлу — на кроці 1.
+              Лишаємо лише те, що застерігає: попередження опрацювання ІНП і заняття за межами навчальних тижнів. */}
+          {inpFile.warnings.length > 0 && (
+            <Alert tone="warn" title="Під час опрацювання ІНП є попередження">
+              <ul className="mt-1 list-disc pl-[18px]">
+                {inpFile.warnings.map((w, i) => (
+                  <li key={i}>
+                    {w.message}
+                    {w.location ? ` (${w.location})` : ""}
+                  </li>
+                ))}
+              </ul>
+            </Alert>
+          )}
+          {data.period.effectiveWeekCount > data.period.weekCount && (
+            <Alert tone="warn">
+              Заняття сягають {data.period.effectiveWeekCount}-го тижня, а навчальних тижнів у семестрі —{" "}
+              {data.period.weekCount}.
+            </Alert>
+          )}
 
           {orphanRecords.length > 0 && (
-            <section className="space-y-3">
-              <SectionBar>Записи розкладу без дисципліни</SectionBar>
-              <Alert tone="warn" title="Ці записи не вдалося віднести до жодної дисципліни ІНП">
-                <ul className="mt-1 list-disc pl-[18px]">
-                  {orphanRecords.map((record) => (
-                    <li key={record.id}>
-                      {record.message} ({record.location})
-                    </li>
-                  ))}
-                </ul>
-              </Alert>
-            </section>
+            <Alert tone="warn" title="Ці записи розкладу не вдалося віднести до жодної дисципліни ІНП">
+              <ul className="mt-1 list-disc pl-[18px]">
+                {orphanRecords.map((record) => (
+                  <li key={record.id}>
+                    {record.message} ({record.location})
+                  </li>
+                ))}
+              </ul>
+            </Alert>
           )}
 
           {data.disciplines.length > 0 && (
-            <section className="space-y-3">
-              <SectionBar>Дисципліни ІНП · {semesterLabel.toLowerCase()} семестр</SectionBar>
+            <section aria-label="Дисципліни ІНП">
               <ul className="space-y-3">
                 {data.disciplines.map((d) => (
                   <DisciplineCard

@@ -4,7 +4,6 @@ import { Link } from "react-router-dom";
 import { api, type FileDTO } from "../api";
 import {
   FILE_NAME_NOT_STORED_NOTE,
-  MAX_FILES_PER_REQUEST,
   namesByFileId,
   scheduleTitle,
   tooManyFilesMessage,
@@ -12,7 +11,7 @@ import {
 import { uploadResultLines, type UploadResultLine } from "../lib/uploadResults";
 import { fileStatusView } from "../lib/status";
 import Alert from "../ui/Alert";
-import Button, { buttonClass } from "../ui/Button";
+import { buttonClass } from "../ui/Button";
 import Card from "../ui/Card";
 import Chip from "../ui/Chip";
 import Icon from "../ui/Icon";
@@ -46,7 +45,7 @@ interface Props {
  */
 export default function ScheduleUpload({ files, revision, inpReady, onChanged }: Props) {
   const schedules = files.filter((f) => f.sourceType === "SCHEDULE");
-  const [selected, setSelected] = useState<File[]>([]);
+  const [limitMessage, setLimitMessage] = useState<string | null>(null);
   const [pickerKey, setPickerKey] = useState(0);
   const [names, setNames] = useState<Record<string, string>>({});
   const [results, setResults] = useState<UploadResultLine[]>([]);
@@ -62,7 +61,6 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
       const known = { ...names, ...namesByFileId(clientFileIds, chosenNames, items) };
       setNames(known);
       setResults(uploadResultLines(clientFileIds, chosenNames, items, schedules, known));
-      setSelected([]);
     },
     onSettled: () => {
       setPickerKey((k) => k + 1);
@@ -70,7 +68,6 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
     },
   });
 
-  const tooMany = tooManyFilesMessage(selected.length);
   const nameUnknown = schedules.some((f) => !names[f.id]);
   // Після успішної заміни підказки останнього результату («замініть його…») вже неактуальні.
   const onReplaced = (fileId: string, name: string) => {
@@ -121,49 +118,35 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
       )}
       {nameUnknown && <p className="text-small text-muted">{FILE_NAME_NOT_STORED_NOTE}</p>}
 
-      <form
-        className="flex flex-wrap items-center gap-4 rounded-card border border-dashed border-line-strong bg-soft p-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (selected.length > 0 && !tooMany && !replacing) upload.mutate(selected);
-        }}
+      <label
+        className={`${buttonClass({ variant: "tonal", block: true })} h-11 ${
+          upload.isPending || replacing ? "pointer-events-none opacity-60" : "cursor-pointer"
+        } focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
       >
-        <Icon name="upload" size={20} className="text-accent" />
-        <div className="min-w-0 flex-1 basis-60">
-          <p className="break-words text-small font-semibold">
-            {selected.length > 0 ? selected.map((f) => f.name).join(", ") : "Оберіть файли розкладів"}
-          </p>
-          <p id="schedule-upload-hint" className="text-small text-muted">
-            XLSX або DOCX погодженого шаблону розкладу. Можна вибрати кілька файлів, але не більше{" "}
-            {MAX_FILES_PER_REQUEST} за раз. DOCX поки не підтримується: такий файл буде відхилено з поясненням.
-          </p>
-        </div>
-        <label
-          className={`${buttonClass({ variant: "secondary" })} cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
-        >
-          Обрати файли
-          <input
-            key={pickerKey}
-            type="file"
-            multiple
-            accept={ACCEPT}
-            aria-label="Обрати файли розкладів (XLSX, DOCX)"
-            aria-describedby="schedule-upload-hint"
-            className="sr-only"
-            onChange={(e) => setSelected(Array.from(e.target.files ?? []))}
-          />
-        </label>
-        <Button
-          type="submit"
-          disabled={selected.length === 0 || tooMany !== null || replacing}
-          loading={upload.isPending}
-          aria-describedby={tooMany || replacing ? "schedule-upload-limit" : undefined}
-        >
-          {upload.isPending ? "Обробляємо…" : "Додати розклади"}
-        </Button>
-      </form>
+        {upload.isPending ? <Icon name="spinner" /> : <Icon name="upload" size={18} />}
+        {upload.isPending ? "Обробляємо…" : schedules.length > 0 ? "Додати ще розклад" : "Додати розклад"}
+        <input
+          key={pickerKey}
+          type="file"
+          multiple
+          accept={ACCEPT}
+          aria-label="Обрати файли розкладів (XLSX, DOCX)"
+          aria-describedby="schedule-upload-limit"
+          className="sr-only"
+          disabled={upload.isPending || replacing}
+          onChange={(e) => {
+            const chosen = Array.from(e.target.files ?? []);
+            if (chosen.length === 0) return;
+            // Вибір одразу запускає завантаження; завелику кількість файлів сервер не побачить: повідомляємо тут.
+            const message = tooManyFilesMessage(chosen.length);
+            setLimitMessage(message);
+            if (message) setPickerKey((k) => k + 1);
+            else upload.mutate(chosen);
+          }}
+        />
+      </label>
       <div role="status" id="schedule-upload-limit">
-        {tooMany && <Alert tone="warn">{tooMany}</Alert>}
+        {limitMessage && <Alert tone="warn">{limitMessage}</Alert>}
         {replacing && <p className="text-small text-muted">Зачекайте, поки завершиться заміна файлу.</p>}
       </div>
       <ErrorNote error={upload.error} />
@@ -189,7 +172,7 @@ function ScheduleRow({ file, name, revision, inpReady, busy, onBusyChange, onRep
     <li className="space-y-2.5 rounded-ctl border border-line bg-soft p-3.5">
       <div className="flex flex-wrap items-center gap-3">
         <Icon name="file" size={20} className="text-accent" />
-        <span className="min-w-0 break-words font-mono text-small">{title}</span>
+        <span className="min-w-0 break-words text-xs font-semibold">{title}</span>
         <StatusChip view={fileStatusView(file.status)} />
       </div>
 

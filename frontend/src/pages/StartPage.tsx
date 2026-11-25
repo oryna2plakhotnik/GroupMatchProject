@@ -66,7 +66,7 @@ export default function StartPage() {
     setWeekCount(String(Math.min(WEEKS_MAX, Math.max(WEEKS_MIN, shownWeeks + delta))));
 
   return (
-    <div className="mx-auto max-w-[848px] space-y-8 md:space-y-10 md:pt-4">
+    <div className="mx-auto w-full max-w-[848px] space-y-8 md:space-y-10 md:pt-4">
       <div className="space-y-4 text-center">
         <p className="mx-auto inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-ink">
           <Icon name="calendar" size={14} />5 кроків · від ІНП до звіту
