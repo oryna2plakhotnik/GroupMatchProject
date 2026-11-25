@@ -17,6 +17,13 @@
   .gm-choice:hover {
     @apply border-outline;
   }
+  /* Недоступний вибір приглушується; рамка лишається видимою (WCAG 1.4.11 не поширюється на вимкнені елементи). */
+  .gm-choice:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+  .gm-choice:disabled:hover {
+    @apply border-line-strong;
+  }
   .gm-choice:focus-visible {
     @apply outline outline-2 outline-offset-2 outline-accent;
   }
@@ -49,6 +56,13 @@
     .gm-choice:checked {
       border-color: Highlight;
       background-color: Highlight;
+    }
+    .gm-choice:disabled {
+      border-color: GrayText;
+      opacity: 1;
+    }
+    .gm-choice:disabled:checked {
+      background-color: GrayText;
     }
   }
 }
