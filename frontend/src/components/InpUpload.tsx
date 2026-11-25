@@ -1,9 +1,9 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api, type FileDTO } from "../api";
 import { fileStatusView } from "../lib/status";
 import Alert from "../ui/Alert";
-import Button, { buttonClass } from "../ui/Button";
+import { buttonClass } from "../ui/Button";
 import Card from "../ui/Card";
 import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
@@ -15,10 +15,17 @@ interface Props {
   onChanged: () => void;
 }
 
-/** Додавання ІНП і заміна файлу, який не вдалося опрацювати (US-04, US-05.1). */
+const PICKER_FOCUS =
+  "focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent";
+
+/**
+ * Додавання ІНП і заміна файлу, який не вдалося опрацювати (US-04, US-05.1).
+ * Вибір файлу одразу запускає завантаження: окремої кнопки «Додати» немає (як у макеті).
+ */
 export default function InpUpload({ file, revision, onChanged }: Props) {
-  const [selected, setSelected] = useState<File | null>(null);
   const [shownName, setShownName] = useState<string | null>(null);
+  // Вибір, зроблений під час триваючої обробки, відкидається: кажемо про це, а не мовчимо.
+  const [ignored, setIgnored] = useState(false);
 
   const mutation = useMutation({
     mutationFn: async (chosen: File): Promise<void> => {
@@ -27,23 +34,57 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
     },
     onSuccess: (_, chosen) => {
       setShownName(chosen.name);
-      setSelected(null);
       onChanged();
     },
     onError: onChanged,
   });
 
+  useEffect(() => {
+    if (!mutation.isPending) setIgnored(false);
+  }, [mutation.isPending]);
+
   const canUpload = !file || file.status === "FAILED";
 
+  const picker = (className: string, label: ReactNode) => (
+    <label
+      className={`${className} ${PICKER_FOCUS} ${mutation.isPending ? "pointer-events-none opacity-60" : "cursor-pointer"}`}
+    >
+      {mutation.isPending ? <Icon name="spinner" /> : <Icon name="upload" size={18} />}
+      {mutation.isPending ? "Обробляємо…" : label}
+      <input
+        type="file"
+        accept="application/pdf,.pdf"
+        className="sr-only"
+        onChange={(e) => {
+          const chosen = e.target.files?.[0];
+          // Поле скидається без перемонтування й без `disabled`: фокус лишається на кнопці (WCAG 2.4.3),
+          // а той самий файл можна вибрати знову (повтор після помилки). Ім'я поля — видимий текст кнопки (WCAG 2.5.3).
+          e.target.value = "";
+          if (!chosen) return;
+          if (mutation.isPending) setIgnored(true);
+          else mutation.mutate(chosen);
+        }}
+      />
+    </label>
+  );
+
   return (
-    <Card className="space-y-3.5">
-      <h2 className="text-h3">Індивідуальний навчальний план</h2>
+    <Card className="space-y-4">
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-h3">1. Ваш ІНП (PDF)</h2>
+          {file && <StatusChip view={fileStatusView(file.status)} />}
+        </div>
+        <p className="text-small text-muted">Файл індивідуального навчального плану із САЗ.</p>
+      </div>
 
       {file && (
-        <div className="flex flex-wrap items-center gap-3">
-          <Icon name="file" size={20} className="text-accent" />
-          <span className="font-semibold">{shownName ?? file.filename}</span>
-          <StatusChip view={fileStatusView(file.status)} />
+        <div className="flex min-h-11 items-center justify-between gap-3 rounded-ctl border border-line bg-soft px-4 py-2">
+          <span className="flex min-w-0 items-center gap-2.5">
+            <Icon name="file" size={20} className="shrink-0 text-accent" />
+            <span className="min-w-0 break-words text-xs font-semibold">{shownName ?? file.filename}</span>
+          </span>
+          {canUpload && picker("inline-flex items-center gap-1.5 rounded text-xs font-semibold text-accent hover:underline", <>Замінити<span className="sr-only"> файл ІНП</span></>)}
         </div>
       )}
 
@@ -66,40 +107,22 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
         </Alert>
       )}
 
-      {canUpload && (
-        <form
-          className="flex flex-wrap items-center gap-4 rounded-card border border-dashed border-line-strong bg-soft p-5"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (selected) mutation.mutate(selected);
-          }}
-        >
-          <Icon name="upload" size={20} className="text-accent" />
-          <div className="min-w-0 flex-1 basis-60">
-            <p className="break-words text-small font-semibold">
-              {selected ? selected.name : file ? "Замініть файл" : "Оберіть PDF з експорту САЗ"}
-            </p>
-            <p className="text-small text-muted">
-              Лише текстовий PDF з експорту САЗ. Скани й фото не підтримуються. Розклади додаються нижче.
-            </p>
-          </div>
-          <label
-            className={`${buttonClass({ variant: "secondary" })} cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
-          >
-            Обрати файл
-            <input
-              type="file"
-              accept="application/pdf,.pdf"
-              aria-label="Файл ІНП (PDF)"
-              className="sr-only"
-              onChange={(e) => setSelected(e.target.files?.[0] ?? null)}
-            />
-          </label>
-          <Button type="submit" disabled={!selected} loading={mutation.isPending}>
-            {mutation.isPending ? "Обробляємо…" : file ? "Замінити файл" : "Додати ІНП"}
-          </Button>
-        </form>
+      {!file && (
+        <div className="space-y-2">
+          {picker(`${buttonClass({ variant: "tonal", block: true })} h-11`, "Обрати PDF з експорту САЗ")}
+          <p className="text-small text-muted">
+            Лише текстовий PDF з експорту САЗ. Скани й фото не підтримуються. Розклади додаються поруч.
+          </p>
+        </div>
       )}
+      {/* Порожня область стану не повинна додавати проміжок у колонці картки. */}
+      <div role="status" className={ignored ? "" : "!mt-0"}>
+        {ignored && (
+          <p className="text-small text-muted">
+            Зачекайте, поки завершиться обробка: файл не додано, виберіть його ще раз.
+          </p>
+        )}
+      </div>
       <ErrorNote error={mutation.error} />
     </Card>
   );

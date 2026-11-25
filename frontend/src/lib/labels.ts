@@ -6,6 +6,13 @@ export const SEMESTER_LABELS: Record<string, string> = {
   SUMMER: "Літній (ДПВС)",
 };
 
+/** Короткі назви семестрів для плашки в шапці. */
+export const SEMESTER_SHORT_LABELS: Record<string, string> = {
+  AUTUMN: "Осінь",
+  SPRING: "Весна",
+  SUMMER: "Літо",
+};
+
 export const STANDARD_WEEKS_HINT: Record<string, number> = { AUTUMN: 14, SPRING: 15, SUMMER: 6 };
 
 export const DISCIPLINE_TYPE_LABELS: Record<string, string> = {
@@ -58,6 +65,9 @@ export const LESSON_TYPE_LABELS: Record<string, string> = {
 };
 
 export const DAY_LABELS = ["", "Понеділок", "Вівторок", "Середа", "Четвер", "П’ятниця", "Субота", "Неділя"];
+
+/** Скорочені назви днів для рядка заняття (індекс — номер дня, 1 = понеділок). */
+export const DAY_SHORT_LABELS = ["", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"];
 
 export const READINESS_LABELS: Record<string, string> = {
   EMPTY: "Дисциплін обраного семестру ще немає",

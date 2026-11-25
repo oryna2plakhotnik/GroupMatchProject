@@ -1,3 +1,8 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Темна тема: нативні елементи (чекбокси, поле файлу, діалог, смуги прокрутки) теж мають бути темними. */
+:root {
+  color-scheme: dark;
+}

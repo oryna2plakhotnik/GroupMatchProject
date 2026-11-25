@@ -2,7 +2,7 @@ import { forwardRef } from "react";
 import type { ButtonHTMLAttributes } from "react";
 import Icon, { type IconName } from "./Icon";
 
-export type ButtonVariant = "primary" | "secondary" | "link" | "onNavy";
+export type ButtonVariant = "primary" | "secondary" | "tonal" | "link" | "onNavy";
 export type ButtonSize = "md" | "sm";
 
 interface StyleOptions {
@@ -15,14 +15,16 @@ const BASE =
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-ctl border font-semibold " +
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed";
 
-const DISABLED = "disabled:border-line disabled:bg-line disabled:text-[#7C86A6]";
+const DISABLED = "disabled:border-line disabled:bg-soft disabled:text-[#6F7389]";
 
 const VARIANTS: Record<ButtonVariant, string> = {
   // Колір межі задає сам варіант (border-transparent у спільній базі перебивав би border-line-strong тощо).
-  primary: `border-transparent bg-accent text-white enabled:hover:bg-accent-hover ${DISABLED}`,
-  secondary: `border-line-strong bg-white text-ink enabled:hover:border-accent enabled:hover:bg-soft ${DISABLED}`,
+  primary: `border-transparent bg-accent text-on-accent enabled:hover:bg-accent-hover ${DISABLED}`,
+  secondary: `border-outline bg-transparent text-ink enabled:hover:border-accent enabled:hover:bg-soft ${DISABLED}`,
+  // Залита тональна кнопка: головна дія другого плану (наприклад, «Додати ще розклад», підтвердження точного збігу).
+  tonal: `border-transparent bg-sel text-ink enabled:hover:bg-sel-hover ${DISABLED}`,
   link: "rounded border-transparent p-0 text-[13px] leading-5 text-accent hover:underline",
-  onNavy: "h-9 border-[#4A5C9A] px-[18px] text-[13px] leading-5 text-white hover:bg-[#1B2D75]",
+  onNavy: "h-9 border-outline px-[18px] text-[13px] leading-5 text-ink hover:bg-soft",
 };
 
 const SIZES: Record<ButtonSize, string> = {
