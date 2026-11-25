@@ -50,7 +50,7 @@ function LessonLine({ lesson, files }: { lesson: LessonDTO; files: FileDTO[] }) 
   const weeks = formatWeeks(lesson.weeks);
   return (
     <li className="py-1.5 text-[14px] leading-5">
-      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5">
         <span className="font-semibold">{LESSON_TYPE_LABELS[lesson.type ?? ""] ?? "Тип не визначено"}</span>
         <span className="font-mono text-[13px]">
           {lesson.day ? DAY_SHORT_LABELS[lesson.day] : "день не вказано"} {lesson.startTime ?? "?"}–

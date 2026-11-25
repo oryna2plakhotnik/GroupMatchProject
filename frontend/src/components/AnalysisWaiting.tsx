@@ -19,8 +19,8 @@ export default function AnalysisWaiting() {
       <Card className="space-y-6 p-5 md:p-8">
         <h2 className="text-[24px] font-semibold leading-8 tracking-tight md:text-[28px] md:leading-9">Очікуємо результат аналізу</h2>
 
-        <div aria-hidden="true" className="relative h-2 overflow-hidden rounded bg-soft">
-          <i className="absolute inset-y-0 left-0 w-[38%] animate-gm-slide rounded bg-accent motion-reduce:hidden" />
+        <div aria-hidden="true" className="relative h-1.5 overflow-hidden rounded-full bg-soft">
+          <i className="absolute inset-y-0 left-0 w-[38%] animate-gm-slide rounded-full bg-accent motion-reduce:hidden" />
         </div>
 
         <div className="space-y-2.5 border-t border-line pt-5">

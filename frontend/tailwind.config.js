@@ -54,7 +54,7 @@ export default {
         "gm-slide": { "0%": { transform: "translateX(-105%)" }, "100%": { transform: "translateX(263%)" } },
       },
       animation: {
-        "gm-slide": "gm-slide 1.6s ease-in-out infinite",
+        "gm-slide": "gm-slide 4s ease-in-out infinite",
       },
     },
   },
