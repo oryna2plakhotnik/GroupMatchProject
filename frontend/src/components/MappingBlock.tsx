@@ -71,8 +71,7 @@ export default function MappingBlock({ discipline, candidates, courses, revision
                 </ul>
               </div>
               <Button
-                // Точний збіг назви — залита кнопка, часткового — контурна: так видно, який відповідник певніший.
-                variant={candidate.matchKind === "EXACT" ? "tonal" : "secondary"}
+                variant="tonal"
                 size="sm"
                 icon="check-circle"
                 loading={confirm.isPending && pendingKind === candidate.matchKind}
