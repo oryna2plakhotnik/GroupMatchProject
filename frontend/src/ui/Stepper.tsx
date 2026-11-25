@@ -23,7 +23,7 @@ export default function Stepper({ current }: StepperProps) {
   return (
     <>
       <nav aria-label="Кроки роботи" className="hidden rounded-card border border-line bg-card px-5 py-4 md:block">
-        <ol className="grid grid-cols-5 gap-2">
+        <ol className="flex items-center justify-between gap-4">
           {STEPS.map((label, i) => {
             const n = i + 1;
             const state = stateOf(n, current);
@@ -41,7 +41,7 @@ export default function Stepper({ current }: StepperProps) {
               <li
                 key={label}
                 aria-current={state === "cur" ? "step" : undefined}
-                className="flex min-w-0 items-center gap-2.5 whitespace-nowrap text-small"
+                className="flex items-center gap-2.5 whitespace-nowrap text-small"
               >
                 <span
                   className={`inline-grid h-6 w-6 shrink-0 place-items-center rounded-full border text-xs font-semibold leading-none ${dot}`}
