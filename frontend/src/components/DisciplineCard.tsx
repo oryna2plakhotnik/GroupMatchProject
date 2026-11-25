@@ -121,9 +121,7 @@ export default function DisciplineCard({
         </div>
       </div>
 
-      {discipline.status !== "NEEDS_MATCHING_CONFIRMATION" && (
-        <AttendanceButton discipline={discipline} revision={revision} onChanged={onChanged} />
-      )}
+      <AttendanceButton discipline={discipline} revision={revision} onChanged={onChanged} />
 
       {discipline.status === "NEEDS_MATCHING_CONFIRMATION" && (
         <MappingBlock

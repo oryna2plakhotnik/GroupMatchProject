@@ -98,10 +98,10 @@ export default function CheckPage() {
         </Card>
       </section>
 
-      <section className="space-y-3" aria-live="polite">
+      <section className="space-y-3">
         <SectionBar>Підсумок повноти</SectionBar>
         <Card className="space-y-3.5">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3" aria-live="polite">
             <StatusChip view={readinessView(data.readiness)} />
             {data.disciplines.length > 0 && (
               <span>

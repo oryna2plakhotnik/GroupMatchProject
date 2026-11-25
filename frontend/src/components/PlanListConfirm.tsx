@@ -1,5 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { api, type InputConfirmedDTO, type InputDTO, type InputIssue } from "../api";
+import { useBusy } from "../lib/useBusy";
 import { groupIssues } from "../lib/issues";
 import { CONFIRM_LABELS, ISSUE_GROUP_LABELS } from "../lib/labels";
 import { readinessView } from "../lib/status";
@@ -34,12 +35,13 @@ function List({ title, items }: { title: string; items: string[] }) {
 /**
  * Блок прогалин і підтвердження переліку дисциплін (US-06, US-10 частково; епік 2 §6.3–§6.4).
  * Прогалини — лише серверні `issues` і статуси файлів: фронтенд не обчислює «врахована / неврахована».
- * Переліки врахованого показуються з відповіді `POST /input/confirm` і зникають після зміни даних чи перезавантаження.
+ * Переліки врахованого показуються з відповіді `POST /input/confirm`, поки `meta.inputRevision` відповіді збігається з поточною ревізією; після зміни даних чи перезавантаження зникають.
  */
 export default function PlanListConfirm({ data, revision, onChanged }: Props) {
   const grouped = groupIssues(data.issues);
   const failedFiles = data.files.filter((f) => f.status === "FAILED");
 
+  const busy = useBusy();
   const confirm = useMutation({
     mutationFn: () => api.confirmPlanList(revision),
     // Мутація лишається в очікуванні, доки дані не оновлено: наступний запит не піде зі старою ревізією.
@@ -71,11 +73,17 @@ export default function PlanListConfirm({ data, revision, onChanged }: Props) {
     { key: "missing", title: ISSUE_GROUP_LABELS.missingSchedule, lines: grouped.missingSchedule.map(issueLine) },
     { key: "period", title: ISSUE_GROUP_LABELS.periodUnconfirmed, lines: grouped.periodUnconfirmed.map(issueLine) },
     { key: "incomplete", title: ISSUE_GROUP_LABELS.incompleteGroup, lines: grouped.incompleteGroup.map(issueLine) },
-    { key: "failed", title: ISSUE_GROUP_LABELS.failedFiles, lines: failedFiles.map((f) => f.filename) },
+    {
+      key: "failed",
+      title: ISSUE_GROUP_LABELS.failedFiles,
+      lines: failedFiles.map((f) => (f.error ? `${f.filename}: ${f.error.message}` : f.filename)),
+    },
     { key: "other", title: ISSUE_GROUP_LABELS.other, lines: grouped.other.map(issueLine) },
   ].filter((section) => section.lines.length > 0);
 
-  const result: InputConfirmedDTO | undefined = confirm.data?.data;
+  // Підсумок актуальний, лише поки редакція даних збігається з редакцією у відповіді: після зміни даних він зникає.
+  const result: InputConfirmedDTO | undefined =
+    confirm.data && confirm.data.meta.inputRevision === revision ? confirm.data.data : undefined;
 
   return (
     <div className="space-y-3.5">
@@ -88,7 +96,7 @@ export default function PlanListConfirm({ data, revision, onChanged }: Props) {
       )}
 
       <div className="space-y-2 border-t border-line pt-3">
-        <Button icon="check-circle" loading={confirm.isPending} onClick={() => confirm.mutate()}>
+        <Button icon="check-circle" loading={confirm.isPending} disabled={busy} onClick={() => confirm.mutate()}>
           {CONFIRM_LABELS.planList}
         </Button>
         {grouped.periodUnconfirmed.length > 0 && (

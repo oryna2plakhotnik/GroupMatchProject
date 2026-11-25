@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import Button from "./Button";
 
 interface ConfirmDialogProps {
@@ -22,6 +22,7 @@ export default function ConfirmDialog({
   children,
 }: ConfirmDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -33,7 +34,7 @@ export default function ConfirmDialog({
   return (
     <dialog
       ref={ref}
-      aria-labelledby="confirm-title"
+      aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
         onCancel();
@@ -45,7 +46,7 @@ export default function ConfirmDialog({
       className="m-auto w-[480px] max-w-[calc(100%-32px)] rounded-card border border-line bg-white p-0 text-ink backdrop:bg-ink/40"
     >
       <div className="flex flex-col gap-4 p-6">
-        <h2 id="confirm-title" className="text-h2">
+        <h2 id={titleId} className="text-h2">
           {title}
         </h2>
         <div className="text-body text-muted">{children}</div>
@@ -53,9 +54,7 @@ export default function ConfirmDialog({
           <Button variant="secondary" onClick={onCancel}>
             {cancelLabel}
           </Button>
-          <Button onClick={onConfirm}>
-            {confirmLabel}
-          </Button>
+          <Button onClick={onConfirm}>{confirmLabel}</Button>
         </div>
       </div>
     </dialog>

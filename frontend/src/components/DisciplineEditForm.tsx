@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { api, type DisciplineDTO, type DisciplinePatchIn, type Semester } from "../api";
 import { DISCIPLINE_TYPE_LABELS, SEMESTER_LABELS } from "../lib/labels";
+import { useBusy } from "../lib/useBusy";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import Dropdown from "../ui/Dropdown";
 import { Field } from "../ui/Field";
@@ -27,17 +28,14 @@ export default function DisciplineEditForm({ discipline, sessionSemester, revisi
   const uid = useId();
   const [pendingSemester, setPendingSemester] = useState<Semester | null>(null);
 
+  const busy = useBusy();
   const mutation = useMutation({
     mutationFn: (patch: DisciplinePatchIn) => api.patchDiscipline(discipline.id, patch, revision),
     // Мутація лишається в очікуванні, доки дані не оновлено: наступний запит не піде зі старою ревізією.
     onSuccess: async () => {
-      setPendingSemester(null);
       await onChanged();
     },
-    onError: async () => {
-      setPendingSemester(null);
-      await onChanged();
-    },
+    onError: onChanged,
   });
 
   function chooseType(value: string) {
@@ -61,6 +59,8 @@ export default function DisciplineEditForm({ discipline, sessionSemester, revisi
             value={discipline.type ?? ""}
             options={TYPE_OPTIONS}
             listLabel="Тип дисципліни"
+            placeholder="Не вказано"
+            disabled={busy}
             onChange={chooseType}
           />
         </Field>
@@ -70,6 +70,8 @@ export default function DisciplineEditForm({ discipline, sessionSemester, revisi
             value={discipline.semester ?? ""}
             options={SEMESTER_OPTIONS}
             listLabel="Семестр"
+            placeholder="Не вказано"
+            disabled={busy}
             onChange={chooseSemester}
           />
         </Field>
@@ -81,7 +83,11 @@ export default function DisciplineEditForm({ discipline, sessionSemester, revisi
         confirmLabel="Змінити семестр"
         onCancel={() => setPendingSemester(null)}
         onConfirm={() => {
-          if (pendingSemester) mutation.mutate({ semester: pendingSemester });
+          if (!pendingSemester || busy) return;
+          const semester = pendingSemester;
+          // Діалог закривається одразу: повторний клік «Змінити семестр» не надішле другий запит зі старою ревізією.
+          setPendingSemester(null);
+          mutation.mutate({ semester });
         }}
       >
         Дисципліна зникне з переліку цієї сесії. Повернути її з інтерфейсу не можна: для цього потрібна нова сесія.

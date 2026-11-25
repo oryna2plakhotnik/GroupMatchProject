@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { api, type DisciplineDTO } from "../api";
 import { CONFIRM_LABELS } from "../lib/labels";
+import { useBusy } from "../lib/useBusy";
 import Button from "../ui/Button";
 import ErrorNote from "./ErrorNote";
 
@@ -17,6 +18,7 @@ interface Props {
  */
 export default function AttendanceButton({ discipline, revision, onChanged }: Props) {
   const none = discipline.status === "NO_SCHEDULED_CLASSES";
+  const busy = useBusy();
   const mutation = useMutation({
     mutationFn: () => api.setAttendance(discipline.id, none ? "REGULAR" : "NO_SCHEDULED_CLASSES", revision),
     onSuccess: async () => {
@@ -33,6 +35,7 @@ export default function AttendanceButton({ discipline, revision, onChanged }: Pr
         size="sm"
         icon={none ? "plus" : "minus-circle"}
         loading={mutation.isPending}
+        disabled={busy}
         onClick={() => mutation.mutate()}
         aria-label={`${label}: ${discipline.name}`}
       >
