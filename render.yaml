@@ -9,11 +9,11 @@ services:
     runtime: python
     plan: free
     rootDir: backend
-    # Мінор Python — як у CI (3.12, .github/workflows/ci.yml). Render вимагає повну версію; перевірте
-    # фактичне значення PYTHON_VERSION у дашборді перед підключенням Blueprint.
+    # Мінор Python — як у CI (3.12, .github/workflows/ci.yml). У дашборді Render фактично стоїть `3.12`
+    # (перевірено 25.11, сервіс працює); значення нижче збігається з ним.
     envVars:
       - key: PYTHON_VERSION
-        value: "3.12.8"
+        value: "3.12"
       # postgresql+psycopg://…?sslmode=require; окрема від `dev` гілка або база Neon (епік 7 §5).
       # Міграції (DDL) краще виконувати через пряме з'єднання Neon без `-pooler` (PgBouncer): не перевірено.
       - key: DATABASE_URL
