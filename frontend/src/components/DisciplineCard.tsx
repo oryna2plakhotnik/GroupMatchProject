@@ -9,7 +9,7 @@ import type {
   Semester,
   UnresolvedRecordDTO,
 } from "../api";
-import { DAY_SHORT_LABELS, DISCIPLINE_TYPE_LABELS, LESSON_TYPE_LABELS } from "../lib/labels";
+import { DAY_SHORT_LABELS, DISCIPLINE_TYPE_LABELS, EDIT_TOGGLE_OPEN, LESSON_TYPE_LABELS } from "../lib/labels";
 import { emptyDisciplineNote, lessonSources, unplacedReasonLabels } from "../lib/mapping";
 import {
   dataCompleteView,
@@ -252,7 +252,7 @@ export default function DisciplineCard({
               onClick={() => setEditOpen(!editOpen)}
               aria-expanded={editOpen}
             >
-              {editOpen ? "Сховати тип і семестр" : "Змінити тип або семестр"}
+              {editOpen ? "Сховати тип і семестр" : EDIT_TOGGLE_OPEN}
             </Button>
           )}
         </div>

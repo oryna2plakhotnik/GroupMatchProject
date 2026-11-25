@@ -1,18 +1,34 @@
 import { useMutation } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { api, type DisciplineDTO, type DisciplinePatchIn, type Semester } from "../api";
-import { DISCIPLINE_TYPE_LABELS, SEMESTER_NAMES, SEMESTER_QUALIFIERS } from "../lib/labels";
+import {
+  api,
+  type DisciplineDTO,
+  type DisciplinePatchIn,
+  type Semester,
+} from "../api";
+import { isDisciplineType, isSemester, semesterChange } from "../lib/confirmUi";
+import {
+  DISCIPLINE_TYPE_LABELS,
+  SEMESTER_NAMES,
+  SEMESTER_QUALIFIERS,
+} from "../lib/labels";
 import { useBusy } from "../lib/useBusy";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import Dropdown from "../ui/Dropdown";
 import { Field } from "../ui/Field";
 import ErrorNote from "./ErrorNote";
 
-const TYPE_OPTIONS = Object.entries(DISCIPLINE_TYPE_LABELS).map(([value, label]) => ({ value, label }));
-const SEMESTER_OPTIONS = Object.entries(SEMESTER_NAMES).map(([value, name]) => ({
-  value,
-  label: SEMESTER_QUALIFIERS[value] ? `${name} (${SEMESTER_QUALIFIERS[value]})` : name,
-}));
+const TYPE_OPTIONS = Object.entries(DISCIPLINE_TYPE_LABELS).map(
+  ([value, label]) => ({ value, label }),
+);
+const SEMESTER_OPTIONS = Object.entries(SEMESTER_NAMES).map(
+  ([value, name]) => ({
+    value,
+    label: SEMESTER_QUALIFIERS[value]
+      ? `${name} (${SEMESTER_QUALIFIERS[value]})`
+      : name,
+  }),
+);
 
 interface Props {
   discipline: DisciplineDTO;
@@ -27,13 +43,19 @@ interface Props {
  * Семестр, відмінний від семестру сесії, спершу підтверджується в діалозі: дисципліна зникне з переліку цієї сесії,
  * а повернути її з інтерфейсу не можна (епік 2 §6.6). Скасування діалогу запиту не робить.
  */
-export default function DisciplineEditForm({ discipline, sessionSemester, revision, onChanged }: Props) {
+export default function DisciplineEditForm({
+  discipline,
+  sessionSemester,
+  revision,
+  onChanged,
+}: Props) {
   const uid = useId();
   const [pendingSemester, setPendingSemester] = useState<Semester | null>(null);
 
   const busy = useBusy();
   const mutation = useMutation({
-    mutationFn: (patch: DisciplinePatchIn) => api.patchDiscipline(discipline.id, patch, revision),
+    mutationFn: (patch: DisciplinePatchIn) =>
+      api.patchDiscipline(discipline.id, patch, revision),
     // Мутація лишається в очікуванні, доки дані не оновлено: наступний запит не піде зі старою ревізією.
     onSuccess: async () => {
       await onChanged();
@@ -42,15 +64,15 @@ export default function DisciplineEditForm({ discipline, sessionSemester, revisi
   });
 
   function chooseType(value: string) {
-    if (value === discipline.type) return;
-    mutation.mutate({ type: value as NonNullable<DisciplinePatchIn["type"]> });
+    if (value === discipline.type || !isDisciplineType(value)) return;
+    mutation.mutate({ type: value });
   }
 
   function chooseSemester(value: string) {
-    const semester = value as Semester;
-    if (semester === discipline.semester) return;
-    if (semester === sessionSemester) mutation.mutate({ semester });
-    else setPendingSemester(semester);
+    if (!isSemester(value)) return;
+    const change = semesterChange(value, discipline.semester, sessionSemester);
+    if (change === "PATCH") mutation.mutate({ semester: value });
+    else if (change === "CONFIRM") setPendingSemester(value);
   }
 
   return (
@@ -93,7 +115,8 @@ export default function DisciplineEditForm({ discipline, sessionSemester, revisi
           mutation.mutate({ semester });
         }}
       >
-        Дисципліна зникне з переліку цієї сесії. Повернути її з інтерфейсу не можна: для цього потрібна нова сесія.
+        Дисципліна зникне з переліку цієї сесії. Повернути її з інтерфейсу не
+        можна: для цього потрібна нова сесія.
       </ConfirmDialog>
     </div>
   );

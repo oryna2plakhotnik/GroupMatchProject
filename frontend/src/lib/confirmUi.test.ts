@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { currentResult, failedFileLabel, isDisciplineType, isSemester, semesterChange } from "./confirmUi";
+import {
+  currentResult,
+  failedFileLabel,
+  isDisciplineType,
+  isSemester,
+  semesterChange,
+} from "./confirmUi";
 
 describe("currentResult: підсумок POST /input/confirm лише для актуальної ревізії", () => {
   const response = { meta: { inputRevision: 5 }, data: "x" };
@@ -53,14 +59,22 @@ describe("типові перевірки значень без приведен
 
 describe("failedFileLabel: перелік неопрацьованих файлів без назви файлу (може містити ПІБ чи заліковку)", () => {
   it("називає тип файлу й показує повідомлення помилки", () => {
-    const file = { filename: "Іваненко_123456.pdf", sourceType: "INP" as const, error: { message: "Не вдалося прочитати PDF." } };
+    const file = {
+      filename: "Іваненко_123456.pdf",
+      sourceType: "INP" as const,
+      error: { message: "Не вдалося прочитати PDF." },
+    };
     const label = failedFileLabel(file);
     expect(label).toBe("Файл ІНП: Не вдалося прочитати PDF.");
     expect(label).not.toContain("Іваненко");
   });
 
   it("розклад без повідомлення — лише тип файлу", () => {
-    const file = { filename: "розклад_Петренко.xlsx", sourceType: "SCHEDULE" as const, error: null };
+    const file = {
+      filename: "розклад_Петренко.xlsx",
+      sourceType: "SCHEDULE" as const,
+      error: null,
+    };
     expect(failedFileLabel(file)).toBe("Файл розкладу");
   });
 });
