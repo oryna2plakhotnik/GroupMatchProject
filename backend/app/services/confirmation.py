@@ -1,0 +1,165 @@
+"""Підтвердження даних до аналізу: група, відсутність планових занять, перелік дисциплін (епік 2 §6.1–§6.3; api.md §6).
+
+Стани зберігаються у WorkspaceChanges. Усі мутації — лише через `run_mutation` (ревізія, блокування, строк дії);
+помилка відкочує транзакцію, тому відмова ревізію не змінює. Повтор того самого значення — no-op (`changed = false`).
+"""
+
+from dataclasses import dataclass
+from typing import Literal, cast
+
+from sqlalchemy.orm import Session
+
+from app.db.models import SessionRow
+from app.domain.effective import PlanListSummary, plan_list_summary
+from app.schemas.common import Meta, MutationDTO
+from app.schemas.confirmation import AttendanceIn, GroupConfirmationIn, InputConfirmedDTO, InputConfirmIn
+from app.schemas.input import InputIssue
+from app.services.access import Mutation, run_mutation
+from app.services.errors import ApiError, detail, not_found, validation_failed
+from app.services.input import issue_dto, load_input, save_changes
+from app.services.mutations import discipline_or_404, mutation_dto
+
+_GAP_MESSAGES = {
+    "NO_LESSONS": "у ній немає жодного заняття",
+    "UNPLACED_LESSON": "є заняття без відомих часу, тижнів чи підтвердженого періоду",
+    "UNRESOLVED_DUPLICATE": "можливий дубль групи з іншого файлу",
+    "UNRESOLVED_RECORD": "є нерозв'язані записи розкладу, що можуть стосуватися групи",
+}
+
+
+def set_group_confirmation(
+    db: Session, raw_session_id: str | None, raw_if_match: str | None, group_id: str, body: GroupConfirmationIn
+) -> tuple[MutationDTO, Meta]:
+    def action(row: SessionRow) -> Mutation:
+        loaded = load_input(db, row)
+        group = loaded.effective.group(group_id)
+        if group is None:
+            # Невідома, чужа група або група дисципліни іншого семестру не розкриваються (api.md §2).
+            raise not_found()
+        confirmed_ids = loaded.changes.confirmed_group_ids
+        if body.confirmed:
+            # Прогалини групи обчислює domain/ (одне джерело з її статусом); тут лише відмова (api.md §6).
+            gaps = loaded.effective.group_gaps.get(group.id, [])
+            if gaps:
+                reasons = "; ".join(_GAP_MESSAGES[reason] for reason in gaps)
+                raise ApiError(409, "GROUP_INCOMPLETE", f"Групу не можна підтвердити: {reasons}.")
+            if group.id in confirmed_ids:
+                return Mutation(value=None, changed=False, affected_ids=[])
+            confirmed_ids.append(group.id)
+        else:
+            if group.id not in confirmed_ids:
+                return Mutation(value=None, changed=False, affected_ids=[])
+            confirmed_ids.remove(group.id)
+        save_changes(loaded)
+        return Mutation(value=None, changed=True, affected_ids=[group.id, group.discipline_id])
+
+    result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
+    return mutation_dto(result), response_meta
+
+
+def set_attendance(
+    db: Session, raw_session_id: str | None, raw_if_match: str | None, discipline_id: str, body: AttendanceIn
+) -> tuple[MutationDTO, Meta]:
+    """`NO_SCHEDULED_CLASSES` встановлюється лише явно; `REGULAR` повертає статус, обчислений за звичайними правилами.
+
+    Групи й заняття не видаляються, `planListConfirmed` не скидається (епік 2 §6.2, §6.3).
+    """
+
+    def action(row: SessionRow) -> Mutation:
+        loaded = load_input(db, row)
+        discipline = discipline_or_404(loaded, discipline_id)
+        no_classes = loaded.changes.no_scheduled_classes_discipline_ids
+        if body.value == "NO_SCHEDULED_CLASSES":
+            if discipline.id in no_classes:
+                return Mutation(value=None, changed=False, affected_ids=[])
+            no_classes.append(discipline.id)
+        else:
+            if discipline.id not in no_classes:
+                return Mutation(value=None, changed=False, affected_ids=[])
+            no_classes.remove(discipline.id)
+        save_changes(loaded)
+        return Mutation(value=None, changed=True, affected_ids=[discipline.id])
+
+    result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
+    return mutation_dto(result), response_meta
+
+
+@dataclass
+class _Confirmed:
+    readiness: Literal["FULL", "PARTIAL"]
+    summary: PlanListSummary
+    issues: list[InputIssue]
+
+
+def confirm_plan_list(
+    db: Session, raw_session_id: str | None, raw_if_match: str | None, body: InputConfirmIn
+) -> tuple[InputConfirmedDTO, Meta]:
+    """Підтвердження переліку дисциплін (api.md §6 POST /input/confirm; епік 2 §6.3).
+
+    Відмови (422 VALIDATION_FAILED, INCONSISTENT_VALUE) ревізію не змінюють; порядок: непорожній
+    `periodConfirmations` (у зрізі розкладів немає, обмеження знімає Епік 4) → порожній вхід (`readiness = EMPTY`) →
+    відкритий `DISCIPLINE_PERIOD_UNCONFIRMED`. Групи автоматично не підтверджуються. Повтор — no-op, але переліки
+    повертаються. Переліки, `readiness` і `issues` беруться з входу, перерахованого після зміни прапорця.
+    """
+
+    def action(row: SessionRow) -> Mutation:
+        loaded = load_input(db, row)
+        if body.period_confirmations:
+            raise validation_failed(
+                [
+                    detail(
+                        "/periodConfirmations",
+                        "INCONSISTENT_VALUE",
+                        "Підтвердження періодів файлів поки не підтримано.",
+                    )
+                ]
+            )
+        if loaded.effective.readiness == "EMPTY":
+            raise validation_failed(
+                [
+                    detail(
+                        "/confirmPlanList",
+                        "INCONSISTENT_VALUE",
+                        "У переліку немає жодної дисципліни обраного семестру.",
+                    )
+                ]
+            )
+        if any(i.code == "DISCIPLINE_PERIOD_UNCONFIRMED" for i in loaded.effective.issues):
+            raise validation_failed(
+                [
+                    detail(
+                        "/confirmPlanList",
+                        "INCONSISTENT_VALUE",
+                        "Спершу вкажіть семестр дисциплін із нерозпізнаним семестром.",
+                    )
+                ]
+            )
+        changed = not loaded.changes.plan_list_confirmed
+        if changed:
+            loaded.changes.plan_list_confirmed = True
+            save_changes(loaded)
+            # Перерахунок після зміни прапорця: readiness залежить від planListConfirmed.
+            loaded = load_input(db, row)
+        effective = loaded.effective
+        # readiness = EMPTY відхилено вище, тож тут лише FULL або PARTIAL.
+        readiness: Literal["FULL", "PARTIAL"] = "FULL" if effective.readiness == "FULL" else "PARTIAL"
+        confirmed = _Confirmed(
+            readiness=readiness,
+            summary=plan_list_summary(effective),
+            issues=[issue_dto(i) for i in effective.issues],
+        )
+        return Mutation(value=confirmed, changed=changed, affected_ids=[])
+
+    result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
+    confirmed = cast(_Confirmed, result.value)
+    return (
+        InputConfirmedDTO(
+            mutation=mutation_dto(result),
+            readiness=confirmed.readiness,
+            included_discipline_ids=confirmed.summary.included_discipline_ids,
+            unaccounted_discipline_ids=confirmed.summary.unaccounted_discipline_ids,
+            unchecked_group_ids=confirmed.summary.unchecked_group_ids,
+            issues=confirmed.issues,
+        ),
+        response_meta,
+    )

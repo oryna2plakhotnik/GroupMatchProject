@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/input/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Підтвердження переліку дисциплін */
+        post: operations["confirm_plan_list_api_v1_input_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/files": {
         parameters: {
             query?: never;
@@ -140,6 +157,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/disciplines/{discipline_id}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Підтвердження відсутності планових занять */
+        put: operations["set_attendance_api_v1_disciplines__discipline_id__attendance_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/disciplines/{discipline_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Виправлення типу або семестру дисципліни ІНП */
+        patch: operations["patch_discipline_api_v1_disciplines__discipline_id__patch"];
+        trace?: never;
+    };
     "/api/v1/disciplines/{discipline_id}/mapping": {
         parameters: {
             query?: never;
@@ -150,6 +201,23 @@ export interface paths {
         get?: never;
         /** Підтвердження зіставлення курсів розкладу з дисципліною */
         put: operations["confirm_mapping_api_v1_disciplines__discipline_id__mapping_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{group_id}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Підтвердження складу занять групи */
+        put: operations["set_group_confirmation_api_v1_groups__group_id__confirmation_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -254,6 +322,14 @@ export interface components {
             unaccountedDisciplineIds: string[];
             /** Uncheckedgroupids */
             uncheckedGroupIds: string[];
+        };
+        /** AttendanceIn */
+        AttendanceIn: {
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "REGULAR" | "NO_SCHEDULED_CLASSES";
         };
         /** CalendarOverlapDTO */
         CalendarOverlapDTO: {
@@ -390,6 +466,25 @@ export interface components {
             dataComplete: boolean;
             provenance: components["schemas"]["ProvenanceDTO"];
         };
+        /**
+         * DisciplinePatchIn
+         * @description Непорожній patch без `null`: поле або відсутнє, або має значення (api.md §6).
+         *
+         *     Типи полів не допускають `None`, тому явний `null` відхиляється валідацією типу; `None` лише позначає
+         *     «поле не передано».
+         */
+        DisciplinePatchIn: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type?: "MANDATORY" | "ELECTIVE_PROFESSIONAL" | "ELECTIVE_FREE_CHOICE";
+            /**
+             * Semester
+             * @enum {string}
+             */
+            semester?: "AUTUMN" | "SPRING" | "SUMMER";
+        };
         /** DuplicateWarningDTO */
         DuplicateWarningDTO: {
             /**
@@ -413,6 +508,11 @@ export interface components {
         /** Envelope[GroupCreatedDTO] */
         Envelope_GroupCreatedDTO_: {
             data: components["schemas"]["GroupCreatedDTO"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[InputConfirmedDTO] */
+        Envelope_InputConfirmedDTO_: {
+            data: components["schemas"]["InputConfirmedDTO"];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[InputDTO] */
@@ -565,6 +665,11 @@ export interface components {
             /** Togroupid */
             toGroupId: string;
         };
+        /** GroupConfirmationIn */
+        GroupConfirmationIn: {
+            /** Confirmed */
+            confirmed: boolean;
+        };
         /** GroupCreateIn */
         GroupCreateIn: {
             /** Name */
@@ -605,6 +710,33 @@ export interface components {
              * @constant
              */
             database: "ok";
+        };
+        /** InputConfirmIn */
+        InputConfirmIn: {
+            /**
+             * Confirmplanlist
+             * @constant
+             */
+            confirmPlanList: true;
+            /** Periodconfirmations */
+            periodConfirmations: components["schemas"]["PeriodConfirmationIn"][];
+        };
+        /** InputConfirmedDTO */
+        InputConfirmedDTO: {
+            mutation: components["schemas"]["MutationDTO"];
+            /**
+             * Readiness
+             * @enum {string}
+             */
+            readiness: "FULL" | "PARTIAL";
+            /** Includeddisciplineids */
+            includedDisciplineIds: string[];
+            /** Unaccounteddisciplineids */
+            unaccountedDisciplineIds: string[];
+            /** Uncheckedgroupids */
+            uncheckedGroupIds: string[];
+            /** Issues */
+            issues: components["schemas"]["InputIssue"][];
         };
         /** InputDTO */
         InputDTO: {
@@ -746,6 +878,16 @@ export interface components {
             affectedEntityIds: string[];
             /** Resultreset */
             resultReset: boolean;
+        };
+        /** PeriodConfirmationIn */
+        PeriodConfirmationIn: {
+            /**
+             * Fileid
+             * Format: uuid
+             */
+            fileId: string;
+            /** Generation */
+            generation: number;
         };
         /** PeriodDTO */
         PeriodDTO: {
@@ -1063,6 +1205,42 @@ export interface operations {
             };
         };
     };
+    confirm_plan_list_api_v1_input_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+                "If-Match"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InputConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_InputConfirmedDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     upload_files_api_v1_files_post: {
         parameters: {
             query?: never;
@@ -1217,6 +1395,82 @@ export interface operations {
             };
         };
     };
+    set_attendance_api_v1_disciplines__discipline_id__attendance_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                discipline_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_MutationDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    patch_discipline_api_v1_disciplines__discipline_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                discipline_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisciplinePatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_MutationDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     confirm_mapping_api_v1_disciplines__discipline_id__mapping_put: {
         parameters: {
             query?: never;
@@ -1232,6 +1486,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MappingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_MutationDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_group_confirmation_api_v1_groups__group_id__confirmation_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupConfirmationIn"];
             };
         };
         responses: {

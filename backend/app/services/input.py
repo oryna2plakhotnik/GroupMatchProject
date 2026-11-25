@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session
 
 from app.db.models import SessionRow, SourceFileRow, WorkspaceRow
-from app.domain.effective import EffectiveInput, SourceFile, SourceRef, build_effective_input
+from app.domain.effective import EffectiveInput, Issue, SourceFile, SourceRef, build_effective_input
 from app.repositories.files import list_files
 from app.repositories.sessions import get_workspace
 from app.schemas.errors import ErrorObject
@@ -76,6 +76,16 @@ def file_dto(f: SourceFileRow, session_semester: str) -> FileDTO:
         period_confirmed=_period_confirmed(f, session_semester),
         warnings=[WarningDTO.model_validate(w) for w in f.warnings],
         error=ErrorObject.model_validate(f.error) if f.error else None,
+    )
+
+
+def issue_dto(issue: Issue) -> InputIssue:
+    return InputIssue(
+        code=issue.code,
+        discipline_id=issue.discipline_id,
+        group_id=issue.group_id,  # type: ignore[arg-type]
+        record_id=issue.record_id,
+        message=issue.message,
     )
 
 
@@ -172,16 +182,7 @@ def input_dto(row: SessionRow, loaded: LoadedInput) -> InputDTO:
             )
             for r in e.unresolved_records
         ],
-        issues=[
-            InputIssue(
-                code=i.code,
-                discipline_id=i.discipline_id,
-                group_id=i.group_id,  # type: ignore[arg-type]
-                record_id=i.record_id,
-                message=i.message,
-            )
-            for i in e.issues
-        ],
+        issues=[issue_dto(i) for i in e.issues],
     )
 
 

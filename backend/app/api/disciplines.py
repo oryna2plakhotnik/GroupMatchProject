@@ -4,8 +4,9 @@ from sqlalchemy.orm import Session
 from app.api.common import ERROR_RESPONSES, IfMatchHeader, SessionHeader, envelope
 from app.db.session import get_db
 from app.schemas.common import Envelope, MutationDTO
+from app.schemas.confirmation import AttendanceIn, DisciplinePatchIn
 from app.schemas.manual import GroupCreatedDTO, GroupCreateIn, LessonCreatedDTO, LessonCreateIn, MappingIn
-from app.services import manual, mapping
+from app.services import confirmation, manual, mapping
 
 router = APIRouter(responses=ERROR_RESPONSES)
 
@@ -43,6 +44,40 @@ def add_lesson(
     db: Session = Depends(get_db),
 ):
     data, meta = manual.add_lesson(db, x_session_id, if_match, discipline_id, body)
+    return envelope(response, data, meta)
+
+
+@router.put(
+    "/disciplines/{discipline_id}/attendance",
+    response_model=Envelope[MutationDTO],
+    summary="Підтвердження відсутності планових занять",
+)
+def set_attendance(
+    discipline_id: str,
+    body: AttendanceIn,
+    response: Response,
+    x_session_id: SessionHeader = None,
+    if_match: IfMatchHeader = None,
+    db: Session = Depends(get_db),
+):
+    data, meta = confirmation.set_attendance(db, x_session_id, if_match, discipline_id, body)
+    return envelope(response, data, meta)
+
+
+@router.patch(
+    "/disciplines/{discipline_id}",
+    response_model=Envelope[MutationDTO],
+    summary="Виправлення типу або семестру дисципліни ІНП",
+)
+def patch_discipline(
+    discipline_id: str,
+    body: DisciplinePatchIn,
+    response: Response,
+    x_session_id: SessionHeader = None,
+    if_match: IfMatchHeader = None,
+    db: Session = Depends(get_db),
+):
+    data, meta = manual.patch_discipline(db, x_session_id, if_match, discipline_id, body)
     return envelope(response, data, meta)
 
 

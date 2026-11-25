@@ -120,6 +120,8 @@ class EffectiveInput:
     schedule_courses: list[ScheduleCourse] = field(default_factory=list)
     mapping_candidates: list[MappingCandidate] = field(default_factory=list)
     mappings: list[ActiveMapping] = field(default_factory=list)
+    # Причини, через які групу не можна підтвердити: одне джерело для статусу групи і `PUT /groups/{id}/confirmation`.
+    group_gaps: dict[str, list[str]] = field(default_factory=dict)
 
     def discipline(self, discipline_id: str) -> Discipline | None:
         return next((d for d in self.disciplines if d.id == discipline_id), None)
@@ -204,7 +206,8 @@ def build_effective_input(
         for group_id in lesson.group_ids:
             groups_by_id[group_id].lesson_ids.append(lesson.id)
 
-    _set_group_statuses(groups, lessons, records, duplicates, set(changes.confirmed_group_ids))
+    group_gaps = _group_gaps(groups, lessons, records, duplicates)
+    _set_group_statuses(groups, group_gaps, set(changes.confirmed_group_ids))
 
     # Курси лише чинних розкладів обраного семестру; зіставлення з курсом поза ними нічого не підтверджує
     # й не ховає кандидатів (domain-model.md §3.3).
@@ -255,6 +258,7 @@ def build_effective_input(
         schedule_courses=courses,
         mapping_candidates=candidate_list,
         mappings=visible_mappings,
+        group_gaps=group_gaps,
     )
 
 
@@ -331,10 +335,15 @@ def _membership_known(x: ImportedLesson) -> bool:
     return x.type == "LECTURE" or (x.type == "PRACTICE" and bool(x.group_record_ids))
 
 
-def _set_group_statuses(
-    groups: list[Group], lessons: list[Lesson], records: ScheduleRecords, duplicates: set[str], confirmed: set[str]
-) -> None:
-    """COMPLETE — лише підтверджена група з повними даними всіх обов'язкових занять (domain-model.md §3.4)."""
+def _group_gaps(
+    groups: list[Group], lessons: list[Lesson], records: ScheduleRecords, duplicates: set[str]
+) -> dict[str, list[str]]:
+    """Причини, через які групу не можна підтвердити (api.md §6; domain-model.md §3.4).
+
+    Порядок: немає занять, UNPLACED-заняття, дубль, нерозв'язаний запис.
+
+    Не залежить від того, чи групу вже підтверджено. Накладка всередині групи прогалиною не є.
+    """
     lessons_by_id = {lesson.id: lesson for lesson in lessons}
     # Нерозв'язаний запис із невідомою належністю може бути обов'язковим для будь-якої групи дисципліни,
     # тож повноту її груп підтвердити не можна (НП-2, domain-model.md §5.1).
@@ -345,16 +354,25 @@ def _set_group_statuses(
             blocked_disciplines |= records.discipline_ids_by_file.get(r.file_id, set())
     blocked_disciplines |= {x.discipline_id for x in records.lessons if not _membership_known(x)}
     blocked_groups = {g for r in records.unresolved for g in r.group_ids}
+    result: dict[str, list[str]] = {}
     for g in groups:
-        complete = (
-            g.id in confirmed
-            and bool(g.lesson_ids)
-            and g.id not in duplicates
-            and g.id not in blocked_groups
-            and g.discipline_id not in blocked_disciplines
-            and all(lessons_by_id[i].placement_status == "PLACEABLE" for i in g.lesson_ids)
-        )
-        g.status = "COMPLETE" if complete else "UNCHECKED_MISSING_DATA"
+        reasons = []
+        if not g.lesson_ids:
+            reasons.append("NO_LESSONS")
+        if any(lessons_by_id[i].placement_status != "PLACEABLE" for i in g.lesson_ids):
+            reasons.append("UNPLACED_LESSON")
+        if g.id in duplicates:
+            reasons.append("UNRESOLVED_DUPLICATE")
+        if g.id in blocked_groups or g.discipline_id in blocked_disciplines:
+            reasons.append("UNRESOLVED_RECORD")
+        result[g.id] = reasons
+    return result
+
+
+def _set_group_statuses(groups: list[Group], gaps: dict[str, list[str]], confirmed: set[str]) -> None:
+    """COMPLETE — лише підтверджена група без прогалин (domain-model.md §3.4)."""
+    for g in groups:
+        g.status = "COMPLETE" if g.id in confirmed and not gaps[g.id] else "UNCHECKED_MISSING_DATA"
 
 
 def _issues(
@@ -414,3 +432,31 @@ def _issues(
     # Записи без курсу не належать жодній дисципліні, але не пропускаються мовчки (AGENTS.md §6).
     issues += [Issue(r.code, None, None, r.id, r.message) for r in records.unresolved if r.discipline_id is None]
     return issues
+
+
+@dataclass
+class PlanListSummary:
+    """Переліки відповіді `POST /input/confirm` (api.md §6; domain-model.md §3.5, §4)."""
+
+    included_discipline_ids: list[str]
+    unaccounted_discipline_ids: list[str]
+    unchecked_group_ids: list[str]
+
+
+def plan_list_summary(effective: EffectiveInput) -> PlanListSummary:
+    """Що буде враховано в аналізі, а що ні. Чиста функція над `EffectiveInput`: вхід не змінюється.
+
+    Враховані: дисципліна `NO_SCHEDULED_CLASSES` або з хоча б однією групою `COMPLETE`; решта дисциплін неврахована.
+    Неперевірені групи: `UNCHECKED_MISSING_DATA`, крім груп дисципліни `NO_SCHEDULED_CLASSES`. Порядок — як у вході.
+    """
+    no_classes = {d.id for d in effective.disciplines if d.status == "NO_SCHEDULED_CLASSES"}
+    with_complete_group = {g.discipline_id for g in effective.groups if g.status == "COMPLETE"}
+    included = [d.id for d in effective.disciplines if d.id in no_classes or d.id in with_complete_group]
+    included_set = set(included)
+    return PlanListSummary(
+        included_discipline_ids=included,
+        unaccounted_discipline_ids=[d.id for d in effective.disciplines if d.id not in included_set],
+        unchecked_group_ids=[
+            g.id for g in effective.groups if g.status == "UNCHECKED_MISSING_DATA" and g.discipline_id not in no_classes
+        ],
+    )
