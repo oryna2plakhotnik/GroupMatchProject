@@ -9,9 +9,10 @@ from sqlalchemy import text
 
 SAMPLE = fixture_bytes("inp_sample_2025_2026.pdf")
 
-# Кожне значення `int()` перетворив би на число (крім "", "1.0" і "-1": перше й друге дають ValueError, третє —
-# валідне ціле, яке було б лише 409). Усі мають давати однакову відповідь.
-BAD_VALUES = [" 1 ", "+1", "١", "1_0", "", "1.0", "-1"]
+# `int()` перетворив би на число більшість значень (крім "", "1.0" і рядка з 4301 цифри: там ValueError; "-1" — валідне
+# ціле, яке було б лише 409). "1\n" відсікає саме `fullmatch`: `match(r"[0-9]+$")` його пропустив би. Усі мають давати
+# однакову відповідь.
+BAD_VALUES = [" 1 ", "+1", "١", "1_0", "", "1.0", "-1", "1\n", "1١", "9" * 4301]
 
 
 def _failed_inp(new_session):
@@ -23,12 +24,12 @@ def _failed_inp(new_session):
     return s, file
 
 
-def _replace(s, file_id: str, generation: str):
+def _replace(s, file_id: str, generation: str, revision: int | None = None):
     return s.client.put(
         f"{API}/files/{file_id}",
         data={"expectedGeneration": generation, "acceptDependentChangesLoss": "false"},
         files=[("file", ("inp.pdf", SAMPLE, "application/octet-stream"))],
-        headers=s.headers(s.revision),
+        headers=s.headers(s.revision if revision is None else revision),
     )
 
 
@@ -59,3 +60,13 @@ def test_replace_after_rejected_value_still_works_with_plain_integer(new_session
 
     assert r.status_code == 200, r.text
     assert r.json()["data"]["file"]["generation"] == 2
+
+
+def test_stale_revision_wins_over_invalid_expected_generation(new_session):
+    """Порядок перевірок (api.md §5): застарілий `If-Match` — раніше за помилку форми."""
+    s, file = _failed_inp(new_session)
+
+    r = _replace(s, file["id"], " 1 ", revision=s.revision + 5)
+
+    assert r.status_code == 412, r.text
+    assert r.json()["error"]["code"] == "INPUT_REVISION_MISMATCH"
