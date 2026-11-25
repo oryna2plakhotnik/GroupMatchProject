@@ -81,7 +81,7 @@ export default function CheckPage() {
                   onClick={() => setFilterChoice(option.value)}
                   className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-small font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                     pressed
-                      ? "border-transparent bg-accent text-on-accent"
+                      ? "border-transparent bg-primary text-on-primary"
                       : "border-line-strong text-ink hover:bg-soft"
                   }`}
                 >

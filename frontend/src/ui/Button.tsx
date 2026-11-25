@@ -19,7 +19,7 @@ const DISABLED = "disabled:border-line disabled:bg-soft disabled:text-[#6F7389]"
 
 const VARIANTS: Record<ButtonVariant, string> = {
   // Колір межі задає сам варіант (border-transparent у спільній базі перебивав би border-line-strong тощо).
-  primary: `border-transparent bg-accent text-on-accent enabled:hover:bg-accent-hover ${DISABLED}`,
+  primary: `border-transparent bg-primary text-on-primary enabled:hover:bg-primary-hover ${DISABLED}`,
   secondary: `border-line-strong bg-transparent text-ink enabled:hover:border-accent enabled:hover:bg-soft ${DISABLED}`,
   // Залита тональна кнопка: головна дія другого плану (наприклад, «Додати ще розклад», підтвердження точного збігу).
   tonal: `border-transparent bg-sel text-ink enabled:hover:bg-sel-hover ${DISABLED}`,
