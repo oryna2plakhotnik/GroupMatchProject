@@ -66,6 +66,9 @@ export const LESSON_TYPE_LABELS: Record<string, string> = {
 
 export const DAY_LABELS = ["", "Понеділок", "Вівторок", "Середа", "Четвер", "П’ятниця", "Субота", "Неділя"];
 
+/** Скорочені назви днів для рядка заняття (індекс — номер дня, 1 = понеділок). */
+export const DAY_SHORT_LABELS = ["", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"];
+
 export const READINESS_LABELS: Record<string, string> = {
   EMPTY: "Дисциплін обраного семестру ще немає",
   PARTIAL: "Дані неповні",
