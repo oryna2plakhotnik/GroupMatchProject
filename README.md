@@ -6,6 +6,8 @@
 
 Загальний календар допомагає порівнювати варіанти. Він не є особистим планом відвідування: студент не має відвідувати всі показані групи одночасно.
 
+**Розгорнутий сервіс:** [groupmatch-ashy.vercel.app](https://groupmatch-ashy.vercel.app) (frontend, Vercel) · API [groupmatch-api.onrender.com](https://groupmatch-api.onrender.com/api/v1/health) (Render). Після простою перший запит до API триває до ~40 с (холодний старт безкоштовного тарифу). Перевірка після деплою: `API_URL=https://groupmatch-api.onrender.com WEB_URL=https://groupmatch-ashy.vercel.app npm run smoke:deploy`.
+
 > **Проєктна документація:**
 > - [Специфікація вимог та User Stories](docs/requirements.md)
 > - [Requirements Digest](docs/analysis/requirements-digest.md)
