@@ -207,9 +207,8 @@ interface RowProps {
 function ScheduleRow({ file, name, revision, busy, onBusyChange, onReplaced, onChanged }: RowProps) {
   const title = scheduleTitle(file.filename, name);
   const failed = file.status === "FAILED";
+  // «Не опрацьовано» — червоне (помилка), «Опрацьовано з попередженнями» — жовте: кольори не повинні зливатися.
   const statusView = fileStatusView(file.status);
-  // Розклад, який не вдалося опрацювати, не блокує крок (групи можна додати вручну), тож — попередження, не помилка (макет).
-  const chipView = failed ? { ...statusView, tone: "warn" as const, icon: "alert" as const } : statusView;
   return (
     <li className="space-y-2 rounded-ctl border border-line bg-soft px-3.5 py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
@@ -217,14 +216,14 @@ function ScheduleRow({ file, name, revision, busy, onBusyChange, onReplaced, onC
           <Icon name="file" size={18} className="shrink-0 text-accent" />
           <span className="min-w-0 break-words text-xs font-semibold">{title}</span>
         </span>
-        <StatusChip view={chipView} />
+        <StatusChip view={statusView} />
       </div>
 
       {failed && (
         // Повідомлення й «Замінити» в одному рядку; стан очікування й помилка заміни переносяться під нього (basis-full).
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-ctl bg-warn-bg px-2.5 py-2 text-small text-warn-fg">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-ctl border border-err-bd bg-err-bg px-2.5 py-2 text-small text-err-fg">
           <span className="flex min-w-0 flex-1 items-start gap-2">
-            <Icon name="alert" size={16} className="mt-0.5" />
+            <Icon name="x-circle" size={16} className="mt-0.5" />
             {file.error?.message ?? "Файл не вдалося опрацювати."}
           </span>
           <ReplaceButton
@@ -285,7 +284,7 @@ function ReplaceButton({ file, title, revision, busy, onBusyChange, onReplaced, 
   return (
     <>
       <label
-        className={`inline-flex shrink-0 items-center rounded text-xs font-semibold text-warn-fg underline ${
+        className={`inline-flex shrink-0 items-center rounded text-xs font-semibold text-err-fg underline ${
           replace.isPending || busy ? "pointer-events-none opacity-60" : "cursor-pointer"
         } focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
       >
