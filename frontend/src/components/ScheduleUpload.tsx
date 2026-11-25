@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type FileDTO } from "../api";
 import {
@@ -12,8 +12,9 @@ import {
 import { uploadResultLines, type UploadResultLine } from "../lib/uploadResults";
 import { fileStatusView } from "../lib/status";
 import Alert from "../ui/Alert";
-import Button, { buttonClass } from "../ui/Button";
+import { buttonClass } from "../ui/Button";
 import Card from "../ui/Card";
+import Chip from "../ui/Chip";
 import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
 import ErrorNote from "./ErrorNote";
@@ -21,6 +22,14 @@ import ErrorNote from "./ErrorNote";
 const ACCEPT =
   ".xlsx,.docx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet," +
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/** Українське слово «файл» після числа (1 файл, 2–4 файли, 5+ файлів). */
+function filesWord(n: number): string {
+  const last = n % 10;
+  if (n % 100 >= 11 && n % 100 <= 14) return "файлів";
+  if (last === 1) return "файл";
+  return last >= 2 && last <= 4 ? "файли" : "файлів";
+}
 
 interface Props {
   files: FileDTO[];
@@ -37,8 +46,9 @@ interface Props {
  */
 export default function ScheduleUpload({ files, revision, inpReady, onChanged }: Props) {
   const schedules = files.filter((f) => f.sourceType === "SCHEDULE");
-  const [selected, setSelected] = useState<File[]>([]);
-  const [pickerKey, setPickerKey] = useState(0);
+  const [limitMessage, setLimitMessage] = useState<string | null>(null);
+  // Вибір, зроблений під час триваючої обробки, відкидається: кажемо про це, а не мовчимо.
+  const [ignored, setIgnored] = useState(false);
   const [names, setNames] = useState<Record<string, string>>({});
   const [results, setResults] = useState<UploadResultLine[]>([]);
   // Одночасно — один запит, що змінює вхід: інакше другий отримає 412 (повторне рев'ю PR #152, дрібні 3–4).
@@ -53,15 +63,15 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
       const known = { ...names, ...namesByFileId(clientFileIds, chosenNames, items) };
       setNames(known);
       setResults(uploadResultLines(clientFileIds, chosenNames, items, schedules, known));
-      setSelected([]);
     },
-    onSettled: () => {
-      setPickerKey((k) => k + 1);
-      onChanged();
-    },
+    onSettled: onChanged,
   });
 
-  const tooMany = tooManyFilesMessage(selected.length);
+  const busy = upload.isPending || replacing;
+  useEffect(() => {
+    if (!busy) setIgnored(false);
+  }, [busy]);
+
   const nameUnknown = schedules.some((f) => !names[f.id]);
   // Після успішної заміни підказки останнього результату («замініть його…») вже неактуальні.
   const onReplaced = (fileId: string, name: string) => {
@@ -71,8 +81,59 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
 
   return (
     <Card className="space-y-3.5">
-      <h2 className="text-h3">Розклади (XLSX, DOCX)</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-h3">2. Розклади факультетів</h2>
+        {schedules.length > 0 && (
+          <Chip tone="neu">
+            {schedules.length} {filesWord(schedules.length)}
+          </Chip>
+        )}
+      </div>
+      <p id="schedule-upload-hint" className="text-small text-muted">
+        XLSX (можна кілька одночасно). DOCX поки не підтримується: такий файл буде відхилено з поясненням. За раз — не
+        більше {MAX_FILES_PER_REQUEST} файлів.
+      </p>
 
+      <label
+        className={`${buttonClass({ variant: "tonal", block: true })} h-11 ${
+          upload.isPending || replacing ? "pointer-events-none opacity-60" : "cursor-pointer"
+        } focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
+      >
+        {upload.isPending ? <Icon name="spinner" /> : <Icon name="upload" size={18} />}
+        {upload.isPending ? "Обробляємо…" : schedules.length > 0 ? "Додати ще розклад" : "Додати розклад"}
+        <input
+          type="file"
+          multiple
+          accept={ACCEPT}
+          aria-describedby="schedule-upload-hint schedule-upload-limit"
+          className="sr-only"
+          onChange={(e) => {
+            const chosen = Array.from(e.target.files ?? []);
+            // Поле скидається без перемонтування й без `disabled`: фокус лишається на кнопці (WCAG 2.4.3),
+            // а ті самі файли можна вибрати знову. Ім'я поля — видимий текст кнопки (WCAG 2.5.3).
+            e.target.value = "";
+            if (chosen.length === 0) return;
+            if (upload.isPending || replacing) {
+              setIgnored(true);
+              return;
+            }
+            // Вибір одразу запускає завантаження; завелику кількість файлів перевіряємо тут, до відправки.
+            const message = tooManyFilesMessage(chosen.length);
+            setLimitMessage(message);
+            if (!message) upload.mutate(chosen);
+          }}
+        />
+      </label>
+      <div role="status" id="schedule-upload-limit">
+        {limitMessage && <Alert tone="warn">{limitMessage}</Alert>}
+        {ignored && (upload.isPending || replacing) ? (
+          <p className="text-small text-muted">
+            Зачекайте, поки завершиться обробка: вибрані файли не додано, виберіть їх ще раз.
+          </p>
+        ) : (
+          replacing && <p className="text-small text-muted">Зачекайте, поки завершиться заміна файлу.</p>
+        )}
+      </div>
       <div role="status">
         {results.length > 0 && (
           <Alert tone="info" title="Результат завантаження">
@@ -104,51 +165,6 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
       )}
       {nameUnknown && <p className="text-small text-muted">{FILE_NAME_NOT_STORED_NOTE}</p>}
 
-      <form
-        className="flex flex-wrap items-center gap-4 rounded-card border border-dashed border-line-strong bg-soft p-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (selected.length > 0 && !tooMany && !replacing) upload.mutate(selected);
-        }}
-      >
-        <Icon name="upload" size={20} className="text-accent" />
-        <div className="min-w-0 flex-1 basis-60">
-          <p className="break-words text-small font-semibold">
-            {selected.length > 0 ? selected.map((f) => f.name).join(", ") : "Оберіть файли розкладів"}
-          </p>
-          <p id="schedule-upload-hint" className="text-small text-muted">
-            XLSX або DOCX погодженого шаблону розкладу. Можна вибрати кілька файлів, але не більше{" "}
-            {MAX_FILES_PER_REQUEST} за раз. DOCX поки не підтримується: такий файл буде відхилено з поясненням.
-          </p>
-        </div>
-        <label
-          className={`${buttonClass({ variant: "secondary" })} cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
-        >
-          Обрати файли
-          <input
-            key={pickerKey}
-            type="file"
-            multiple
-            accept={ACCEPT}
-            aria-label="Обрати файли розкладів (XLSX, DOCX)"
-            aria-describedby="schedule-upload-hint"
-            className="sr-only"
-            onChange={(e) => setSelected(Array.from(e.target.files ?? []))}
-          />
-        </label>
-        <Button
-          type="submit"
-          disabled={selected.length === 0 || tooMany !== null || replacing}
-          loading={upload.isPending}
-          aria-describedby={tooMany || replacing ? "schedule-upload-limit" : undefined}
-        >
-          {upload.isPending ? "Обробляємо…" : "Додати розклади"}
-        </Button>
-      </form>
-      <div role="status" id="schedule-upload-limit">
-        {tooMany && <Alert tone="warn">{tooMany}</Alert>}
-        {replacing && <p className="text-small text-muted">Зачекайте, поки завершиться заміна файлу.</p>}
-      </div>
       <ErrorNote error={upload.error} />
     </Card>
   );
@@ -169,10 +185,10 @@ interface RowProps {
 function ScheduleRow({ file, name, revision, inpReady, busy, onBusyChange, onReplaced, onChanged }: RowProps) {
   const title = scheduleTitle(file.filename, name);
   return (
-    <li className="space-y-2.5 rounded-card border border-line p-4">
+    <li className="space-y-2.5 rounded-ctl border border-line bg-soft p-3.5">
       <div className="flex flex-wrap items-center gap-3">
         <Icon name="file" size={20} className="text-accent" />
-        <span className="break-words font-semibold">{title}</span>
+        <span className="min-w-0 break-words text-xs font-semibold">{title}</span>
         <StatusChip view={fileStatusView(file.status)} />
       </div>
 

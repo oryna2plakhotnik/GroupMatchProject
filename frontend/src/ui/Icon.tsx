@@ -55,7 +55,15 @@ const PATHS = {
       <path d="M14 3v4h4" />
     </>
   ),
+  calendar: (
+    <>
+      <rect x="4" y="5" width="16" height="15" rx="2" />
+      <path d="M4 10h16M8 3v4M16 3v4" />
+    </>
+  ),
+  play: <path d="M8 5l11 7-11 7z" />,
   upload: <path d="M12 16V4M7 9l5-5 5 5M5 20h14" />,
+  minus: <path d="M5 12h14" />,
   plus: <path d="M12 5v14M5 12h14" />,
   "chevron-down": <path d="M6 9l6 6 6-6" />,
   "chevron-up": <path d="M6 15l6-6 6 6" />,

@@ -9,21 +9,12 @@ interface CardProps {
   children: ReactNode;
 }
 
-/** Контейнер секції: білий фон і межа 1 px, без тіней. */
+/** Контейнер секції: темний фон картки й межа 1 px, без тіней. */
 export default function Card({ as: Tag = "div", dashed, compact, className = "", children }: CardProps) {
-  const look = dashed ? "border-dashed bg-transparent" : "bg-white";
+  const look = dashed ? "border-dashed bg-transparent" : "bg-card";
   return (
     <Tag className={`rounded-card border border-line ${look} ${compact ? "p-4" : "p-5"} ${className}`.trim()}>
       {children}
     </Tag>
-  );
-}
-
-/** Смуга секції (малі великі літери на блакитному тлі), як у САЗ, але плоска. */
-export function SectionBar({ children }: { children: ReactNode }) {
-  return (
-    <h2 className="rounded-ctl border border-bar-bd bg-bar px-4 py-[9px] text-xs font-semibold uppercase tracking-[0.08em] text-bar-fg">
-      {children}
-    </h2>
   );
 }

@@ -9,7 +9,7 @@ import type {
   Semester,
   UnresolvedRecordDTO,
 } from "../api";
-import { DAY_LABELS, DISCIPLINE_TYPE_LABELS, LESSON_TYPE_LABELS } from "../lib/labels";
+import { DAY_SHORT_LABELS, DISCIPLINE_TYPE_LABELS, LESSON_TYPE_LABELS } from "../lib/labels";
 import { emptyDisciplineNote, lessonSources, unplacedReasonLabels } from "../lib/mapping";
 import {
   dataCompleteView,
@@ -49,37 +49,40 @@ interface Props {
   onChanged: () => void | Promise<unknown>;
 }
 
-/** Рядок заняття: на desktop — таблична сітка, на mobile — тип і час окремими рядками, решта в рядок. */
+/**
+ * Рядок заняття (як у макеті): тип, день і час — одним рядком, нижче тижні, викладач і мітки, ще нижче джерело.
+ * Однакова розмітка на desktop і mobile: сітка з фіксованими колонками не вміщала тижні й викладача в картці зі вужчою колонкою.
+ */
 function LessonLine({ lesson, files }: { lesson: LessonDTO; files: FileDTO[] }) {
-  const optional = "text-muted empty:hidden md:text-ink md:empty:block";
   const unplaced = lesson.calendarPlacement.status === "UNPLACED";
   const sources = lessonSources(lesson.provenance, files);
   const weeks = formatWeeks(lesson.weeks);
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-0.5 py-2 text-[14px] leading-5 md:grid md:grid-cols-[150px_170px_110px_90px_minmax(0,1fr)_auto] md:py-1.5">
-      <span className="basis-full font-semibold md:basis-auto">
-        {LESSON_TYPE_LABELS[lesson.type ?? ""] ?? "Тип не визначено"}
-      </span>
-      <span className="basis-full md:basis-auto">
-        {lesson.day ? DAY_LABELS[lesson.day] : "день не вказано"}, {lesson.startTime ?? "?"}–{lesson.endTime ?? "?"}
-      </span>
-      <span className={optional}>{lesson.weeks && lesson.weeks.length > 0 ? `тижні ${weeks}` : weeks}</span>
-      <span className={optional}>{lesson.room ? `ауд. ${lesson.room}` : null}</span>
-      <span className={optional}>{lesson.teacher || null}</span>
-      <span className="empty:hidden md:empty:block">
+    <li className="space-y-0.5 py-1.5 text-[14px] leading-5">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+        <span className="font-semibold">{LESSON_TYPE_LABELS[lesson.type ?? ""] ?? "Тип не визначено"}</span>
+        <span className="font-mono text-[13px]">
+          {lesson.day ? DAY_SHORT_LABELS[lesson.day] : "день не вказано"} {lesson.startTime ?? "?"}–
+          {lesson.endTime ?? "?"}
+        </span>
+        {lesson.room && <span className="text-muted">ауд. {lesson.room}</span>}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted">
+        <span>{lesson.weeks && lesson.weeks.length > 0 ? `тижні ${weeks}` : weeks}</span>
+        {lesson.teacher && <span>{lesson.teacher}</span>}
         {lesson.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
         {unplaced && (
           <Chip tone="warn" icon="alert">
             Не розміщено
           </Chip>
         )}
-      </span>
+      </div>
       {(sources.length > 0 || unplaced) && (
-        <span className="basis-full text-small text-muted md:col-span-full">
+        <p className="text-small text-muted">
           {sources.length > 0 && `Джерело: ${sources.join(", ")}`}
           {sources.length > 0 && unplaced && " · "}
           {unplaced && `у календарі не показується: ${unplacedReasonLabels(lesson.calendarPlacement.reasons).join("; ")}`}
-        </span>
+        </p>
       )}
     </li>
   );
@@ -145,7 +148,7 @@ export default function DisciplineCard({
       )}
 
       {groups.length > 0 ? (
-        <ul className="space-y-2.5">
+        <ul className="grid gap-2.5 lg:grid-cols-2">
           {groups.map((g) => {
             // Спільні лекції прив'язані до кожної групи в даних, але показані один раз над групами.
             const own = g.lessonIds

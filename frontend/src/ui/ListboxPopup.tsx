@@ -27,7 +27,7 @@ export default function ListboxPopup({ id, label, options, selected, active, opt
       id={id}
       role="listbox"
       aria-label={label}
-      className="absolute left-0 right-0 top-[calc(100%+4px)] z-20 flex min-w-[120px] flex-col gap-px rounded-ctl border border-line-strong bg-white p-1"
+      className="absolute left-0 right-0 top-[calc(100%+4px)] z-20 flex min-w-[120px] flex-col gap-px rounded-ctl border border-line-strong bg-soft p-1"
     >
       {options.map((o, i) => (
         <li

@@ -1,11 +1,13 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
-import { sessionStore } from "./api";
+import { api, sessionStore } from "./api";
+import { SEMESTER_SHORT_LABELS } from "./lib/labels";
 import Button from "./ui/Button";
 import ConfirmDialog from "./ui/ConfirmDialog";
+import Icon from "./ui/Icon";
 
-const CONTAINER = "mx-auto w-full max-w-[1120px] px-4 md:px-6";
+const CONTAINER = "mx-auto w-full max-w-[1152px] px-4 md:px-6";
 
 /** Спільний каркас: шапка, контент, підвал. «Нова сесія» доступна на всіх сторінках, крім старту. */
 export default function Layout() {
@@ -13,7 +15,18 @@ export default function Layout() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
-  const showNewSession = location.pathname !== "/" && Boolean(sessionStore.get());
+  const storedId = sessionStore.get();
+  const onStart = location.pathname === "/";
+  const showNewSession = !onStart && Boolean(storedId);
+
+  // Той самий запит, що й на сторінках кроків (спільний ключ кешу, без додаткового звернення): лише для плашки семестру.
+  const input = useQuery({
+    queryKey: ["input", storedId],
+    queryFn: api.getInput,
+    enabled: showNewSession,
+    retry: false,
+  });
+  const period = showNewSession ? input.data?.data.period : undefined;
 
   function startNewSession() {
     setConfirming(false);
@@ -22,29 +35,54 @@ export default function Layout() {
     navigate("/", { replace: true });
   }
 
+  const newSessionButton = (className: string) => (
+    <Button variant="onNavy" onClick={() => setConfirming(true)} className={className}>
+      Нова сесія
+    </Button>
+  );
+
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="flex h-14 items-center bg-navy text-white md:h-16">
-        <div className={`${CONTAINER} flex items-center justify-between gap-4`}>
-          <span className="text-[18px] leading-6 tracking-tight md:text-[20px]">
-            Group<b className="font-bold text-brand">Match</b>
+      <header className="border-b border-line bg-navy">
+        <div className={`${CONTAINER} flex h-14 items-center justify-between gap-3 md:h-16`}>
+          <span className="flex items-center gap-2.5 text-[18px] font-semibold leading-6 tracking-tight md:gap-[10px] md:text-[20px]">
+            <img src="/logo.svg" alt="" width={28} height={28} className="shrink-0" />
+            GroupMatch
           </span>
-          {showNewSession && (
-            <Button variant="onNavy" onClick={() => setConfirming(true)}>
-              Нова сесія
-            </Button>
-          )}
+          <div className="flex items-center gap-3">
+            {period ? (
+              <span className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-ink">
+                <Icon name="calendar" size={14} />
+                <span className="md:hidden">
+                  {SEMESTER_SHORT_LABELS[period.semester]} · {period.weekCount} тиж.
+                </span>
+                <span className="hidden md:inline">
+                  {SEMESTER_SHORT_LABELS[period.semester]} · {period.weekCount} тижнів
+                </span>
+              </span>
+            ) : (
+              onStart && (
+                <span className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-ink">
+                  <Icon name="lock" size={14} />
+                  <span className="md:hidden">7 днів</span>
+                  <span className="hidden md:inline">Анонімна сесія · 7 днів</span>
+                </span>
+              )
+            )}
+            {showNewSession && newSessionButton("hidden md:inline-flex")}
+          </div>
         </div>
       </header>
 
-      <main className={`${CONTAINER} flex-1 py-6 md:py-10`}>
+      <main className={`${CONTAINER} flex flex-1 flex-col py-6 md:py-8`}>
         <Outlet />
       </main>
 
-      <footer className="bg-footer py-6 text-small text-footer-fg">
-        <div className={CONTAINER}>
-          GroupMatch — окремий сервіс для студентів НаУКМА, не пов’язаний із САЗ. Записатися на дисципліни потрібно
-          самостійно в САЗ.
+      <footer className="border-t border-line bg-footer py-5 text-small text-footer-fg">
+        <div className={`${CONTAINER} flex flex-col gap-1 md:flex-row md:items-center md:justify-between`}>
+          <span>GroupMatch · Незалежний інструмент для студентів НаУКМА</span>
+          <span>Не пов’язаний із системою САЗ</span>
+          {showNewSession && <div className="mt-2 md:hidden">{newSessionButton("")}</div>}
         </div>
       </footer>
 

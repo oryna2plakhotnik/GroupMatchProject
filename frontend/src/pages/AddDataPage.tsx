@@ -22,21 +22,26 @@ export default function AddDataPage() {
   const ready = isInpReady(inpFile?.status);
 
   return (
-    <div className="space-y-7">
-      <div className="space-y-1.5">
-        <h1 className="text-h1">Додайте дані</h1>
-        <p className="text-body text-muted">Почніть з індивідуального навчального плану. Розклади додаються наступними.</p>
-      </div>
-
+    <div className="mx-auto flex w-full max-w-[848px] flex-1 flex-col space-y-6">
       <Stepper current={1} />
+
+      <div className="space-y-1.5">
+        <h1 className="text-h1">Додайте ІНП та файли розкладів</h1>
+        <p className="text-body text-muted">
+          Сервіс розпізнає ваші дисципліни та зіставить їх із розкладами факультетів. Персональні дані з ІНП не
+          зберігаються.
+        </p>
+      </div>
 
       {!inpFile && <PrivacyNote />}
 
-      <InpUpload file={inpFile} revision={meta.inputRevision} onChanged={refresh} />
+      <div className="mb-6 grid items-start gap-5 md:grid-cols-2">
+        <InpUpload file={inpFile} revision={meta.inputRevision} onChanged={refresh} />
+        <ScheduleUpload files={data.files} revision={meta.inputRevision} inpReady={ready} onChanged={refresh} />
+      </div>
 
-      <ScheduleUpload files={data.files} revision={meta.inputRevision} inpReady={ready} onChanged={refresh} />
-
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-5">
+      {/* Закріплена внизу вікна: кнопка переходу завжди під рукою, навіть коли список файлів довгий. */}
+      <div className="sticky bottom-0 z-10 -mx-4 -mb-6 !mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line bg-page px-4 py-3 md:-mx-6 md:-mb-8 md:px-6">
         <p className="text-small text-muted">
           {ready
             ? "Далі: перевірка розпізнаних дисциплін."

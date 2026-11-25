@@ -9,21 +9,17 @@ import Alert from "../ui/Alert";
 import Button from "../ui/Button";
 import Card from "../ui/Card";
 import Dropdown from "../ui/Dropdown";
-import { Field, Input } from "../ui/Field";
+import { Field } from "../ui/Field";
 import Icon from "../ui/Icon";
 
-// Призначення сервісу, а не перелік готових функцій: розклади, аналіз і звіт ще не реалізовані.
-const PURPOSE = [
-  "Збирати ІНП і розклади в одному місці",
-  "Показувати накладки й допустимі альтернативи",
-  "Зберігати результат як HTML-звіт",
-];
 const SEMESTER_OPTIONS = Object.entries(SEMESTER_LABELS).map(([value, label]) => ({ value, label }));
-const DOES_NOT = [
-  "Не записує на дисципліни: записуєтеся самі в САЗ",
-  "Не знає про вільні місця й не прогнозує конкуренцію",
-  "Не потребує облікового запису",
+const HOW_IT_WORKS = [
+  "Завантажте ІНП (PDF) і розклади (XLSX/DOCX).",
+  "Перевірте розпізнані групи й додайте відсутні вручну.",
+  "Отримайте календар і статичний HTML-звіт.",
 ];
+const WEEKS_MIN = 1;
+const WEEKS_MAX = 30;
 
 /** Старт: відновлення наявної сесії або створення нової для обраного семестру (US-02, ADR-0005). */
 export default function StartPage() {
@@ -64,39 +60,42 @@ export default function StartPage() {
     );
   }
 
-  return (
-    <div className="space-y-6">
-      <div className="grid gap-x-12 gap-y-7 md:grid-cols-[minmax(0,1fr)_420px] md:py-4">
-        <div className="space-y-3 md:col-start-1 md:row-start-1">
-          <h1 className="text-[24px] font-semibold leading-8 tracking-tight md:text-[34px] md:leading-[42px]">
-            Перевірте накладки між групами до запису в САЗ
-          </h1>
-          <p className="max-w-[560px] text-body text-muted">
-            Додайте свій ІНП і перевірте розпізнані дисципліни. Згодом сервіс об’єднає їх із розкладами, покаже всі
-            заняття в одному календарі та пояснить, які групи сумісні й від чого залежать заміни.
-          </p>
-        </div>
+  const standardWeeks = STANDARD_WEEKS_HINT[semester];
+  const shownWeeks = weekCount === "" ? standardWeeks : Number(weekCount) || standardWeeks;
+  const stepWeeks = (delta: number) =>
+    setWeekCount(String(Math.min(WEEKS_MAX, Math.max(WEEKS_MIN, shownWeeks + delta))));
 
-        <Card className="space-y-5 md:col-start-2 md:row-span-2 md:row-start-1">
-          <div className="space-y-1">
-            <h2 className="text-h2">Почати роботу</h2>
-            <p className="text-small text-muted">
-              Оберіть семестр, для якого готуєте вибір груп. Обліковий запис не потрібен: робота зберігається в цьому
-              браузері 7 днів після останньої дії.
-            </p>
-          </div>
-          {lostMessage && (
-            <Alert tone="warn" title="Сесію не знайдено або її строк минув">
-              {lostMessage} Попередню роботу відновити неможливо — почніть нову сесію.
-            </Alert>
-          )}
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              create.mutate();
-            }}
-          >
+  return (
+    <div className="mx-auto w-full max-w-[848px] space-y-8 md:space-y-10 md:pt-4">
+      <div className="space-y-4 text-center">
+        <p className="mx-auto inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-ink">
+          <Icon name="calendar" size={14} />5 кроків · від ІНП до звіту
+        </p>
+        <h1 className="text-[28px] font-semibold leading-9 tracking-tight md:text-[40px] md:leading-[44px]">
+          Знайдіть сумісні групи
+          <br />
+          до початку запису в САЗ
+        </h1>
+        <p className="mx-auto max-w-[580px] text-body text-muted">
+          Зберіть усі розклади в один календар, перевірте перетини та отримайте чесний розбір залежностей між
+          замінами.
+        </p>
+      </div>
+
+      <Card className="space-y-4">
+        {lostMessage && (
+          <Alert tone="warn" title="Сесію не знайдено або її строк минув">
+            {lostMessage} Попередню роботу відновити неможливо — почніть нову сесію.
+          </Alert>
+        )}
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            create.mutate();
+          }}
+        >
+          <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_255px]">
             <Field label="Семестр" htmlFor="semester">
               <Dropdown
                 id="semester"
@@ -106,59 +105,74 @@ export default function StartPage() {
                 listLabel="Семестр"
               />
             </Field>
-            <Field label="Кількість навчальних тижнів" htmlFor="weeks" hint="Необов’язково.">
-              <Input
-                id="weeks"
-                type="number"
-                min={1}
-                max={30}
-                placeholder={`стандартно ${STANDARD_WEEKS_HINT[semester]}`}
-                value={weekCount}
-                onChange={(e) => setWeekCount(e.target.value)}
-              />
+            <Field label="Тижнів у семестрі" htmlFor="weeks">
+              <div className="flex h-10 overflow-hidden rounded-ctl border border-line-strong bg-soft focus-within:outline focus-within:outline-2 focus-within:outline-halo">
+                <button
+                  type="button"
+                  aria-label="Менше тижнів"
+                  disabled={shownWeeks <= WEEKS_MIN}
+                  onClick={() => stepWeeks(-1)}
+                  className="grid w-10 shrink-0 place-items-center border-r border-line-strong hover:bg-sel disabled:text-[#6F7389] disabled:hover:bg-transparent"
+                >
+                  <Icon name="minus" />
+                </button>
+                <input
+                  id="weeks"
+                  type="number"
+                  min={WEEKS_MIN}
+                  max={WEEKS_MAX}
+                  value={weekCount === "" ? String(standardWeeks) : weekCount}
+                  onChange={(e) => setWeekCount(e.target.value)}
+                  className="min-w-0 flex-1 bg-transparent px-2 text-center font-mono text-small outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                />
+                <button
+                  type="button"
+                  aria-label="Більше тижнів"
+                  disabled={shownWeeks >= WEEKS_MAX}
+                  onClick={() => stepWeeks(1)}
+                  className="grid w-10 shrink-0 place-items-center border-l border-line-strong hover:bg-sel disabled:text-[#6F7389] disabled:hover:bg-transparent"
+                >
+                  <Icon name="plus" />
+                </button>
+              </div>
             </Field>
-            <Button type="submit" block loading={create.isPending}>
-              Почати
-            </Button>
-          </form>
-          <ErrorNote error={create.error} />
-        </Card>
-
-        <div className="space-y-4 md:col-start-1 md:row-start-2">
-          <div className="grid gap-4 md:grid-cols-2">
-            <Card className="space-y-2.5">
-              <h2 className="text-h3">Для чого призначений сервіс</h2>
-              <ul className="space-y-2 text-small">
-                {PURPOSE.map((item) => (
-                  <li key={item} className="flex gap-2">
-                    <Icon name="arrow-right" className="mt-0.5 text-accent" />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-              <p className="flex gap-2 pt-1 text-small font-medium text-info-fg">
-                <Icon name="info" className="mt-0.5" />
-                Поки доступно: імпорт ІНП і ручне додавання груп
-              </p>
-            </Card>
-            <Card className="space-y-2.5">
-              <h2 className="text-h3">Чого сервіс не робить</h2>
-              <ul className="space-y-2 text-small">
-                {DOES_NOT.map((item) => (
-                  <li key={item} className="flex gap-2">
-                    <Icon name="minus-circle" className="mt-0.5 text-accent" />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </Card>
           </div>
-          <p className="flex max-w-[560px] items-start gap-2.5 text-small text-muted">
-            <Icon name="lock" className="mt-0.5" />
-            ПІБ і номер заліковки не зчитуються. Оригінали файлів видаляються одразу після обробки.
+          <Button type="submit" block loading={create.isPending} iconRight="arrow-right">
+            Почати роботу
+          </Button>
+        </form>
+        <ErrorNote error={create.error} />
+        <p className="text-small text-muted">
+          Обліковий запис не потрібен: робота зберігається в цьому браузері 7 днів після останньої дії.
+        </p>
+      </Card>
+
+      <div className="grid gap-4 md:grid-cols-2 md:gap-6">
+        <Card className="space-y-2.5">
+          <h2 className="text-h3">Як це працює</h2>
+          <ol className="space-y-2 text-small">
+            {HOW_IT_WORKS.map((item, i) => (
+              <li key={item}>
+                {i + 1}. {item}
+              </li>
+            ))}
+          </ol>
+          <p className="flex gap-2 pt-1 text-small font-medium text-info-fg">
+            <Icon name="info" className="mt-0.5" />
+            Поки доступно: імпорт ІНП і ручне додавання груп
           </p>
-        </div>
+        </Card>
+        <Card className="space-y-2.5">
+          <h2 className="text-h3">Межі сервісу</h2>
+          <p className="text-small">GroupMatch не записує в САЗ, не знає про вільні місця та не ранжує плани.</p>
+          <p className="text-small">Якщо дані неповні, висновки стосуються лише перевіреної частини.</p>
+        </Card>
       </div>
+
+      <p className="flex items-start justify-center gap-2.5 text-center text-small text-muted">
+        <Icon name="lock" className="mt-0.5" />
+        ПІБ і номер заліковки не зчитуються. Оригінали файлів видаляються одразу після обробки.
+      </p>
 
       {import.meta.env.DEV && <HealthCheck />}
     </div>
