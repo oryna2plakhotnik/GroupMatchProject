@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { api, type FileDTO } from "../api";
 import { fileStatusView } from "../lib/status";
 import Alert from "../ui/Alert";
@@ -24,8 +24,6 @@ const PICKER_FOCUS =
  */
 export default function InpUpload({ file, revision, onChanged }: Props) {
   const [shownName, setShownName] = useState<string | null>(null);
-  // Зміна ключа скидає поле файлу, щоб той самий файл можна було вибрати знову (повтор після помилки).
-  const [pickerKey, setPickerKey] = useState(0);
 
   const mutation = useMutation({
     mutationFn: async (chosen: File): Promise<void> => {
@@ -37,27 +35,26 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
       onChanged();
     },
     onError: onChanged,
-    onSettled: () => setPickerKey((k) => k + 1),
   });
 
   const canUpload = !file || file.status === "FAILED";
 
-  const picker = (className: string, label: string) => (
+  const picker = (className: string, label: ReactNode) => (
     <label
       className={`${className} ${PICKER_FOCUS} ${mutation.isPending ? "pointer-events-none opacity-60" : "cursor-pointer"}`}
     >
       {mutation.isPending ? <Icon name="spinner" /> : <Icon name="upload" size={18} />}
       {mutation.isPending ? "Обробляємо…" : label}
       <input
-        key={pickerKey}
         type="file"
         accept="application/pdf,.pdf"
-        aria-label="Файл ІНП (PDF)"
         className="sr-only"
-        disabled={mutation.isPending}
         onChange={(e) => {
           const chosen = e.target.files?.[0];
-          if (chosen) mutation.mutate(chosen);
+          // Поле скидається без перемонтування й без `disabled`: фокус лишається на кнопці (WCAG 2.4.3),
+          // а той самий файл можна вибрати знову (повтор після помилки). Ім'я поля — видимий текст кнопки (WCAG 2.5.3).
+          e.target.value = "";
+          if (chosen && !mutation.isPending) mutation.mutate(chosen);
         }}
       />
     </label>
@@ -79,7 +76,7 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
             <Icon name="file" size={20} className="shrink-0 text-accent" />
             <span className="min-w-0 break-words text-xs font-semibold">{shownName ?? file.filename}</span>
           </span>
-          {canUpload && picker("inline-flex items-center gap-1.5 rounded text-xs font-semibold text-accent hover:underline", "Замінити")}
+          {canUpload && picker("inline-flex items-center gap-1.5 rounded text-xs font-semibold text-accent hover:underline", <>Замінити<span className="sr-only"> файл ІНП</span></>)}
         </div>
       )}
 

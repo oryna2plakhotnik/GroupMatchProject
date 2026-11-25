@@ -106,7 +106,8 @@ export default function CheckPage() {
           )}
         </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-6">
+        {/* Закріплена колонка не вище вікна: довгий вміст прокручується всередині, а не зникає за краєм екрана. */}
+        <aside className="space-y-4 lg:-m-1 lg:p-1 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
           <Card className="space-y-4" as="section">
             <div aria-live="polite" className="space-y-3.5">
               <div className="flex items-center justify-between gap-3">

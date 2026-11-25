@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { api, type FileDTO } from "../api";
 import {
   FILE_NAME_NOT_STORED_NOTE,
+  MAX_FILES_PER_REQUEST,
   namesByFileId,
   scheduleTitle,
   tooManyFilesMessage,
@@ -46,7 +47,6 @@ interface Props {
 export default function ScheduleUpload({ files, revision, inpReady, onChanged }: Props) {
   const schedules = files.filter((f) => f.sourceType === "SCHEDULE");
   const [limitMessage, setLimitMessage] = useState<string | null>(null);
-  const [pickerKey, setPickerKey] = useState(0);
   const [names, setNames] = useState<Record<string, string>>({});
   const [results, setResults] = useState<UploadResultLine[]>([]);
   // Одночасно — один запит, що змінює вхід: інакше другий отримає 412 (повторне рев'ю PR #152, дрібні 3–4).
@@ -62,10 +62,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
       setNames(known);
       setResults(uploadResultLines(clientFileIds, chosenNames, items, schedules, known));
     },
-    onSettled: () => {
-      setPickerKey((k) => k + 1);
-      onChanged();
-    },
+    onSettled: onChanged,
   });
 
   const nameUnknown = schedules.some((f) => !names[f.id]);
@@ -95,25 +92,28 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
         {upload.isPending ? <Icon name="spinner" /> : <Icon name="upload" size={18} />}
         {upload.isPending ? "Обробляємо…" : schedules.length > 0 ? "Додати ще розклад" : "Додати розклад"}
         <input
-          key={pickerKey}
           type="file"
           multiple
           accept={ACCEPT}
-          aria-label="Обрати файли розкладів (XLSX, DOCX)"
-          aria-describedby="schedule-upload-limit"
+          aria-describedby="schedule-upload-hint schedule-upload-limit"
           className="sr-only"
-          disabled={upload.isPending || replacing}
           onChange={(e) => {
             const chosen = Array.from(e.target.files ?? []);
-            if (chosen.length === 0) return;
-            // Вибір одразу запускає завантаження; завелику кількість файлів сервер не побачить: повідомляємо тут.
+            // Поле скидається без перемонтування й без `disabled`: фокус лишається на кнопці (WCAG 2.4.3),
+            // а ті самі файли можна вибрати знову. Ім'я поля — видимий текст кнопки (WCAG 2.5.3).
+            e.target.value = "";
+            if (chosen.length === 0 || upload.isPending || replacing) return;
+            // Вибір одразу запускає завантаження; завелику кількість файлів перевіряємо тут, до відправки.
             const message = tooManyFilesMessage(chosen.length);
             setLimitMessage(message);
-            if (message) setPickerKey((k) => k + 1);
-            else upload.mutate(chosen);
+            if (!message) upload.mutate(chosen);
           }}
         />
       </label>
+      <p id="schedule-upload-hint" className="text-small text-muted">
+        DOCX поки не підтримується: такий файл буде відхилено з поясненням. За раз можна додати не більше{" "}
+        {MAX_FILES_PER_REQUEST} файлів.
+      </p>
       <div role="status" id="schedule-upload-limit">
         {limitMessage && <Alert tone="warn">{limitMessage}</Alert>}
         {replacing && <p className="text-small text-muted">Зачекайте, поки завершиться заміна файлу.</p>}
