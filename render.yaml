@@ -1,0 +1,32 @@
+# Документація наявного налаштування backend на Render (docs/epics/07-release-demo.md §5, §9).
+# УВАГА: Blueprint до сервісу НЕ підключено. Сервіс `groupmatch-api` створено вручну в дашборді Render,
+# і цей файл лише фіксує його параметри в репозиторії. Підключення Blueprint (воно може перестворити
+# сервіс або змінити налаштування) — рішення Орини, власниці облікових записів і секретів.
+# Значення секретів тут не зберігаються: змінні з `sync: false` задаються лише в дашборді Render.
+services:
+  - type: web
+    name: groupmatch-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    # Версія Python — як у CI (.github/workflows/ci.yml). Render вимагає повну версію; перевірте
+    # фактичне значення PYTHON_VERSION у дашборді перед підключенням Blueprint.
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      # postgresql+psycopg://…?sslmode=require, гілка/база Neon `groupmatch_prod`, не `dev` (епік 7 §5).
+      - key: DATABASE_URL
+        sync: false
+      # Адреса frontend на Vercel (через кому, без завершального «/»).
+      - key: CORS_ORIGINS
+        sync: false
+      - key: DB_HEALTH_TIMEOUT_SECONDS
+        value: "5"
+      - key: SESSION_CLEANUP_ENABLED
+        value: "true"
+      - key: SESSION_CLEANUP_INTERVAL_SECONDS
+        value: "3600"
+    buildCommand: pip install .
+    # Міграції у стартовій команді: pre-deploy command на безкоштовному тарифі недоступна (епік 7 §5).
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health
