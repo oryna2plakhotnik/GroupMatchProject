@@ -42,7 +42,9 @@ npm test             # усі автотести однією командою: 
 npm run check        # повна перевірка: ruff, mypy, pytest, ESLint, typecheck, vitest, збірка, відповідність shared/
 ```
 
-Повний прогін pytest на віддаленій БД триває близько 23 хвилин (1259 тестів), vitest — секунди; для швидкої перевірки запускайте один файл (команда нижче) або `npm run test:frontend`. Тести БД виконуються лише на окремій `TEST_DATABASE_URL` (база `test_<ім'я>`, див. `docs/dev/database.md`); без неї вони падають із поясненням. Один файл backend: `cd backend && .venv/bin/python -m pytest tests/test_api_manual_edges.py` (змінні з `.env` для ручного запуску потрібно задати в середовищі; у Windows замість `.venv/bin/python` — `.venv/Scripts/python`; увесь backend — `npm run test:backend`). Стратегія, межі автоматизації й ізоляція даних — `docs/testing-strategy.md`; покриття, ручний чекліст і знайдені дефекти — `docs/testing-report.md`.
+Тривалість повного pytest (понад 1200 тестів) залежить від затримки до БД: на віддаленій тестовій БД це може бути десятки хвилин, а vitest виконується за секунди. Для швидкої перевірки запускайте один файл backend (нижче) або `npm run test:frontend`.
+
+Тести БД виконуються лише на окремій `TEST_DATABASE_URL` (база `test_<ім'я>`, див. `docs/dev/database.md`); без неї вони падають із поясненням. Один файл backend: `cd backend && .venv/bin/python -m pytest tests/test_api_manual_edges.py` (змінні з `.env` для ручного запуску потрібно задати в середовищі; у Windows замість `.venv/bin/python` — `.venv/Scripts/python`; увесь backend — `npm run test:backend`). Стратегія, межі автоматизації й ізоляція даних — `docs/testing-strategy.md`; покриття, ручний чекліст і знайдені дефекти — `docs/testing-report.md`.
 
 ### Вимоги до середовища
 

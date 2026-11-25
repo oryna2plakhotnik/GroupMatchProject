@@ -6,7 +6,7 @@
 
 | Команда | Результат |
 | --- | --- |
-| `npm run check` | Усі перевірки пройдено: ruff, ruff format, mypy; pytest — 1259 passed за 23 хв 15 с на спільній БД розробки; vitest — 187 passed у 20 файлах; typecheck; збірка frontend; `shared/` відповідає OpenAPI |
+| `npm run check` | Усі перевірки пройдено: ruff, ruff format, mypy; pytest — 1259 passed за 23 хв 15 с на персональній віддаленій тестовій БД (Neon, `TEST_DATABASE_URL`; один прогін, час залежить від затримки до БД); vitest — 187 passed у 20 файлах; typecheck; збірка frontend; `shared/` відповідає OpenAPI |
 | CI на GitHub | Для цих змін не запускався. Перед здачею його запустить pull request |
 
 ## 2. Що покрито автотестами
