@@ -1,6 +1,7 @@
 import { Link, Navigate } from "react-router-dom";
 import DisciplineCard from "../components/DisciplineCard";
 import ErrorNote from "../components/ErrorNote";
+import PlanListConfirm from "../components/PlanListConfirm";
 import { SEMESTER_LABELS } from "../lib/labels";
 import { fileStatusView, isInpReady, readinessView } from "../lib/status";
 import { useInput } from "../lib/useInput";
@@ -32,7 +33,6 @@ export default function CheckPage() {
   // Без опрацьованого ІНП перевіряти нічого: повертаємо на крок 1.
   if (!inpFile || !isInpReady(inpFile.status)) return <Navigate to="/add" replace />;
 
-  const issueCount = data.issues.length;
   // Записи розкладу, які не вдалося віднести до жодної дисципліни, не належать жодній картці.
   const orphanRecords = data.unresolvedRecords.filter((r) => r.disciplineId === null);
   const semesterLabel = SEMESTER_LABELS[data.period.semester];
@@ -110,26 +110,7 @@ export default function CheckPage() {
               </span>
             )}
           </div>
-          {issueCount > 0 && (
-            <details className="group border-t border-line pt-3">
-              <summary className="flex cursor-pointer list-none items-center gap-1.5 text-small text-accent hover:underline">
-                <Icon name="chevron-down" className="group-open:rotate-180" />
-                Що потребує дій ({issueCount})
-              </summary>
-              <ul className="mt-2 list-disc space-y-1 pl-9 text-small">
-                {data.issues.map((issue, i) => {
-                  const discipline = data.disciplines.find((d) => d.id === issue.disciplineId);
-                  const group = data.groups.find((g) => g.id === issue.groupId);
-                  return (
-                    <li key={i}>
-                      {discipline ? `${discipline.name}` : ""}
-                      {group ? `, група ${group.name}` : ""}: {issue.message}
-                    </li>
-                  );
-                })}
-              </ul>
-            </details>
-          )}
+          <PlanListConfirm data={data} revision={revision} onChanged={refresh} />
         </Card>
       </section>
 
@@ -164,6 +145,7 @@ export default function CheckPage() {
                 unresolved={data.unresolvedRecords.filter((r) => r.disciplineId === d.id)}
                 revision={revision}
                 weekLimit={data.period.effectiveWeekCount}
+                sessionSemester={data.period.semester}
                 onChanged={refresh}
               />
             ))}
