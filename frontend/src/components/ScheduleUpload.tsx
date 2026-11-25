@@ -14,6 +14,7 @@ import { fileStatusView } from "../lib/status";
 import Alert from "../ui/Alert";
 import Button, { buttonClass } from "../ui/Button";
 import Card from "../ui/Card";
+import Chip from "../ui/Chip";
 import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
 import ErrorNote from "./ErrorNote";
@@ -21,6 +22,14 @@ import ErrorNote from "./ErrorNote";
 const ACCEPT =
   ".xlsx,.docx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet," +
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/** Українське слово «файл» після числа (1 файл, 2–4 файли, 5+ файлів). */
+function filesWord(n: number): string {
+  const last = n % 10;
+  if (n % 100 >= 11 && n % 100 <= 14) return "файлів";
+  if (last === 1) return "файл";
+  return last >= 2 && last <= 4 ? "файли" : "файлів";
+}
 
 interface Props {
   files: FileDTO[];
@@ -71,7 +80,15 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
 
   return (
     <Card className="space-y-3.5">
-      <h2 className="text-h3">Розклади (XLSX, DOCX)</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-h3">2. Розклади факультетів</h2>
+        {schedules.length > 0 && (
+          <Chip tone="neu">
+            {schedules.length} {filesWord(schedules.length)}
+          </Chip>
+        )}
+      </div>
+      <p className="text-small text-muted">Файли XLSX або DOCX (можна кілька одночасно).</p>
 
       <div role="status">
         {results.length > 0 && (
@@ -105,7 +122,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
       {nameUnknown && <p className="text-small text-muted">{FILE_NAME_NOT_STORED_NOTE}</p>}
 
       <form
-        className="flex flex-wrap items-center gap-4 rounded-card border border-dashed border-line-strong bg-soft p-5"
+        className="flex flex-wrap items-center gap-4 rounded-card border border-dashed border-line-strong bg-soft p-4"
         onSubmit={(e) => {
           e.preventDefault();
           if (selected.length > 0 && !tooMany && !replacing) upload.mutate(selected);
@@ -169,10 +186,10 @@ interface RowProps {
 function ScheduleRow({ file, name, revision, inpReady, busy, onBusyChange, onReplaced, onChanged }: RowProps) {
   const title = scheduleTitle(file.filename, name);
   return (
-    <li className="space-y-2.5 rounded-card border border-line p-4">
+    <li className="space-y-2.5 rounded-ctl border border-line bg-soft p-3.5">
       <div className="flex flex-wrap items-center gap-3">
         <Icon name="file" size={20} className="text-accent" />
-        <span className="break-words font-semibold">{title}</span>
+        <span className="min-w-0 break-words font-mono text-small">{title}</span>
         <StatusChip view={fileStatusView(file.status)} />
       </div>
 

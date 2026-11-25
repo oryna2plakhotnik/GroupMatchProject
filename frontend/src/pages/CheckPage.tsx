@@ -37,172 +37,172 @@ export default function CheckPage() {
   const orphanRecords = data.unresolvedRecords.filter((r) => r.disciplineId === null);
   const semesterLabel = SEMESTER_LABELS[data.period.semester];
 
+  const completeCount = data.disciplines.filter((d) => d.dataComplete).length;
+
   return (
-    <div className="space-y-7">
+    <div className="space-y-6">
+      <Stepper current={2} />
+
       <div className="space-y-1.5">
-        <h1 className="text-h1">Перевірка даних ІНП</h1>
+        <h1 className="text-h1">Перевірка дисциплін ІНП</h1>
         <p className="text-body text-muted">
           Перевірте розпізнані дисципліни. Якщо чогось бракує, додайте групи й заняття вручну.
         </p>
       </div>
 
-      <Stepper current={2} />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-7">
+          <section className="space-y-3">
+            <SectionBar>Сесія</SectionBar>
+            <Card compact>
+              <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-3">
+                <dl className="flex flex-wrap gap-x-10 gap-y-2">
+                  <div>
+                    <dt className="text-xs text-muted">Семестр</dt>
+                    <dd className="font-semibold">{semesterLabel}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted">Навчальних тижнів</dt>
+                    <dd className="font-semibold">{data.period.weekCount}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted">Дійсна до</dt>
+                    <dd className="font-semibold">{new Date(meta.expiresAt).toLocaleString("uk-UA")}</dd>
+                  </div>
+                </dl>
+                {data.period.effectiveWeekCount > data.period.weekCount && (
+                  <Chip tone="warn" icon="alert">
+                    Заняття сягають {data.period.effectiveWeekCount}-го тижня
+                  </Chip>
+                )}
+              </div>
+            </Card>
+          </section>
 
-      <section className="space-y-3">
-        <SectionBar>Сесія</SectionBar>
-        <Card compact>
-          <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-3">
-            <dl className="flex flex-wrap gap-x-10 gap-y-2">
-              <div>
-                <dt className="text-xs text-muted">Семестр</dt>
-                <dd className="font-semibold">{semesterLabel}</dd>
+          <section className="space-y-3">
+            <SectionBar>Індивідуальний навчальний план</SectionBar>
+            <Card className="space-y-3.5">
+              <div className="flex flex-wrap items-center gap-3">
+                <Icon name="file" size={20} className="text-accent" />
+                <span className="font-mono text-small">{inpFile.filename}</span>
+                <StatusChip view={fileStatusView(inpFile.status)} />
               </div>
-              <div>
-                <dt className="text-xs text-muted">Навчальних тижнів</dt>
-                <dd className="font-semibold">{data.period.weekCount}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted">Дійсна до</dt>
-                <dd className="font-semibold">{new Date(meta.expiresAt).toLocaleString("uk-UA")}</dd>
-              </div>
-            </dl>
-            {data.period.effectiveWeekCount > data.period.weekCount && (
-              <Chip tone="warn" icon="alert">
-                Заняття сягають {data.period.effectiveWeekCount}-го тижня
-              </Chip>
-            )}
-          </div>
-        </Card>
-      </section>
+              {inpFile.warnings.length > 0 && (
+                <Alert tone="warn" title="Під час опрацювання є попередження">
+                  <ul className="mt-1 list-disc pl-[18px]">
+                    {inpFile.warnings.map((w, i) => (
+                      <li key={i}>
+                        {w.message}
+                        {w.location ? ` (${w.location})` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                </Alert>
+              )}
+            </Card>
+          </section>
 
-      <section className="space-y-3">
-        <SectionBar>Індивідуальний навчальний план</SectionBar>
-        <Card className="space-y-3.5">
-          <div className="flex flex-wrap items-center gap-3">
-            <Icon name="file" size={20} className="text-accent" />
-            <span className="font-semibold">{inpFile.filename}</span>
-            <StatusChip view={fileStatusView(inpFile.status)} />
-          </div>
-          {inpFile.warnings.length > 0 && (
-            <Alert tone="warn" title="Під час опрацювання є попередження">
-              <ul className="mt-1 list-disc pl-[18px]">
-                {inpFile.warnings.map((w, i) => (
-                  <li key={i}>
-                    {w.message}
-                    {w.location ? ` (${w.location})` : ""}
-                  </li>
+          {orphanRecords.length > 0 && (
+            <section className="space-y-3">
+              <SectionBar>Записи розкладу без дисципліни</SectionBar>
+              <Alert tone="warn" title="Ці записи не вдалося віднести до жодної дисципліни ІНП">
+                <ul className="mt-1 list-disc pl-[18px]">
+                  {orphanRecords.map((record) => (
+                    <li key={record.id}>
+                      {record.message} ({record.location})
+                    </li>
+                  ))}
+                </ul>
+              </Alert>
+            </section>
+          )}
+
+          {data.disciplines.length > 0 && (
+            <section className="space-y-3">
+              <SectionBar>Дисципліни ІНП · {semesterLabel.toLowerCase()} семестр</SectionBar>
+              <ul className="space-y-3">
+                {data.disciplines.map((d) => (
+                  <DisciplineCard
+                    key={d.id}
+                    discipline={d}
+                    groups={data.groups.filter((g) => g.disciplineId === d.id)}
+                    lessons={data.lessons.filter((l) => l.disciplineId === d.id)}
+                    candidates={data.mappingCandidates.filter((c) => c.disciplineId === d.id)}
+                    courses={data.scheduleCourses}
+                    files={data.files}
+                    unresolved={data.unresolvedRecords.filter((r) => r.disciplineId === d.id)}
+                    revision={revision}
+                    weekLimit={data.period.effectiveWeekCount}
+                    onChanged={refresh}
+                  />
                 ))}
               </ul>
-            </Alert>
+            </section>
           )}
-        </Card>
-      </section>
+        </div>
 
-      <section className="space-y-3" aria-live="polite">
-        <SectionBar>Підсумок повноти</SectionBar>
-        <Card className="space-y-3.5">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <StatusChip view={readinessView(data.readiness)} />
-            {data.disciplines.length > 0 && (
-              <span>
-                Дисциплін: <b>{data.disciplines.length}</b> · з повними даними:{" "}
-                <b>{data.disciplines.filter((d) => d.dataComplete).length}</b>
-              </span>
-            )}
-          </div>
-          {issueCount > 0 && (
-            <details className="group border-t border-line pt-3">
-              <summary className="flex cursor-pointer list-none items-center gap-1.5 text-small text-accent hover:underline">
-                <Icon name="chevron-down" className="group-open:rotate-180" />
-                Що потребує дій ({issueCount})
-              </summary>
-              <ul className="mt-2 list-disc space-y-1 pl-9 text-small">
-                {data.issues.map((issue, i) => {
-                  const discipline = data.disciplines.find((d) => d.id === issue.disciplineId);
-                  const group = data.groups.find((g) => g.id === issue.groupId);
-                  return (
-                    <li key={i}>
-                      {discipline ? `${discipline.name}` : ""}
-                      {group ? `, група ${group.name}` : ""}: {issue.message}
-                    </li>
-                  );
-                })}
-              </ul>
-            </details>
-          )}
-        </Card>
-      </section>
+        <aside className="space-y-4 lg:sticky lg:top-6">
+          <Card className="space-y-4" as="section">
+            <div aria-live="polite" className="space-y-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-h3">Підсумок повноти</h2>
+                {data.disciplines.length > 0 && (
+                  <span className="font-mono text-small text-muted">
+                    <span className="sr-only">Повні дані: </span>
+                    {completeCount} / {data.disciplines.length}
+                  </span>
+                )}
+              </div>
+              <StatusChip view={readinessView(data.readiness)} />
+              {issueCount > 0 && (
+                <details className="group border-t border-line pt-3">
+                  <summary className="flex cursor-pointer list-none items-center gap-1.5 text-small text-accent hover:underline">
+                    <Icon name="chevron-down" className="group-open:rotate-180" />
+                    Що потребує дій ({issueCount})
+                  </summary>
+                  <ul className="mt-2 list-disc space-y-1 pl-9 text-small">
+                    {data.issues.map((issue, i) => {
+                      const discipline = data.disciplines.find((d) => d.id === issue.disciplineId);
+                      const group = data.groups.find((g) => g.id === issue.groupId);
+                      return (
+                        <li key={i}>
+                          {discipline ? `${discipline.name}` : ""}
+                          {group ? `, група ${group.name}` : ""}: {issue.message}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </details>
+              )}
+            </div>
+            <p className="text-small text-muted">
+              Аналіз не змінює ваші дані й не використовує особистих побажань. Для дисциплін із неповними даними
+              результат матиме часткове покриття: це буде позначено.
+            </p>
+            <Link to="/analysis" className={buttonClass({ variant: "primary", block: true })}>
+              <Icon name="play" />
+              Запустити аналіз
+            </Link>
+            <Link to="/add" className={buttonClass({ variant: "secondary", block: true })}>
+              <Icon name="arrow-left" />
+              Додати дані
+            </Link>
+            <p className="flex items-start gap-2 text-small text-muted">
+              <Chip tone="neu">Заглушка</Chip>
+              Аналіз ще не підключено: кнопка веде на екран очікування, який нічого не обчислює.
+            </p>
+          </Card>
 
-      {orphanRecords.length > 0 && (
-        <section className="space-y-3">
-          <SectionBar>Записи розкладу без дисципліни</SectionBar>
-          <Alert tone="warn" title="Ці записи не вдалося віднести до жодної дисципліни ІНП">
-            <ul className="mt-1 list-disc pl-[18px]">
-              {orphanRecords.map((record) => (
-                <li key={record.id}>
-                  {record.message} ({record.location})
-                </li>
+          <Card dashed className="space-y-2.5">
+            <h2 className="text-h3 text-neu-fg">Ще не реалізовано</h2>
+            <ul className="list-disc pl-5 text-small text-muted">
+              {NOT_IMPLEMENTED.map((item) => (
+                <li key={item}>{item}</li>
               ))}
             </ul>
-          </Alert>
-        </section>
-      )}
-
-      {data.disciplines.length > 0 && (
-        <section className="space-y-3">
-          <SectionBar>Дисципліни ІНП · {semesterLabel.toLowerCase()} семестр</SectionBar>
-          <ul className="space-y-3">
-            {data.disciplines.map((d) => (
-              <DisciplineCard
-                key={d.id}
-                discipline={d}
-                groups={data.groups.filter((g) => g.disciplineId === d.id)}
-                lessons={data.lessons.filter((l) => l.disciplineId === d.id)}
-                candidates={data.mappingCandidates.filter((c) => c.disciplineId === d.id)}
-                courses={data.scheduleCourses}
-                files={data.files}
-                unresolved={data.unresolvedRecords.filter((r) => r.disciplineId === d.id)}
-                revision={revision}
-                weekLimit={data.period.effectiveWeekCount}
-                onChanged={refresh}
-              />
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <Card className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
-        <div className="max-w-[640px] space-y-1">
-          <h2 className="text-h3">Усе перевірено? Запустіть аналіз</h2>
-          <p className="text-small text-muted">
-            Аналіз не змінює ваші дані й не використовує особистих побажань. Для дисциплін із неповними даними результат
-            матиме часткове покриття: це буде позначено.
-          </p>
-          <p className="flex items-center gap-2 text-small text-muted">
-            <Chip tone="neu">Заглушка</Chip>
-            Аналіз ще не підключено: кнопка веде на екран очікування, який нічого не обчислює.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Link to="/add" className={buttonClass({ variant: "secondary" })}>
-            <Icon name="arrow-left" />
-            Додати дані
-          </Link>
-          <Link to="/analysis" className={buttonClass({ variant: "primary" })}>
-            Запустити аналіз
-            <Icon name="arrow-right" />
-          </Link>
-        </div>
-      </Card>
-
-      <Card dashed className="space-y-2.5">
-        <h2 className="text-h3 text-neu-fg">Ще не реалізовано</h2>
-        <ul className="list-disc pl-5 text-small text-muted">
-          {NOT_IMPLEMENTED.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </Card>
+          </Card>
+        </aside>
+      </div>
     </div>
   );
 }

@@ -17,9 +17,9 @@ export default function AnalysisWaiting() {
     // Card не приймає aria-атрибути, тому область стану — зовнішня обгортка.
     <div role="status" aria-live="polite">
       <Card className="space-y-6 p-5 md:p-8">
-        <h2 className="text-h2">Очікуємо результат аналізу</h2>
+        <h2 className="text-[24px] font-semibold leading-8 tracking-tight md:text-[28px] md:leading-9">Очікуємо результат аналізу</h2>
 
-        <div aria-hidden="true" className="relative h-2 overflow-hidden rounded bg-bar">
+        <div aria-hidden="true" className="relative h-2 overflow-hidden rounded bg-soft">
           <i className="absolute inset-y-0 left-0 w-[38%] animate-gm-slide rounded bg-accent motion-reduce:hidden" />
         </div>
 

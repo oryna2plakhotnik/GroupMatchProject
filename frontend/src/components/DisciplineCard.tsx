@@ -44,24 +44,27 @@ function LessonLine({ lesson, files }: { lesson: LessonDTO; files: FileDTO[] }) 
   const sources = lessonSources(lesson.provenance, files);
   const weeks = formatWeeks(lesson.weeks);
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-0.5 py-2 text-[14px] leading-5 md:grid md:grid-cols-[150px_170px_110px_90px_minmax(0,1fr)_auto] md:py-1.5">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-0.5 py-2 text-[14px] leading-5 md:grid md:grid-cols-[130px_190px_90px_minmax(0,1fr)] md:gap-y-0.5 md:py-1.5">
       <span className="basis-full font-semibold md:basis-auto">
         {LESSON_TYPE_LABELS[lesson.type ?? ""] ?? "Тип не визначено"}
       </span>
-      <span className="basis-full md:basis-auto">
+      <span className="basis-full font-mono text-[13px] md:basis-auto">
         {lesson.day ? DAY_LABELS[lesson.day] : "день не вказано"}, {lesson.startTime ?? "?"}–{lesson.endTime ?? "?"}
       </span>
       <span className={optional}>{lesson.weeks && lesson.weeks.length > 0 ? `тижні ${weeks}` : weeks}</span>
       <span className={optional}>{lesson.room ? `ауд. ${lesson.room}` : null}</span>
-      <span className={optional}>{lesson.teacher || null}</span>
-      <span className="empty:hidden md:empty:block">
-        {lesson.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
-        {unplaced && (
-          <Chip tone="warn" icon="alert">
-            Не розміщено
-          </Chip>
-        )}
-      </span>
+      {/* Викладач і мітки — другим рядком на desktop (як у макеті): у двоколонковій сторінці одного рядка замало. */}
+      {(lesson.teacher || lesson.provenance.addedManually || unplaced) && (
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-1 md:col-span-full">
+          {lesson.teacher && <span className="text-muted">{lesson.teacher}</span>}
+          {lesson.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
+          {unplaced && (
+            <Chip tone="warn" icon="alert">
+              Не розміщено
+            </Chip>
+          )}
+        </span>
+      )}
       {(sources.length > 0 || unplaced) && (
         <span className="basis-full text-small text-muted md:col-span-full">
           {sources.length > 0 && `Джерело: ${sources.join(", ")}`}

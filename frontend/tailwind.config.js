@@ -1,5 +1,5 @@
-// Дизайн-токени GroupMatch: світла тема, плоский мінімалізм без тіней і градієнтів.
-// Джерело — узгоджене дизайн-полотно; кожна семантична роль має три значення: фон, межа, текст.
+// Дизайн-токени GroupMatch: темна тема, плоский мінімалізм без тіней і градієнтів.
+// Джерело — макет у Figma (файл «groupmatch»); кожна семантична роль має три значення: фон, межа, текст.
 const role = (bg, bd, fg) => ({ bg, bd, fg });
 
 export default {
@@ -7,29 +7,39 @@ export default {
   theme: {
     extend: {
       colors: {
-        ink: "#14204A",
-        muted: "#5A6585",
-        line: "#DCE2F0",
-        // Межі полів, чекбоксів і кіл кроків: контраст ≥3:1 на білому й на soft (WCAG 1.4.11).
-        "line-strong": "#8390B8",
-        bar: "#DCE6FA",
-        "bar-bd": "#C3D3F4",
-        "bar-fg": "#1F2F66",
-        page: "#F3F5FB",
-        soft: "#F8FAFE",
-        navy: "#101F5A",
-        brand: "#A9BEF7",
-        footer: "#0A1540",
-        "footer-fg": "#B7C0DE",
-        accent: "#2347B0",
-        "accent-hover": "#1B3A94",
-        halo: "#BCD0F5",
-        ok: role("#E4F4E7", "#B5DEBE", "#1E6B30"),
-        warn: role("#FDF0DC", "#F0CF9B", "#8A4B05"),
-        err: { ...role("#FCE8E8", "#F2BABA", "#9B1C1C"), line: "#B42323" },
-        info: role("#E6EFFD", "#BCD0F5", "#1D43A3"),
-        man: role("#F6E8FB", "#E2BEF0", "#7A2E9E"),
-        neu: role("#EEF0F6", "#D5D9E6", "#4A5472"),
+        ink: "#D3E4FE",
+        muted: "#C5C5D6",
+        line: "#444654",
+        // Межі полів, чекбоксів і кіл кроків: контраст ≥3:1 на фоні сторінки й картки (WCAG 1.4.11).
+        "line-strong": "#5F6380",
+        // Контур вторинних кнопок.
+        outline: "#8E90A2",
+        bar: "#0B1C30",
+        "bar-bd": "#444654",
+        "bar-fg": "#C5C5D6",
+        page: "#031427",
+        // Картка та шапка/підвал.
+        card: "#000F21",
+        // Вкладені поверхні всередині картки й поля форм.
+        soft: "#0B1C30",
+        // Вибраний сегмент, тональна кнопка.
+        sel: "#374669",
+        "sel-hover": "#46567F",
+        navy: "#000F21",
+        brand: "#BAC3FF",
+        footer: "#000F21",
+        "footer-fg": "#C5C5D6",
+        accent: "#BAC3FF",
+        "accent-hover": "#D0D6FF",
+        // Текст на залитому акценті.
+        "on-accent": "#00208D",
+        halo: "#7F8BD6",
+        ok: role("#005320", "#1F7A3E", "#7FFC97"),
+        warn: role("#332B1A", "#7A6A47", "#F2DFB3"),
+        err: { ...role("#3F1214", "#7F2A2E", "#FFB4AB"), line: "#FF8A80" },
+        info: role("#1A2A4D", "#3B4F85", "#B9C8FF"),
+        man: role("#56428A", "#7864B0", "#F2ECFF"),
+        neu: role("#1B2B40", "#444654", "#C5C5D6"),
       },
       borderRadius: { ctl: "8px", card: "12px" },
       fontFamily: {

@@ -37,13 +37,16 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
 
   return (
     <Card className="space-y-3.5">
-      <h2 className="text-h3">Індивідуальний навчальний план</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-h3">1. Ваш ІНП (PDF)</h2>
+        {file && <StatusChip view={fileStatusView(file.status)} />}
+      </div>
+      <p className="text-small text-muted">Файл індивідуального навчального плану із САЗ.</p>
 
       {file && (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-3 rounded-ctl border border-line bg-soft px-3.5 py-3">
           <Icon name="file" size={20} className="text-accent" />
-          <span className="font-semibold">{shownName ?? file.filename}</span>
-          <StatusChip view={fileStatusView(file.status)} />
+          <span className="min-w-0 break-words font-mono text-small">{shownName ?? file.filename}</span>
         </div>
       )}
 
@@ -68,7 +71,7 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
 
       {canUpload && (
         <form
-          className="flex flex-wrap items-center gap-4 rounded-card border border-dashed border-line-strong bg-soft p-5"
+          className="flex flex-wrap items-center gap-4 rounded-card border border-dashed border-line-strong bg-soft p-4"
           onSubmit={(e) => {
             e.preventDefault();
             if (selected) mutation.mutate(selected);

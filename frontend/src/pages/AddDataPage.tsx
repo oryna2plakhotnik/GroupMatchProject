@@ -22,19 +22,23 @@ export default function AddDataPage() {
   const ready = isInpReady(inpFile?.status);
 
   return (
-    <div className="space-y-7">
-      <div className="space-y-1.5">
-        <h1 className="text-h1">Додайте дані</h1>
-        <p className="text-body text-muted">Почніть з індивідуального навчального плану. Розклади додаються наступними.</p>
-      </div>
-
+    <div className="mx-auto max-w-[848px] space-y-6">
       <Stepper current={1} />
+
+      <div className="space-y-1.5">
+        <h1 className="text-h1">Додайте ІНП та файли розкладів</h1>
+        <p className="text-body text-muted">
+          Сервіс розпізнає ваші дисципліни та зіставить їх із розкладами факультетів. Персональні дані з ІНП не
+          зберігаються.
+        </p>
+      </div>
 
       {!inpFile && <PrivacyNote />}
 
-      <InpUpload file={inpFile} revision={meta.inputRevision} onChanged={refresh} />
-
-      <ScheduleUpload files={data.files} revision={meta.inputRevision} inpReady={ready} onChanged={refresh} />
+      <div className="grid items-start gap-5 md:grid-cols-2">
+        <InpUpload file={inpFile} revision={meta.inputRevision} onChanged={refresh} />
+        <ScheduleUpload files={data.files} revision={meta.inputRevision} inpReady={ready} onChanged={refresh} />
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-5">
         <p className="text-small text-muted">

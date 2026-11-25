@@ -24,16 +24,16 @@ export default function AnalysisPage() {
   if (!inpFile || !isInpReady(inpFile.status)) return <Navigate to="/add" replace />;
 
   return (
-    <div className="space-y-7">
-      <h1 className="text-[24px] leading-8 md:text-h1">Виконуємо аналіз</h1>
+    <div className="mx-auto max-w-[848px] space-y-6">
+      <h1 className="sr-only">Виконуємо аналіз</h1>
+
+      <Stepper current={3} />
 
       <Alert tone="warn" title="Заглушка">
         Аналіз ще не підключено: запуск нічого не обчислює. Нижче показано екран очікування за затвердженим дизайном.
       </Alert>
 
-      <Stepper current={3} />
-
-      <div className="mx-auto w-full max-w-[720px]">
+      <div className="mx-auto w-full max-w-[576px]">
         <AnalysisWaiting />
       </div>
 

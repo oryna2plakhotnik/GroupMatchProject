@@ -1,4 +1,3 @@
-import { Fragment } from "react";
 import Icon from "./Icon";
 
 export const STEPS = ["Додавання даних", "Перевірка даних", "Аналіз", "Оцінка", "Збереження звіту"] as const;
@@ -8,57 +7,52 @@ interface StepperProps {
   current: number;
 }
 
+type StepState = "done" | "cur" | "todo";
+
+const stateOf = (n: number, current: number): StepState => (n < current ? "done" : n === current ? "cur" : "todo");
+
 /**
- * Покроковий індикатор: на desktop — п'ять кіл зі з'єднувачами, на mobile — компактний «Крок N з 5».
- * Відповідність User Journey — у AGENTS.md §1: підписи скорочені, а «Крок N з 5» — лічильник етапів
- * інтерфейсу, не нумерація User Journey (крок 4 «Налаштування» поза MVP).
+ * Покроковий індикатор: на desktop — п'ять кіл із підписами в рамці, на mobile — поточний крок,
+ * лічильник «Крок N з 5» і п'ять смуг. Відповідність User Journey — у AGENTS.md §1: підписи скорочені,
+ * а «Крок N з 5» — лічильник етапів інтерфейсу, не нумерація User Journey (крок 4 «Налаштування» поза MVP).
+ * Стан передається не лише кольором: пройдений має позначку, а поточний — `aria-current` і жирний підпис.
  */
 export default function Stepper({ current }: StepperProps) {
   const name = STEPS[current - 1];
-  const next = STEPS[current];
 
   return (
     <>
-      <nav aria-label="Кроки роботи" className="hidden rounded-card border border-line bg-white px-6 py-4 md:block">
-        <ol className="flex items-center gap-4">
+      <nav aria-label="Кроки роботи" className="hidden rounded-card border border-line bg-card px-5 py-4 md:block">
+        <ol className="grid grid-cols-5 gap-2">
           {STEPS.map((label, i) => {
             const n = i + 1;
-            const state = n < current ? "done" : n === current ? "cur" : "todo";
+            const state = stateOf(n, current);
             const dot = {
-              done: "border-accent bg-accent text-white",
-              cur: "border-accent bg-white text-accent",
-              todo: "border-line-strong bg-white text-muted",
+              done: "border-transparent bg-ok-bg text-ok-fg",
+              cur: "border-transparent bg-accent text-on-accent",
+              todo: "border-line bg-soft text-muted",
             }[state];
             const text = {
               done: "font-medium text-ink",
-              cur: "font-semibold text-ink",
+              cur: "font-semibold text-accent",
               todo: "font-medium text-muted",
             }[state];
             return (
-              <Fragment key={label}>
-                <li
-                  aria-current={state === "cur" ? "step" : undefined}
-                  className="flex items-center gap-2.5 whitespace-nowrap text-[14px] leading-5"
+              <li
+                key={label}
+                aria-current={state === "cur" ? "step" : undefined}
+                className="flex min-w-0 items-center gap-2.5 whitespace-nowrap text-small"
+              >
+                <span
+                  className={`inline-grid h-6 w-6 shrink-0 place-items-center rounded-full border text-xs font-semibold leading-none ${dot}`}
                 >
-                  <span
-                    className={`inline-grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 text-[13px] font-semibold leading-none ${dot}`}
-                  >
-                    {state === "done" ? <Icon name="check" size={14} /> : n}
-                  </span>
-                  <span className={text}>
-                    {label}
-                    {state === "done" && <span className="sr-only"> (пройдено)</span>}
-                  </span>
-                </li>
-                {/* З'єднувачі однакової довжини: окремі гнучкі елементи між кроками, а не частина підпису. */}
-                {n < STEPS.length && (
-                  <li
-                    aria-hidden="true"
-                    role="presentation"
-                    className={`h-0.5 min-w-4 flex-1 ${n < current ? "bg-accent" : "bg-line"}`}
-                  />
-                )}
-              </Fragment>
+                  {state === "done" ? <Icon name="check" size={14} /> : n}
+                </span>
+                <span className={text}>
+                  {label}
+                  {state === "done" && <span className="sr-only"> (пройдено)</span>}
+                </span>
+              </li>
             );
           })}
         </ol>
@@ -67,19 +61,24 @@ export default function Stepper({ current }: StepperProps) {
       <div
         role="group"
         aria-label={`Крок ${current} з ${STEPS.length}: ${name}`}
-        className="flex flex-col gap-2.5 rounded-card border border-line bg-white px-4 py-3 md:hidden"
+        className="flex flex-col gap-3 rounded-card border border-line bg-card px-4 py-3 md:hidden"
       >
-        <div className="flex items-baseline justify-between gap-2 text-xs text-muted">
-          <span>
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2.5 text-[14px] font-semibold leading-5">
+            <span className="inline-grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-xs font-semibold leading-none text-on-accent">
+              {current}
+            </span>
+            {name}
+          </span>
+          <span className="text-small text-muted">
             Крок {current} з {STEPS.length}
           </span>
-          {next && <span>Далі: {next}</span>}
         </div>
-        <p className="text-[14px] font-semibold leading-5">{name}</p>
         <div className="flex gap-1" aria-hidden="true">
-          {STEPS.map((label, i) => (
-            <i key={label} className={`h-1 flex-1 rounded-sm ${i < current ? "bg-accent" : "bg-line"}`} />
-          ))}
+          {STEPS.map((label, i) => {
+            const bar = { done: "bg-ok-fg", cur: "bg-accent", todo: "bg-soft" }[stateOf(i + 1, current)];
+            return <i key={label} className={`h-1 flex-1 rounded-sm ${bar}`} />;
+          })}
         </div>
       </div>
     </>
