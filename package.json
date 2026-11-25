@@ -18,6 +18,7 @@
     "typecheck": "npm run typecheck -w frontend",
     "build": "npm run build -w frontend",
     "lint": "npm run lint -w frontend",
-    "check": "bash scripts/check.sh"
+    "check": "bash scripts/check.sh",
+    "smoke:deploy": "bash scripts/smoke-deploy.sh"
   }
 }
