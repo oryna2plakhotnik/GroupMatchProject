@@ -67,6 +67,16 @@ for path in / /add /check /analysis; do
   if [ "$STATUS" = 200 ] && grep -q 'id="root"' "$WORK/body"; then ok "GET $path → 200, index.html"; else fail "GET $path → HTTP $STATUS (очікувався index.html)"; fi
 done
 
+step "frontend: збірка вшила адресу API (VITE_API_URL у Vercel)"
+req "$REQUEST_TIMEOUT" GET "$WEB_URL/"
+bundle="$(grep -o '/assets/[^"]*\.js' "$WORK/body" | head -1 || true)"
+if [ -z "$bundle" ]; then
+  fail "у index.html не знайдено JS-бандл"
+else
+  req "$REQUEST_TIMEOUT" GET "$WEB_URL$bundle"
+  if [ "$STATUS" = 200 ] && grep -qF "$API_URL" "$WORK/body"; then ok "бандл містить адресу API"; else fail "бандл $bundle не містить адреси API: перевірте VITE_API_URL у Vercel і зробіть redeploy"; fi
+fi
+
 step "CORS: preflight від адреси frontend"
 req "$REQUEST_TIMEOUT" OPTIONS "$API_URL/api/v1/sessions" \
   -H "Origin: $WEB_URL" -H "Access-Control-Request-Method: POST" \
@@ -78,25 +88,29 @@ case "$allow_headers" in *x-session-id*if-match*|*if-match*x-session-id*) ok "д
 
 step "сесія: створення (POST /sessions)"
 SESSION_ID=""; REVISION=""
+SESSION_HEADER_FILE="$WORK/session-header"
 req "$REQUEST_TIMEOUT" POST "$API_URL/api/v1/sessions" -H "Origin: $WEB_URL" -H "Content-Type: application/json" -d '{"semester":"AUTUMN"}'
 if [ "$STATUS" = 201 ]; then
   SESSION_ID="$(json 'd["data"]["sessionId"]')"
   REVISION="$(json 'd["meta"]["inputRevision"]')"
 fi
 if [ -n "$SESSION_ID" ] && [ -n "$REVISION" ]; then ok "POST /sessions → 201 (сесію створено, секрет не виводиться)"; else fail "POST /sessions → HTTP $STATUS"; fi
+if [ "$(header access-control-allow-origin)" = "$WEB_URL" ]; then ok "відповідь POST /sessions має Allow-Origin = WEB_URL"; else fail "відповідь POST /sessions без Access-Control-Allow-Origin = WEB_URL"; fi
 case "$(header access-control-expose-headers | tr 'A-Z' 'a-z')" in *etag*) ok "CORS відкриває ETag" ;; *) fail "відповідь не відкриває ETag (Access-Control-Expose-Headers)" ;; esac
 
 if [ -n "$SESSION_ID" ] && [ -n "$REVISION" ]; then
+  # Секрет сесії передається заголовком із файлу (`-H @файл`, curl ≥ 7.55), а не аргументом: так він не видимий у `ps`.
+  printf 'X-Session-ID: %s\n' "$SESSION_ID" >"$SESSION_HEADER_FILE"
   step "завантаження еталонного ІНП (POST /files, знеособлена фікстура)"
   CLIENT_FILE_ID="$("$PY" -I -c 'import uuid; print(uuid.uuid4())')"
   req "$REQUEST_TIMEOUT" POST "$API_URL/api/v1/files" -H "Origin: $WEB_URL" \
-    -H "X-Session-ID: $SESSION_ID" -H "If-Match: \"input-$REVISION\"" \
+    -H "@$SESSION_HEADER_FILE" -H "If-Match: \"input-$REVISION\"" \
     -F "manifest=[{\"clientFileId\":\"$CLIENT_FILE_ID\",\"sourceType\":\"INP\"}]" \
     -F "file_$CLIENT_FILE_ID=@$FIXTURE;type=application/pdf"
   if [ "$STATUS" = 200 ]; then ok "POST /files → 200"; else fail "POST /files → HTTP $STATUS"; fi
 
   step "GET /input"
-  req "$REQUEST_TIMEOUT" GET "$API_URL/api/v1/input" -H "Origin: $WEB_URL" -H "X-Session-ID: $SESSION_ID"
+  req "$REQUEST_TIMEOUT" GET "$API_URL/api/v1/input" -H "Origin: $WEB_URL" -H "@$SESSION_HEADER_FILE"
   inp_status="$(json 'next((f["status"] for f in d["data"]["files"] if f["sourceType"]=="INP"), "")')"
   disciplines="$(json 'len(d["data"]["disciplines"])')"
   if [ "$STATUS" = 200 ] && { [ "$inp_status" = PROCESSED ] || [ "$inp_status" = PROCESSED_WITH_WARNINGS ]; } && [ "${disciplines:-0}" -gt 0 ] 2>/dev/null; then

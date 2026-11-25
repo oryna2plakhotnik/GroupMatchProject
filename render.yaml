@@ -9,7 +9,7 @@ services:
     runtime: python
     plan: free
     rootDir: backend
-    # Версія Python — як у CI (.github/workflows/ci.yml). Render вимагає повну версію; перевірте
+    # Мінор Python — як у CI (3.12, .github/workflows/ci.yml). Render вимагає повну версію; перевірте
     # фактичне значення PYTHON_VERSION у дашборді перед підключенням Blueprint.
     envVars:
       - key: PYTHON_VERSION
