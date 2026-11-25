@@ -40,40 +40,45 @@ interface Props {
 }
 
 /**
- * Рядок заняття (як у макеті): тип, день і час — одним рядком, нижче тижні, викладач і мітки, ще нижче джерело.
- * Однакова розмітка на desktop і mobile: сітка з фіксованими колонками не вміщала тижні й викладача в картці зі вужчою колонкою.
+ * Рядок заняття: тип, день і час, аудиторія, тижні, викладач, мітки та джерело — в один рядок, що переноситься
+ * лише коли не вміщується (на вузькому екрані). Група — один блок на всю ширину, а не колонка: так заняття
+ * не розпадається на кілька рядків.
  */
 function LessonLine({ lesson, files }: { lesson: LessonDTO; files: FileDTO[] }) {
   const unplaced = lesson.calendarPlacement.status === "UNPLACED";
   const sources = lessonSources(lesson.provenance, files);
   const weeks = formatWeeks(lesson.weeks);
   return (
-    <li className="space-y-0.5 py-1.5 text-[14px] leading-5">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+    <li className="py-1.5 text-[14px] leading-5">
+      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
         <span className="font-semibold">{LESSON_TYPE_LABELS[lesson.type ?? ""] ?? "Тип не визначено"}</span>
         <span className="font-mono text-[13px]">
           {lesson.day ? DAY_SHORT_LABELS[lesson.day] : "день не вказано"} {lesson.startTime ?? "?"}–
           {lesson.endTime ?? "?"}
         </span>
-        {lesson.room && <span className="text-muted">ауд. {lesson.room}</span>}
-      </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted">
-        <span>{lesson.weeks && lesson.weeks.length > 0 ? `тижні ${weeks}` : weeks}</span>
-        {lesson.teacher && <span>{lesson.teacher}</span>}
+        {lesson.room && <span className="text-[13px] text-muted">ауд. {lesson.room}</span>}
+        <span className="text-[13px] text-muted">{lesson.weeks && lesson.weeks.length > 0 ? `тижні ${weeks}` : weeks}</span>
+        {lesson.teacher && <span className="text-[13px] text-muted">{lesson.teacher}</span>}
         {lesson.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
         {unplaced && (
           <Chip tone="warn" icon="alert">
             Не розміщено
           </Chip>
         )}
+        {sources.length > 0 && (
+          // Іконка файлу замість слова «Джерело:», щоб рядок вміщувався; підпис лишається для читачів екрана.
+          <span className="inline-flex items-center gap-1 text-[13px] text-muted">
+            <Icon name="file" size={14} />
+            <span className="sr-only">Джерело: </span>
+            {sources.join(", ")}
+          </span>
+        )}
+        {unplaced && (
+          <span className="text-[13px] text-muted">
+            у календарі не показується: {unplacedReasonLabels(lesson.calendarPlacement.reasons).join("; ")}
+          </span>
+        )}
       </div>
-      {(sources.length > 0 || unplaced) && (
-        <p className="text-small text-muted">
-          {sources.length > 0 && `Джерело: ${sources.join(", ")}`}
-          {sources.length > 0 && unplaced && " · "}
-          {unplaced && `у календарі не показується: ${unplacedReasonLabels(lesson.calendarPlacement.reasons).join("; ")}`}
-        </p>
-      )}
     </li>
   );
 }
@@ -147,7 +152,7 @@ export default function DisciplineCard({
         )}
 
         {groups.length > 0 ? (
-          <ul className="grid gap-2.5 lg:grid-cols-2">
+          <ul className="space-y-2.5">
             {groups.map((g) => {
               // Спільні лекції прив'язані до кожної групи в даних, але показані один раз над групами.
               const own = g.lessonIds
