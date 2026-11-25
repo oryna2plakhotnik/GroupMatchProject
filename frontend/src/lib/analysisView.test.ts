@@ -1,0 +1,221 @@
+import { describe, expect, it } from "vitest";
+import {
+  INPUT_REVISION,
+  compatible,
+  compatibleCatalog,
+  failedInternal,
+  failedInterrupted,
+  inputFor,
+  noSolution,
+  notCalculated,
+  partial,
+  running,
+  timedOut,
+  timedOutSetFound,
+} from "../dev/fixtures/analysis";
+import type { AnalysisDTO } from "../api";
+import { exportAvailability, formatChange, formatCondition, overallStatus, resultValidity, runErrorView, toCalendarSource } from "./analysisView";
+
+// Правила — `docs/epics/05-results-calendar.md` §6.1, §6.3, §6.4; `api.md` §14; `overview.md` §5.1.
+
+const REV = INPUT_REVISION;
+
+describe("resultValidity (§6.3)", () => {
+  it("NONE, якщо запису ще немає", () => {
+    expect(resultValidity(null, REV)).toBe("NONE");
+  });
+
+  it("VALID для COMPLETED, TIMED_OUT і FAILED поточної редакції", () => {
+    for (const a of [compatible, noSolution, partial, timedOut, failedInterrupted, failedInternal]) {
+      expect(resultValidity(a, REV)).toBe("VALID");
+    }
+  });
+
+  it("STALE за невідповідності ревізії, навіть для COMPLETED", () => {
+    expect(resultValidity(compatible, REV + 1)).toBe("STALE");
+    expect(resultValidity(timedOut, REV - 1)).toBe("STALE");
+  });
+
+  it("NOT_CALCULATED — окремий нормальний стан", () => {
+    expect(resultValidity(notCalculated, REV)).toBe("NOT_CALCULATED");
+  });
+
+  it("RUNNING поточної редакції — окремий стан, а іншої редакції — STALE", () => {
+    expect(resultValidity(running, REV)).toBe("RUNNING");
+    expect(resultValidity(running, REV + 1)).toBe("STALE");
+  });
+});
+
+describe("overallStatus (§6.4, §6.10)", () => {
+  it("COMPLETED, FULL, сумісний вибір", () => {
+    expect(overallStatus(compatible)).toMatchObject({ kind: "COMPATIBLE", title: "Сумісний вибір знайдено", tone: "ok" });
+  });
+
+  it("COMPLETED, FULL, немає рішення: не червоний", () => {
+    const s = overallStatus(noSolution);
+    expect(s).toMatchObject({ kind: "NO_SOLUTION", title: "Сумісного рішення немає" });
+    expect(s.tone).not.toBe("err");
+    expect(s.description).toBe("За поточних даних немає повної комбінації без накладок");
+  });
+
+  it("COMPLETED, PARTIAL — «Частковий аналіз»", () => {
+    expect(overallStatus(partial)).toMatchObject({ kind: "PARTIAL", title: "Частковий аналіз" });
+  });
+
+  it("PARTIAL + NO_COMPATIBLE_SOLUTION не називається «Сумісного рішення немає»", () => {
+    const noSolutionPartial: AnalysisDTO = { ...partial, outcome: "NO_COMPATIBLE_SOLUTION" };
+    const s = overallStatus(noSolutionPartial);
+    expect(s.kind).toBe("PARTIAL");
+    expect(s.title).toBe("Частковий аналіз");
+    expect(s.title).not.toBe("Сумісного рішення немає");
+    expect(s.tone).toBe("warn");
+    expect(s.description).toBe(
+      "У перевіреній частині спільного сумісного варіанта немає. Це не доводить відсутності рішення для всього ІНП.",
+    );
+  });
+
+  it("TIMED_OUT — warn, не err; таймаут не доводить відсутності рішення", () => {
+    const s = overallStatus(timedOut);
+    expect(s).toMatchObject({ kind: "TIMED_OUT", title: "Не вдалося завершити аналіз", tone: "warn" });
+    expect(s.description).toContain("не доводить відсутності рішення");
+  });
+
+  it("TIMED_OUT із доведеним набором повідомляє про нього окремо", () => {
+    const s = overallStatus(timedOutSetFound);
+    expect(s.kind).toBe("TIMED_OUT_SET_FOUND");
+    expect(s.description).toContain("Сумісний набір існує, категоризацію не завершено");
+  });
+
+  it("FAILED — єдиний стан із тоном err; повідомлення — з error.message", () => {
+    for (const a of [failedInterrupted, failedInternal]) {
+      const s = overallStatus(a);
+      expect(s).toMatchObject({ kind: "FAILED", title: "Не вдалося виконати аналіз", tone: "err" });
+      expect(s.description).toBe(a.error?.message);
+    }
+    for (const a of [compatible, noSolution, partial, timedOut, running, notCalculated]) {
+      expect(overallStatus(a).tone).not.toBe("err");
+    }
+  });
+
+  it("RUNNING і NOT_CALCULATED", () => {
+    expect(overallStatus(running)).toMatchObject({ kind: "RUNNING", title: "Аналіз уже виконується", tone: "neu" });
+    expect(overallStatus(notCalculated).kind).toBe("NOT_CALCULATED");
+  });
+});
+
+describe("toCalendarSource (overview.md §5.1)", () => {
+  const input = inputFor(compatibleCatalog);
+
+  it("для чинного COMPLETED бере каталог і перетини результату", () => {
+    const src = toCalendarSource(input, compatible, REV);
+    expect(src.kind).toBe("ANALYSIS");
+    expect(src.lessons).toBe(compatible.details?.catalog.lessons);
+    expect(src.overlaps).toBe(compatible.details?.calendarOverlaps);
+    expect(src.overlapOverviewComplete).toBe(true);
+  });
+
+  it("за TIMED_OUT бере InputDTO без позначок перетинів", () => {
+    const src = toCalendarSource(input, timedOutSetFound, REV);
+    expect(src.kind).toBe("INPUT");
+    expect(src.lessons).toBe(input.lessons);
+    expect(src.overlaps).toBeNull();
+  });
+
+  it("за застарілої редакції каталоги й позначки не змішуються", () => {
+    const src = toCalendarSource(input, compatible, REV + 1);
+    expect(src.kind).toBe("INPUT");
+    expect(src.overlaps).toBeNull();
+    expect(src.lessons).toBe(input.lessons);
+  });
+
+  it("без результату, за RUNNING, NOT_CALCULATED і FAILED — лише InputDTO", () => {
+    for (const a of [null, running, notCalculated, failedInternal]) {
+      const src = toCalendarSource(input, a, REV);
+      expect(src.kind).toBe("INPUT");
+      expect(src.overlaps).toBeNull();
+    }
+  });
+});
+
+describe("exportAvailability (api.md §14)", () => {
+  it("доступний для завершеного чинного результату: повного, без рішення й часткового", () => {
+    for (const a of [compatible, noSolution, partial]) {
+      expect(exportAvailability(a, REV)).toEqual({ available: true });
+    }
+  });
+
+  it("недоступний без результату, за застарілої редакції й незавершених станів", () => {
+    expect(exportAvailability(null, REV)).toEqual({ available: false, reason: "NO_RESULT" });
+    expect(exportAvailability(compatible, REV + 1)).toEqual({ available: false, reason: "OUTDATED" });
+    for (const a of [timedOut, timedOutSetFound, failedInternal, running, notCalculated]) {
+      expect(exportAvailability(a, REV)).toMatchObject({ available: false, reason: "NOT_COMPLETED" });
+    }
+  });
+
+  it("недоступний, якщо категоризацію або огляд перетинів не завершено", () => {
+    const unclassified: AnalysisDTO = { ...compatible, classificationComplete: false };
+    expect(exportAvailability(unclassified, REV)).toEqual({ available: false, reason: "CLASSIFICATION_INCOMPLETE" });
+    const noOverview: AnalysisDTO = {
+      ...compatible,
+      details: compatible.details && { ...compatible.details, overlapOverviewComplete: false },
+    };
+    expect(exportAvailability(noOverview, REV)).toEqual({ available: false, reason: "OVERLAP_OVERVIEW_INCOMPLETE" });
+  });
+});
+
+describe("runErrorView (§6.1)", () => {
+  it("PLAN_LIST_NOT_CONFIRMED лишає на /check", () => {
+    expect(runErrorView({ status: 409, code: "PLAN_LIST_NOT_CONFIRMED" }).action).toBe("STAY");
+  });
+
+  it("INPUT_NOT_READY показує перелік issues", () => {
+    expect(runErrorView({ status: 409, code: "INPUT_NOT_READY" }).action).toBe("SHOW_ISSUES");
+  });
+
+  it("INPUT_INCOMPLETE пропонує частковий аналіз", () => {
+    expect(runErrorView({ status: 409, code: "INPUT_INCOMPLETE" }).action).toBe("OFFER_PARTIAL");
+  });
+
+  it("ANALYSIS_IN_PROGRESS не запускає повторно, а пропонує перевірити стан", () => {
+    expect(runErrorView({ status: 409, code: "ANALYSIS_IN_PROGRESS" })).toMatchObject({
+      action: "CHECK_STATE",
+      message: "Аналіз уже виконується",
+    });
+  });
+
+  it("зміна входу — перечитати GET /input без автоповтору", () => {
+    expect(runErrorView({ status: 409, code: "INPUT_CHANGED_DURING_ANALYSIS" }).action).toBe("REFETCH_INPUT");
+    expect(runErrorView({ status: 412, code: "INPUT_REVISION_MISMATCH" }).action).toBe("REFETCH_INPUT");
+  });
+
+  it("500 INTERNAL_ERROR, інші 5xx і мережева помилка — уточнити стан через GET /analysis", () => {
+    expect(runErrorView({ status: 500, code: "INTERNAL_ERROR" }).action).toBe("FETCH_ANALYSIS");
+    expect(runErrorView({ status: 502 }).action).toBe("FETCH_ANALYSIS");
+    expect(runErrorView({ status: 503, code: "SERVICE_UNAVAILABLE" }).action).toBe("FETCH_ANALYSIS");
+    expect(runErrorView({ code: "NETWORK_ERROR" }).action).toBe("FETCH_ANALYSIS");
+  });
+
+  it("невідомий код 4xx показується повідомленням і не повторюється", () => {
+    expect(runErrorView({ status: 400, code: "SOMETHING_NEW" }).action).toBe("SHOW_MESSAGE");
+  });
+
+  it("кожна дія має непорожній текст", () => {
+    for (const code of ["PLAN_LIST_NOT_CONFIRMED", "INPUT_NOT_READY", "INPUT_INCOMPLETE", "INPUT_REVISION_MISMATCH", "NETWORK_ERROR"]) {
+      expect(runErrorView({ code }).message.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("формат змін і умов пакета (§6.5)", () => {
+  const { disciplines, groups } = compatibleCatalog;
+
+  it("«Дисципліна: група → група»", () => {
+    const [change] = compatible.details?.linkedPackages[0].changes ?? [];
+    expect(formatChange(change, { disciplines, groups })).toBe("Дисципліна А: А1 → А2");
+  });
+
+  it("умова — «Дисципліна: група»", () => {
+    const [condition] = compatible.details?.linkedPackages[0].conditions ?? [];
+    expect(formatCondition(condition, { disciplines, groups })).toBe("Дисципліна Г: Г1");
+  });
+});
