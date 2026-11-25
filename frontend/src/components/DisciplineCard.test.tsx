@@ -172,4 +172,29 @@ describe("DisciplineCard: зіставлення з розкладом", () => {
     expect(html).toContain("Додано вручну");
     expect(html).not.toContain("Розклад 1.xlsx");
   });
+
+  it("спільна лекція показується один раз, а в групах — лише практичні", () => {
+    const placeable = { status: "PLACEABLE", reasons: [] } as LessonDTO["calendarPlacement"];
+    const lecture = lesson("l2", placeable, { type: "LECTURE", groupIds: [], day: 1 });
+    const g1 = { ...group, id: "g1", name: "1", lessonIds: ["l1", "l2"] } as GroupDTO;
+    const g2 = { ...group, id: "g2", name: "2", lessonIds: ["l3", "l2"] } as GroupDTO;
+    const html = render({
+      status: "CONFIRMED",
+      candidates: [],
+      groups: [g1, g2],
+      lessons: [lesson("l1", placeable), lesson("l3", placeable, { groupIds: ["g2"] }), lecture],
+    });
+    expect(html.split("Лекція (спільна)").length - 1).toBe(1);
+    expect(html.split("Практичне").length - 1).toBe(2);
+    expect(html.indexOf("Лекція (спільна)")).toBeLessThan(html.indexOf("Група 1"));
+  });
+
+  it("група лише зі спільною лекцією: практичних занять немає — попередження лишається", () => {
+    const placeable = { status: "PLACEABLE", reasons: [] } as LessonDTO["calendarPlacement"];
+    const lecture = lesson("l2", placeable, { type: "LECTURE", groupIds: [], day: 1 });
+    const g1 = { ...group, lessonIds: ["l2"] } as GroupDTO;
+    const html = render({ status: "CONFIRMED", candidates: [], groups: [g1], lessons: [lecture] });
+    expect(html).toContain("Занять немає");
+    expect(html.split("Лекція (спільна)").length - 1).toBe(1);
+  });
 });

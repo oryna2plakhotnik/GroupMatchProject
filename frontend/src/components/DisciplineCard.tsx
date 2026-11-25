@@ -129,7 +129,10 @@ export default function DisciplineCard({
       {groups.length > 0 ? (
         <ul className="space-y-2.5">
           {groups.map((g) => {
-            const own = g.lessonIds.map((id) => lessonById.get(id)).filter((l): l is LessonDTO => Boolean(l));
+            // Спільні лекції прив'язані до кожної групи в даних, але показані один раз над групами.
+            const own = g.lessonIds
+              .map((id) => lessonById.get(id))
+              .filter((l): l is LessonDTO => Boolean(l) && l?.type !== "LECTURE");
             return (
               <li key={g.id} className="rounded-ctl border border-line bg-soft px-4 py-3">
                 <div className="flex flex-wrap items-center gap-2.5">
