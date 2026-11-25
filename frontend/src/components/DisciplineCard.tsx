@@ -158,9 +158,10 @@ export default function DisciplineCard({
         )}
 
         {lectures.length > 0 && (
-          <div>
+          // Спільна лекція — окремий блок того ж вигляду, що й групи (макет).
+          <div className="rounded-ctl bg-soft px-4 py-3">
             <p className="text-small text-muted">Спільні лекції (обов’язкові для всіх груп)</p>
-            <ul>
+            <ul className="mt-1">
               {lectures.map((l) => (
                 <LessonLine key={l.id} lesson={l} files={files} />
               ))}
@@ -176,7 +177,7 @@ export default function DisciplineCard({
                 .map((id) => lessonById.get(id))
                 .filter((l): l is LessonDTO => Boolean(l) && l?.type !== "LECTURE");
               return (
-                <li key={g.id} className="rounded-ctl border border-line bg-soft px-4 py-3">
+                <li key={g.id} className="rounded-ctl bg-soft px-4 py-3">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <span className="text-[14px] font-semibold leading-5">Група {g.name}</span>
                     <StatusChip view={groupStatusView(g.status)} />

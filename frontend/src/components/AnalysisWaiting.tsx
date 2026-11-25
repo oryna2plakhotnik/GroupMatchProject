@@ -23,7 +23,7 @@ export default function AnalysisWaiting() {
           <i className="absolute inset-y-0 left-0 w-[38%] animate-gm-slide rounded-full bg-accent motion-reduce:hidden" />
         </div>
 
-        <div className="space-y-2.5 border-t border-line pt-5">
+        <div className="space-y-2.5">
           <p className="text-small font-semibold">Що відбуватиметься після підключення</p>
           <ul className="space-y-1.5">
             {PLANNED_STEPS.map((step) => (
