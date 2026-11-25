@@ -11,6 +11,10 @@ export type DisciplineDTO = Schemas["DisciplineDTO"];
 export type GroupDTO = Schemas["GroupDTO"];
 export type LessonDTO = Schemas["LessonDTO"];
 export type LessonCreateIn = Schemas["LessonCreateIn"];
+export type ProvenanceDTO = Schemas["ProvenanceDTO"];
+export type ScheduleCourseDTO = Schemas["ScheduleCourseDTO"];
+export type MappingCandidateDTO = Schemas["MappingCandidateDTO"];
+export type UnresolvedRecordDTO = Schemas["UnresolvedRecordDTO"];
 export type ErrorObject = Schemas["ErrorObject"];
 export type Meta = Schemas["Meta"];
 export type Semester = PeriodDTO["semester"];
@@ -119,6 +123,13 @@ export const api = {
     form.append("acceptDependentChangesLoss", "false");
     return request<Envelope<Schemas["FileReplacedDTO"]>>(`/files/${fileId}`, { method: "PUT", form, revision });
   },
+  /** Підтвердження зіставлення дисципліни з курсами розкладу (api.md §6): кандидат лише пропонує, студент підтверджує. */
+  confirmMapping: (disciplineId: string, courseRecordIds: string[], revision: number) =>
+    request<Envelope<Schemas["MutationDTO"]>>(`/disciplines/${disciplineId}/mapping`, {
+      method: "PUT",
+      body: { courseRecordIds },
+      revision,
+    }),
   addGroup: (disciplineId: string, name: string, revision: number) =>
     request<Envelope<Schemas["GroupCreatedDTO"]>>(`/disciplines/${disciplineId}/groups`, {
       method: "POST",
