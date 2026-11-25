@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api, type FileDTO } from "../api";
 import { fileStatusView } from "../lib/status";
 import Alert from "../ui/Alert";
@@ -24,6 +24,8 @@ const PICKER_FOCUS =
  */
 export default function InpUpload({ file, revision, onChanged }: Props) {
   const [shownName, setShownName] = useState<string | null>(null);
+  // Вибір, зроблений під час триваючої обробки, відкидається: кажемо про це, а не мовчимо.
+  const [ignored, setIgnored] = useState(false);
 
   const mutation = useMutation({
     mutationFn: async (chosen: File): Promise<void> => {
@@ -36,6 +38,10 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
     },
     onError: onChanged,
   });
+
+  useEffect(() => {
+    if (!mutation.isPending) setIgnored(false);
+  }, [mutation.isPending]);
 
   const canUpload = !file || file.status === "FAILED";
 
@@ -54,7 +60,9 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
           // Поле скидається без перемонтування й без `disabled`: фокус лишається на кнопці (WCAG 2.4.3),
           // а той самий файл можна вибрати знову (повтор після помилки). Ім'я поля — видимий текст кнопки (WCAG 2.5.3).
           e.target.value = "";
-          if (chosen && !mutation.isPending) mutation.mutate(chosen);
+          if (!chosen) return;
+          if (mutation.isPending) setIgnored(true);
+          else mutation.mutate(chosen);
         }}
       />
     </label>
@@ -107,6 +115,14 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
           </p>
         </div>
       )}
+      {/* Порожня область стану не повинна додавати проміжок у колонці картки. */}
+      <div role="status" className={ignored ? "" : "!mt-0"}>
+        {ignored && (
+          <p className="text-small text-muted">
+            Зачекайте, поки завершиться обробка: файл не додано, виберіть його ще раз.
+          </p>
+        )}
+      </div>
       <ErrorNote error={mutation.error} />
     </Card>
   );

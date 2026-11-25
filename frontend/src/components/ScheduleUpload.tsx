@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type FileDTO } from "../api";
 import {
@@ -47,6 +47,8 @@ interface Props {
 export default function ScheduleUpload({ files, revision, inpReady, onChanged }: Props) {
   const schedules = files.filter((f) => f.sourceType === "SCHEDULE");
   const [limitMessage, setLimitMessage] = useState<string | null>(null);
+  // Вибір, зроблений під час триваючої обробки, відкидається: кажемо про це, а не мовчимо.
+  const [ignored, setIgnored] = useState(false);
   const [names, setNames] = useState<Record<string, string>>({});
   const [results, setResults] = useState<UploadResultLine[]>([]);
   // Одночасно — один запит, що змінює вхід: інакше другий отримає 412 (повторне рев'ю PR #152, дрібні 3–4).
@@ -65,6 +67,11 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
     onSettled: onChanged,
   });
 
+  const busy = upload.isPending || replacing;
+  useEffect(() => {
+    if (!busy) setIgnored(false);
+  }, [busy]);
+
   const nameUnknown = schedules.some((f) => !names[f.id]);
   // Після успішної заміни підказки останнього результату («замініть його…») вже неактуальні.
   const onReplaced = (fileId: string, name: string) => {
@@ -82,7 +89,10 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
           </Chip>
         )}
       </div>
-      <p className="text-small text-muted">Файли XLSX або DOCX (можна кілька одночасно).</p>
+      <p id="schedule-upload-hint" className="text-small text-muted">
+        XLSX (можна кілька одночасно). DOCX поки не підтримується: такий файл буде відхилено з поясненням. За раз — не
+        більше {MAX_FILES_PER_REQUEST} файлів.
+      </p>
 
       <label
         className={`${buttonClass({ variant: "tonal", block: true })} h-11 ${
@@ -102,7 +112,11 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
             // Поле скидається без перемонтування й без `disabled`: фокус лишається на кнопці (WCAG 2.4.3),
             // а ті самі файли можна вибрати знову. Ім'я поля — видимий текст кнопки (WCAG 2.5.3).
             e.target.value = "";
-            if (chosen.length === 0 || upload.isPending || replacing) return;
+            if (chosen.length === 0) return;
+            if (upload.isPending || replacing) {
+              setIgnored(true);
+              return;
+            }
             // Вибір одразу запускає завантаження; завелику кількість файлів перевіряємо тут, до відправки.
             const message = tooManyFilesMessage(chosen.length);
             setLimitMessage(message);
@@ -110,13 +124,15 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
           }}
         />
       </label>
-      <p id="schedule-upload-hint" className="text-small text-muted">
-        DOCX поки не підтримується: такий файл буде відхилено з поясненням. За раз можна додати не більше{" "}
-        {MAX_FILES_PER_REQUEST} файлів.
-      </p>
       <div role="status" id="schedule-upload-limit">
         {limitMessage && <Alert tone="warn">{limitMessage}</Alert>}
-        {replacing && <p className="text-small text-muted">Зачекайте, поки завершиться заміна файлу.</p>}
+        {ignored && (upload.isPending || replacing) ? (
+          <p className="text-small text-muted">
+            Зачекайте, поки завершиться обробка: вибрані файли не додано, виберіть їх ще раз.
+          </p>
+        ) : (
+          replacing && <p className="text-small text-muted">Зачекайте, поки завершиться заміна файлу.</p>
+        )}
       </div>
       <div role="status">
         {results.length > 0 && (
