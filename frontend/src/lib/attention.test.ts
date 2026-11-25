@@ -28,4 +28,9 @@ describe("needsAttention", () => {
     expect(needsAttention(discipline({}), [{ disciplineId: "d1" }])).toBe(true);
     expect(needsAttention(discipline({}), [{ disciplineId: "d2" }, { disciplineId: null }])).toBe(false);
   });
+
+  it("нерозміщений запис розкладу цієї дисципліни потребує дій, навіть без згадки в issues; запис без дисципліни — ні", () => {
+    expect(needsAttention(discipline({}), [], [{ disciplineId: "d1" }])).toBe(true);
+    expect(needsAttention(discipline({}), [], [{ disciplineId: "d2" }, { disciplineId: null }])).toBe(false);
+  });
 });

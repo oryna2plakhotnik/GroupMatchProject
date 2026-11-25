@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import DisciplineCard from "../components/DisciplineCard";
 import ErrorNote from "../components/ErrorNote";
@@ -26,6 +26,9 @@ export default function CheckPage() {
   const { sessionId, input, refresh } = useInput();
   // Вибір студента; доки його немає, показуємо «Потребують дій», якщо такі є, інакше всі.
   const [filterChoice, setFilterChoice] = useState<Filter | null>(null);
+  // Початковий режим фіксується за першим відображенням: інакше після виправлення останньої дисципліни, що потребувала
+  // дій, режим сам перемкнувся б на «Усі», а ключі карток змінились і всі вони перемонтувались (втрата стану форм).
+  const initialFilter = useRef<Filter | null>(null);
 
   if (!sessionId) return <Navigate to="/" replace />;
   if (input.isPending) return <p className="text-muted">Завантажуємо дані…</p>;
@@ -41,8 +44,11 @@ export default function CheckPage() {
   // Записи розкладу, які не вдалося віднести до жодної дисципліни, не належать жодній картці.
   const orphanRecords = data.unresolvedRecords.filter((r) => r.disciplineId === null);
 
-  const attentionIds = new Set(data.disciplines.filter((d) => needsAttention(d, data.issues)).map((d) => d.id));
-  const filter: Filter = filterChoice ?? (attentionIds.size > 0 ? "attention" : "all");
+  const attentionIds = new Set(
+    data.disciplines.filter((d) => needsAttention(d, data.issues, data.unresolvedRecords)).map((d) => d.id),
+  );
+  if (initialFilter.current === null) initialFilter.current = attentionIds.size > 0 ? "attention" : "all";
+  const filter: Filter = filterChoice ?? initialFilter.current;
   // У режимі «Потребують дій» такі дисципліни йдуть першими й розгорнуті, решта згорнута (не прихована).
   const shownDisciplines =
     filter === "attention"

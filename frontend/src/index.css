@@ -20,8 +20,9 @@
   .gm-choice:focus-visible {
     @apply outline outline-2 outline-offset-2 outline-accent;
   }
+  /* Рамка вибраного стану світла: заливка primary на фоні `soft` дає лише 2.8:1 (WCAG 1.4.11 — від 3:1). */
   .gm-choice:checked {
-    @apply border-primary bg-primary;
+    @apply border-accent bg-primary;
   }
   .gm-choice[type="checkbox"] {
     @apply rounded;
@@ -36,5 +37,18 @@
   .gm-choice[type="radio"]:checked {
     background-size: 8px;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Ccircle cx='4' cy='4' r='4' fill='%23F2F4FF'/%3E%3C/svg%3E");
+  }
+
+  /* Режим високого контрасту (Windows): браузер скидає фон і зображення, тож вибраний стан задаємо системними кольорами. */
+  @media (forced-colors: active) {
+    .gm-choice {
+      forced-color-adjust: none;
+      border-color: ButtonText;
+      background-color: Canvas;
+    }
+    .gm-choice:checked {
+      border-color: Highlight;
+      background-color: Highlight;
+    }
   }
 }
