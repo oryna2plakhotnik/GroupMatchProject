@@ -87,37 +87,6 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
       </div>
       <p className="text-small text-muted">Файли XLSX або DOCX (можна кілька одночасно).</p>
 
-      <div role="status">
-        {results.length > 0 && (
-          <Alert tone="info" title="Результат завантаження">
-            <ul className="mt-1 space-y-1">
-              {results.map((r) => (
-                <li key={r.key}>{r.text}</li>
-              ))}
-            </ul>
-          </Alert>
-        )}
-      </div>
-
-      {schedules.length > 0 && (
-        <ul className="space-y-3">
-          {schedules.map((file) => (
-            <ScheduleRow
-              key={file.id}
-              file={file}
-              name={names[file.id]}
-              revision={revision}
-              inpReady={inpReady}
-              busy={upload.isPending || replacing}
-              onBusyChange={setReplacing}
-              onReplaced={onReplaced}
-              onChanged={onChanged}
-            />
-          ))}
-        </ul>
-      )}
-      {nameUnknown && <p className="text-small text-muted">{FILE_NAME_NOT_STORED_NOTE}</p>}
-
       <label
         className={`${buttonClass({ variant: "tonal", block: true })} h-11 ${
           upload.isPending || replacing ? "pointer-events-none opacity-60" : "cursor-pointer"
@@ -149,6 +118,37 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
         {limitMessage && <Alert tone="warn">{limitMessage}</Alert>}
         {replacing && <p className="text-small text-muted">Зачекайте, поки завершиться заміна файлу.</p>}
       </div>
+      <div role="status">
+        {results.length > 0 && (
+          <Alert tone="info" title="Результат завантаження">
+            <ul className="mt-1 space-y-1">
+              {results.map((r) => (
+                <li key={r.key}>{r.text}</li>
+              ))}
+            </ul>
+          </Alert>
+        )}
+      </div>
+
+      {schedules.length > 0 && (
+        <ul className="space-y-3">
+          {schedules.map((file) => (
+            <ScheduleRow
+              key={file.id}
+              file={file}
+              name={names[file.id]}
+              revision={revision}
+              inpReady={inpReady}
+              busy={upload.isPending || replacing}
+              onBusyChange={setReplacing}
+              onReplaced={onReplaced}
+              onChanged={onChanged}
+            />
+          ))}
+        </ul>
+      )}
+      {nameUnknown && <p className="text-small text-muted">{FILE_NAME_NOT_STORED_NOTE}</p>}
+
       <ErrorNote error={upload.error} />
     </Card>
   );
