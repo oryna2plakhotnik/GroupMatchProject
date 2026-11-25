@@ -35,12 +35,6 @@ export default function Layout() {
     navigate("/", { replace: true });
   }
 
-  const newSessionButton = (className: string) => (
-    <Button variant="onNavy" onClick={() => setConfirming(true)} className={className}>
-      Нова сесія
-    </Button>
-  );
-
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-line bg-navy">
@@ -69,7 +63,17 @@ export default function Layout() {
                 </span>
               )
             )}
-            {showNewSession && newSessionButton("hidden md:inline-flex")}
+            {showNewSession && (
+              // На mobile — компактна кнопка з іконкою; підпис лишається для читачів екрана.
+              <Button
+                variant="onNavy"
+                onClick={() => setConfirming(true)}
+                className="w-9 !px-0 md:w-auto md:!px-[18px]"
+              >
+                <Icon name="plus" className="md:hidden" />
+                <span className="sr-only md:not-sr-only">Нова сесія</span>
+              </Button>
+            )}
           </div>
         </div>
       </header>
@@ -82,7 +86,6 @@ export default function Layout() {
         <div className={`${CONTAINER} flex flex-col gap-1 md:flex-row md:items-center md:justify-between`}>
           <span>GroupMatch · Незалежний інструмент для студентів НаУКМА</span>
           <span>Не пов’язаний із системою САЗ</span>
-          {showNewSession && <div className="mt-2 md:hidden">{newSessionButton("")}</div>}
         </div>
       </footer>
 

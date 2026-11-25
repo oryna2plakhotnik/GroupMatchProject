@@ -56,7 +56,7 @@ export function Option({
 }: InputHTMLAttributes<HTMLInputElement> & { children: ReactNode }) {
   return (
     <label className="inline-flex cursor-pointer items-center gap-2 text-[14px] leading-5">
-      <input className="h-[18px] w-[18px] accent-accent" {...rest} />
+      <input className="gm-choice" {...rest} />
       {children}
     </label>
   );

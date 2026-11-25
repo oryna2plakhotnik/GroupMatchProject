@@ -53,7 +53,8 @@ export default function MappingBlock({ discipline, candidates, courses, revision
       </p>
       <ul className="space-y-2.5">
         {shown.map((candidate) => {
-          const names = candidateCourseNames(candidate, courses);
+          // Кілька записів розкладу можуть мати однакову назву: показуємо кожну назву один раз.
+          const names = [...new Set(candidateCourseNames(candidate, courses))];
           return (
             <li
               key={candidate.matchKind}
@@ -62,22 +63,21 @@ export default function MappingBlock({ discipline, candidates, courses, revision
               <div className="min-w-0 space-y-1">
                 <StatusChip view={matchKindView(candidate.matchKind)} />
                 <ul className="text-[14px] leading-5">
-                  {names.map((name, i) => (
-                    <li key={i} className="font-semibold">
+                  {names.map((name) => (
+                    <li key={name} className="font-semibold">
                       {name}
                     </li>
                   ))}
                 </ul>
               </div>
               <Button
-                // Точний збіг назви — залита кнопка, часткового — контурна: так видно, який відповідник певніший.
-                variant={candidate.matchKind === "EXACT" ? "tonal" : "secondary"}
+                variant="tonal"
                 size="sm"
                 icon="check-circle"
                 loading={confirm.isPending && pendingKind === candidate.matchKind}
                 disabled={confirm.isPending}
                 onClick={() => confirm.mutate(candidate)}
-                aria-label={`Підтвердити відповідник: ${discipline.name} — ${names.join(", ")}`}
+                aria-label={`Підтвердити відповідник: ${[...new Set([discipline.name, ...names])].join(" — ")}`}
               >
                 Підтвердити відповідник
               </Button>

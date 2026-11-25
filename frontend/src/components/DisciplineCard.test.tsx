@@ -98,7 +98,7 @@ function render(o: Overrides = {}): string {
 describe("DisciplineCard: зіставлення з розкладом", () => {
   it("NEEDS_MATCHING_CONFIRMATION показує кандидата з кнопкою підтвердження", () => {
     const html = render();
-    expect(html).toContain("Потребує підтвердження зіставлення");
+    expect(html).toContain("Підтвердьте відповідник");
     expect(html).toContain("Підтвердити відповідник");
     expect(html).toContain("Точний збіг назви");
   });

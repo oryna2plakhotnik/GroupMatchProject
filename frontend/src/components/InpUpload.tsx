@@ -49,7 +49,7 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
     <label
       className={`${className} ${PICKER_FOCUS} ${mutation.isPending ? "pointer-events-none opacity-60" : "cursor-pointer"}`}
     >
-      {mutation.isPending ? <Icon name="spinner" /> : <Icon name="upload" size={18} />}
+      {mutation.isPending && <Icon name="spinner" />}
       {mutation.isPending ? "Обробляємо…" : label}
       <input
         type="file"
@@ -109,9 +109,9 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
 
       {!file && (
         <div className="space-y-2">
-          {picker(`${buttonClass({ variant: "tonal", block: true })} h-11`, "Обрати PDF з експорту САЗ")}
+          {picker(`${buttonClass({ variant: "tonal", block: true })} h-11`, "Завантажити ІНП")}
           <p className="text-small text-muted">
-            Лише текстовий PDF з експорту САЗ. Скани й фото не підтримуються. Розклади додаються поруч.
+            Лише текстовий PDF з експорту САЗ. Скани й фото не підтримуються.
           </p>
         </div>
       )}
