@@ -6,8 +6,8 @@
 #
 #   API_URL=https://groupmatch-api.onrender.com WEB_URL=https://groupmatch-ashy.vercel.app npm run smoke:deploy
 #
-# Змінні: API_URL, WEB_URL (обов'язкові, без секретів); COLD_START_TIMEOUT — секунди на перший запит
-# (холодний старт Render, ~40 с; за замовчуванням 120); ALLOW_INSECURE=1 — дозволити http (лише локальна перевірка).
+# Змінні: API_URL, WEB_URL (обов'язкові, без секретів); COLD_START_TIMEOUT — бюджет у секундах на повтори
+# health (холодний старт Render, ~40 с; за замовчуванням 120, остання спроба може тривати ще до 20 с); ALLOW_INSECURE=1 — дозволити http (лише локальна перевірка).
 # У вивід не потрапляють X-Session-ID і вміст файлу.
 set -euo pipefail
 # Не підключаємо scripts/lib.sh: він створює .env і читає DATABASE_URL, а цьому скрипту секрети не потрібні.
@@ -18,6 +18,7 @@ FIXTURE="$ROOT/backend/tests/fixtures/inp_sample_2025_2026.pdf"
 API_URL="${API_URL%/}"
 WEB_URL="${WEB_URL%/}"
 COLD_START_TIMEOUT="${COLD_START_TIMEOUT:-120}"
+case "$COLD_START_TIMEOUT" in ''|*[!0-9]*) echo "COLD_START_TIMEOUT має бути цілим числом секунд" >&2; exit 2 ;; esac
 REQUEST_TIMEOUT=30
 PY=""
 for c in python3 python py; do
@@ -97,6 +98,9 @@ else
   if [ "$STATUS" = 200 ] && grep -qF "$API_URL" body; then ok "бандл містить адресу API"; else fail "бандл $bundle не містить адреси API: перевірте VITE_API_URL у Vercel і зробіть redeploy"; fi
 fi
 
+if [ "$HEALTHY" != 1 ]; then
+  echo; echo "API недоступний (health не пройшов): перевірки CORS і сесії пропущено." >&2
+else
 step "CORS: preflight від адреси frontend"
 req "$REQUEST_TIMEOUT" OPTIONS "$API_URL/api/v1/sessions" \
   -H "Origin: $WEB_URL" -H "Access-Control-Request-Method: POST" \
@@ -119,6 +123,8 @@ fi
 if [ -n "$SESSION_ID" ] && [ -n "$REVISION" ]; then ok "POST /sessions → 201 (сесію створено, секрет не виводиться)"; else fail "POST /sessions → HTTP $STATUS"; fi
 if [ "$(header access-control-allow-origin)" = "$WEB_URL" ]; then ok "відповідь POST /sessions має Allow-Origin = WEB_URL"; else fail "відповідь POST /sessions без Access-Control-Allow-Origin = WEB_URL"; fi
 case "$(header access-control-expose-headers | tr 'A-Z' 'a-z')" in *etag*) ok "CORS відкриває ETag" ;; *) fail "відповідь не відкриває ETag (Access-Control-Expose-Headers)" ;; esac
+
+fi
 
 if [ -n "$SESSION_ID" ] && [ -n "$REVISION" ]; then
   # Секрет сесії передається заголовком із файлу (`-H @файл`, curl ≥ 7.55), а не аргументом: так він не видимий у `ps`.

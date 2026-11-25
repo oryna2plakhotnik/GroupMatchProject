@@ -27,7 +27,7 @@ README описує погоджений обсяг MVP. Точні бізнес
 
 ## Розгорнутий сервіс
 
-Frontend: [groupmatch-ashy.vercel.app](https://groupmatch-ashy.vercel.app) (frontend, Vercel) · API [groupmatch-api.onrender.com](https://groupmatch-api.onrender.com/api/v1/health) (Render). Після простою перший запит до API триває до ~40 с (холодний старт безкоштовного тарифу). Перевірка після деплою: `API_URL=https://groupmatch-api.onrender.com WEB_URL=https://groupmatch-ashy.vercel.app npm run smoke:deploy`.
+Frontend: [groupmatch-ashy.vercel.app](https://groupmatch-ashy.vercel.app) (Vercel) · API [groupmatch-api.onrender.com](https://groupmatch-api.onrender.com/api/v1/health) (Render). Після простою перший запит до API триває до ~40 с (холодний старт безкоштовного тарифу). Перевірка після деплою: `API_URL=https://groupmatch-api.onrender.com WEB_URL=https://groupmatch-ashy.vercel.app npm run smoke:deploy`.
 
 ## Walking Skeleton: поточний стан і запуск
 

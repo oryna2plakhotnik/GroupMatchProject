@@ -3,5 +3,5 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build -w frontend",
   "outputDirectory": "frontend/dist",
-  "rewrites": [{ "source": "/((?!assets/|api/).*)", "destination": "/index.html" }]
+  "rewrites": [{ "source": "/((?!assets/|api(?:/|$)).*)", "destination": "/index.html" }]
 }
