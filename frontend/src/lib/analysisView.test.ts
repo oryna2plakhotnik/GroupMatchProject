@@ -171,6 +171,15 @@ describe("exportAvailability (api.md §14)", () => {
     };
     expect(exportAvailability(noOverview, REV)).toEqual({ available: false, reason: "OVERLAP_OVERVIEW_INCOMPLETE" });
   });
+
+  it("недоступний за іншої schemaVersion, ніж 2 (api.md §14)", () => {
+    // Тип shared фіксує `schemaVersion: 2`, тому інше значення моделюємо приведенням: так виглядала б відповідь новішої схеми.
+    const otherSchema = {
+      ...compatible,
+      details: compatible.details && { ...compatible.details, schemaVersion: 3 as unknown as 2 },
+    } satisfies AnalysisDTO;
+    expect(exportAvailability(otherSchema, REV)).toEqual({ available: false, reason: "UNSUPPORTED_SCHEMA" });
+  });
 });
 
 describe("runErrorView (§6.1)", () => {
