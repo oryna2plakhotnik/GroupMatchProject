@@ -14,7 +14,8 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.8"
-      # postgresql+psycopg://…?sslmode=require, гілка/база Neon `groupmatch_prod`, не `dev` (епік 7 §5).
+      # postgresql+psycopg://…?sslmode=require; окрема від `dev` гілка або база Neon (епік 7 §5).
+      # Міграції (DDL) краще виконувати через пряме з'єднання Neon без `-pooler` (PgBouncer): не перевірено.
       - key: DATABASE_URL
         sync: false
       # Адреса frontend на Vercel (через кому, без завершального «/»).
