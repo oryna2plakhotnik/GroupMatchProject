@@ -37,7 +37,7 @@ export default function AddDataPage() {
 
       <div className="mb-6 grid items-start gap-5 md:grid-cols-2">
         <InpUpload file={inpFile} revision={meta.inputRevision} onChanged={refresh} />
-        <ScheduleUpload files={data.files} revision={meta.inputRevision} onChanged={refresh} />
+        <ScheduleUpload files={data.files} revision={meta.inputRevision} inpReady={ready} onChanged={refresh} />
       </div>
 
       {/* Закріплена внизу вікна: кнопка переходу завжди під рукою, навіть коли список файлів довгий. */}

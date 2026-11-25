@@ -1,7 +1,9 @@
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api, type FileDTO } from "../api";
 import {
+  FILE_NAME_NOT_STORED_NOTE,
   MAX_FILES_PER_REQUEST,
   namesByFileId,
   scheduleTitle,
@@ -36,6 +38,8 @@ function filesWord(n: number): string {
 interface Props {
   files: FileDTO[];
   revision: number;
+  /** ІНП опрацьовано: крок перевірки доступний, туди можна вести по ручне додавання. */
+  inpReady: boolean;
   onChanged: () => void;
 }
 
@@ -44,7 +48,7 @@ interface Props {
  * Назви вибраних файлів живуть лише в стані цієї сторінки: на сервер, у localStorage чи логи вони не потрапляють
  * (§14 п. 10). Стани, причини й тексти помилок визначає сервер.
  */
-export default function ScheduleUpload({ files, revision, onChanged }: Props) {
+export default function ScheduleUpload({ files, revision, inpReady, onChanged }: Props) {
   const schedules = files.filter((f) => f.sourceType === "SCHEDULE");
   const [showAll, setShowAll] = useState(false);
   const [limitMessage, setLimitMessage] = useState<string | null>(null);
@@ -79,7 +83,10 @@ export default function ScheduleUpload({ files, revision, onChanged }: Props) {
   const collapsed = collapsible && !showAll;
   const visible = collapsed ? schedules.slice(0, COLLAPSED_SHOWN) : schedules;
   const hiddenCount = schedules.length - visible.length;
-  const hiddenFailedCount = schedules.slice(visible.length).filter((f) => f.status === "FAILED").length;
+  const hiddenFiles = schedules.slice(visible.length);
+  const hiddenFailedCount = hiddenFiles.filter((f) => f.status === "FAILED").length;
+  const hiddenWarnedCount = hiddenFiles.filter((f) => f.status !== "FAILED" && f.warnings.length > 0).length;
+  const nameUnknown = schedules.some((f) => !names[f.id]);
 
   // Після успішної заміни підказки останнього результату («замініть його…») вже неактуальні.
   const onReplaced = (fileId: string, name: string) => {
@@ -161,6 +168,7 @@ export default function ScheduleUpload({ files, revision, onChanged }: Props) {
               file={file}
               name={names[file.id]}
               revision={revision}
+              inpReady={inpReady}
               busy={upload.isPending || replacing}
               onBusyChange={setReplacing}
               onReplaced={onReplaced}
@@ -169,12 +177,19 @@ export default function ScheduleUpload({ files, revision, onChanged }: Props) {
           ))}
         </ul>
       )}
-      {hiddenFailedCount > 0 && (
+      {hiddenFailedCount + hiddenWarnedCount > 0 && (
         <Alert tone="warn">
-          Серед схованих файлів не опрацьовано: {hiddenFailedCount}. Розгорніть список, щоб переглянути причини й замінити
-          їх.
+          Серед схованих файлів:{" "}
+          {[
+            hiddenFailedCount > 0 && `не опрацьовано — ${hiddenFailedCount}`,
+            hiddenWarnedCount > 0 && `з попередженнями — ${hiddenWarnedCount}`,
+          ]
+            .filter(Boolean)
+            .join(", ")}
+          . Розгорніть список, щоб переглянути причини.
         </Alert>
       )}
+      {nameUnknown && <p className="text-small text-muted">{FILE_NAME_NOT_STORED_NOTE}</p>}
       {collapsible && (
         <button
           type="button"
@@ -197,6 +212,7 @@ interface RowProps {
   file: FileDTO;
   name: string | undefined;
   revision: number;
+  inpReady: boolean;
   /** Триває інше завантаження чи заміна: ревізія ось-ось зміниться, тож заміна чекає (рев'ю PR #152). */
   busy: boolean;
   onBusyChange: (busy: boolean) => void;
@@ -204,7 +220,7 @@ interface RowProps {
   onChanged: () => void;
 }
 
-function ScheduleRow({ file, name, revision, busy, onBusyChange, onReplaced, onChanged }: RowProps) {
+function ScheduleRow({ file, name, revision, inpReady, busy, onBusyChange, onReplaced, onChanged }: RowProps) {
   const title = scheduleTitle(file.filename, name);
   const failed = file.status === "FAILED";
   // «Не опрацьовано» — червоне (помилка), «Опрацьовано з попередженнями» — жовте: кольори не повинні зливатися.
@@ -235,6 +251,19 @@ function ScheduleRow({ file, name, revision, busy, onBusyChange, onReplaced, onC
             onReplaced={onReplaced}
             onChanged={onChanged}
           />
+          <p className="basis-full">
+            {inpReady ? (
+              <>
+                Або додайте групи й заняття вручну на кроці{" "}
+                <Link to="/check" className="font-semibold underline">
+                  перевірки даних
+                </Link>
+                .
+              </>
+            ) : (
+              "Або додайте групи й заняття вручну на кроці перевірки даних, коли ІНП буде опрацьовано."
+            )}
+          </p>
         </div>
       )}
 
@@ -284,11 +313,11 @@ function ReplaceButton({ file, title, revision, busy, onBusyChange, onReplaced, 
   return (
     <>
       <label
-        className={`inline-flex shrink-0 items-center rounded text-xs font-semibold text-err-fg underline ${
+        className={`inline-flex min-h-6 shrink-0 items-center rounded text-xs font-semibold text-err-fg underline ${
           replace.isPending || busy ? "pointer-events-none opacity-60" : "cursor-pointer"
         } focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
       >
-        {replace.isPending ? "Обробляємо…" : "Замінити"}
+        {replace.isPending ? "Обробляємо…" : "Замінити файл"}
         <input
           key={pickerKey}
           type="file"

@@ -1,10 +1,13 @@
 // Підписи для значень контракту (api.md §3). Статуси визначає backend; тут лише текст.
 
-export const SEMESTER_LABELS: Record<string, string> = {
+export const SEMESTER_NAMES: Record<string, string> = {
   AUTUMN: "Осінній",
   SPRING: "Весняний",
-  SUMMER: "Літній (ДПВС)",
+  SUMMER: "Літній",
 };
+
+/** Уточнення до назви семестру (на вузькому екрані лишається лише для читачів екрана). */
+export const SEMESTER_QUALIFIERS: Record<string, string | undefined> = { SUMMER: "ДПВС" };
 
 /** Короткі назви семестрів для плашки в шапці. */
 export const SEMESTER_SHORT_LABELS: Record<string, string> = {

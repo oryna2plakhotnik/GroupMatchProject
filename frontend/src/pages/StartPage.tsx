@@ -4,16 +4,20 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { api, ApiError, LOST_SESSION_CODES, sessionStore, type Semester } from "../api";
 import ErrorNote from "../components/ErrorNote";
 import HealthCheck from "../HealthCheck";
-import { SEMESTER_LABELS, STANDARD_WEEKS_HINT } from "../lib/labels";
+import { SEMESTER_NAMES, SEMESTER_QUALIFIERS, STANDARD_WEEKS_HINT } from "../lib/labels";
 import Alert from "../ui/Alert";
 import Button from "../ui/Button";
 import Card from "../ui/Card";
 import { Field } from "../ui/Field";
 import Icon from "../ui/Icon";
 
-const SEMESTER_OPTIONS = Object.entries(SEMESTER_LABELS).map(([value, label]) => ({ value: value as Semester, label }));
+const SEMESTER_OPTIONS = Object.entries(SEMESTER_NAMES).map(([value, name]) => ({
+  value: value as Semester,
+  name,
+  qualifier: SEMESTER_QUALIFIERS[value],
+}));
 const HOW_IT_WORKS = [
-  "Завантажте ІНП (PDF) і розклади (XLSX/DOCX).",
+  "Завантажте ІНП (PDF) і розклади (XLSX).",
   "Перевірте розпізнані групи й додайте відсутні вручну.",
   "Отримайте календар і статичний HTML-звіт (буде доступно згодом).",
 ];
@@ -123,10 +127,8 @@ export default function StartPage() {
                       className="sr-only"
                     />
                     {/* «Літній (ДПВС)» на вузькому екрані не вміщується: уточнення лишається лише для читачів екрана. */}
-                    {option.label.split(" (")[0]}
-                    {option.label.includes(" (") && (
-                      <span className="max-sm:sr-only">&nbsp;({option.label.split(" (")[1]}</span>
-                    )}
+                    {option.name}
+                    {option.qualifier && <span className="max-sm:sr-only">&nbsp;({option.qualifier})</span>}
                   </label>
                 ))}
               </div>

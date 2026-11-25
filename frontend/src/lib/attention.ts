@@ -21,3 +21,11 @@ export function needsAttention(
     unresolvedRecords.some((record) => record.disciplineId === discipline.id)
   );
 }
+
+/**
+ * Порядок для режиму «Потребують дій»: дисципліни зі знімка `ids` — першими, решта — за початковим порядком.
+ * Знімок береться при вході в режим, а не щорендера: виправлена картка не перескакує вниз під курсором.
+ */
+export function sortByAttention<T extends { id: string }>(disciplines: T[], ids: ReadonlySet<string>): T[] {
+  return [...disciplines].sort((a, b) => Number(ids.has(b.id)) - Number(ids.has(a.id)));
+}

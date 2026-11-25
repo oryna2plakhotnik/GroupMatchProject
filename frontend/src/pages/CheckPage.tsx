@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import DisciplineCard from "../components/DisciplineCard";
 import ErrorNote from "../components/ErrorNote";
-import { needsAttention } from "../lib/attention";
+import { needsAttention, sortByAttention } from "../lib/attention";
 import { isInpReady, readinessView } from "../lib/status";
 import { useInput } from "../lib/useInput";
 import Alert from "../ui/Alert";
@@ -29,6 +29,9 @@ export default function CheckPage() {
   // Початковий режим фіксується за першим відображенням: інакше після виправлення останньої дисципліни, що потребувала
   // дій, режим сам перемкнувся б на «Усі», а ключі карток змінились і всі вони перемонтувались (втрата стану форм).
   const initialFilter = useRef<Filter | null>(null);
+  // Знімок «потребують дій» для порядку карток: береться при першому відображенні й при кожній зміні режиму, а не
+  // щорендера — інакше виправлена картка перескакувала б вниз під курсором.
+  const orderSnapshot = useRef<ReadonlySet<string> | null>(null);
 
   if (!sessionId) return <Navigate to="/" replace />;
   if (input.isPending) return <p className="text-muted">Завантажуємо дані…</p>;
@@ -48,12 +51,11 @@ export default function CheckPage() {
     data.disciplines.filter((d) => needsAttention(d, data.issues, data.unresolvedRecords)).map((d) => d.id),
   );
   if (initialFilter.current === null) initialFilter.current = attentionIds.size > 0 ? "attention" : "all";
+  if (orderSnapshot.current === null) orderSnapshot.current = attentionIds;
   const filter: Filter = filterChoice ?? initialFilter.current;
   // У режимі «Потребують дій» такі дисципліни йдуть першими й розгорнуті, решта згорнута (не прихована).
   const shownDisciplines =
-    filter === "attention"
-      ? [...data.disciplines].sort((a, b) => Number(attentionIds.has(b.id)) - Number(attentionIds.has(a.id)))
-      : data.disciplines;
+    filter === "attention" ? sortByAttention(data.disciplines, orderSnapshot.current) : data.disciplines;
   const completeCount = data.disciplines.filter((d) => d.dataComplete).length;
 
   return (
@@ -84,7 +86,10 @@ export default function CheckPage() {
                   key={option.value}
                   type="button"
                   aria-pressed={pressed}
-                  onClick={() => setFilterChoice(option.value)}
+                  onClick={() => {
+                    orderSnapshot.current = attentionIds;
+                    setFilterChoice(option.value);
+                  }}
                   className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-small font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                     pressed
                       ? "border-transparent bg-primary text-on-primary"
