@@ -206,8 +206,15 @@ describe("runErrorView (§6.1)", () => {
   });
 
   it("втрачена сесія (LOST_SESSION_CODES) — окрема дія, без повтору", () => {
-    for (const code of ["SESSION_EXPIRED", "SESSION_NOT_FOUND", "INVALID_SESSION_ID", "SESSION_REQUIRED"]) {
-      expect(runErrorView({ status: 401, code }).action).toBe("SESSION_LOST");
+    // Статуси — api.md §2 «Доступ» і §11 (401/403 у контракті немає).
+    const lost: [string, number][] = [
+      ["SESSION_REQUIRED", 400],
+      ["INVALID_SESSION_ID", 400],
+      ["SESSION_NOT_FOUND", 404],
+      ["SESSION_EXPIRED", 410],
+    ];
+    for (const [code, status] of lost) {
+      expect(runErrorView({ status, code }).action).toBe("SESSION_LOST");
     }
   });
 

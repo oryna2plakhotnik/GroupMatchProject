@@ -153,6 +153,7 @@ export const compatible = completed(
         conditions: [
           { disciplineId: "d-Г", groupId: "g-Г1" },
           { disciplineId: "d-Д", groupId: "g-Д1" },
+          { disciplineId: "d-Е", groupId: "g-Е1" },
         ],
         remainingConflicts: [],
         isExample: true,

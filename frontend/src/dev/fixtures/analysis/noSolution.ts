@@ -1,7 +1,8 @@
 // МОК для розробки — не результат аналізу. COMPLETED, FULL, сумісного рішення немає (за мотивами D3.1, D3.2).
 // Режим LOCAL (П-1). Єдині групи А1 і Б1 мають лекції в один час (неминучий перетин): NOT_FEASIBLE для обох,
 // NO_CONFLICT_FREE_GROUP для А і Б. В1 перетинається з А1 і Б1, а В2 — з Г1, тому усунути накладки В можна лише
-// пакетом В1 → В2 + Г1 → Г2; конфлікт А1/Б1 у пакеті лишається (`remainingConflicts`).
+// пакетом В1 → В2 + Г1 → Г2; конфлікт А1/Б1 у пакеті лишається (`remainingConflicts`). Г має ще й окрему
+// SINGLE-заміну Г1 → Г2 (єдина SINGLE у фікстурі, тому попередження NOT_COMPOSABLE немає).
 // `calendarOverlaps` повний: усі геометричні пари PLACEABLE-занять (overlapOverviewComplete = true).
 import type { AnalysisDTO } from "../../../api";
 import { completed, discipline, group, lesson, overlap } from "./builders";
@@ -48,15 +49,24 @@ export const noSolution = completed(
         admissibleGroupCount: 0,
         explanation: `Умовне пояснення: лекція єдиної групи ${l}1 перетинається з лекцією іншої дисципліни.`,
       })),
-      ...["В", "Г"].map((l) => ({
-        disciplineId: `d-${l}`,
-        classificationMode: "LOCAL" as const,
-        category: "LINKED" as const,
+      {
+        disciplineId: "d-В",
+        classificationMode: "LOCAL",
+        category: "LINKED",
         qualification: null,
         foundGroupCount: 2,
-        admissibleGroupCount: l === "В" ? 1 : 2,
-        explanation: `Умовне пояснення: зміни в ${l} допустимі лише разом із перевіреним пакетом.`,
-      })),
+        admissibleGroupCount: 1,
+        explanation: "Умовне пояснення: зміна В допустима лише разом із перевіреним пакетом.",
+      },
+      {
+        disciplineId: "d-Г",
+        classificationMode: "LOCAL",
+        category: "INDEPENDENT",
+        qualification: null,
+        foundGroupCount: 2,
+        admissibleGroupCount: 2,
+        explanation: "Умовне пояснення: Г можна змінити окремо в межах П-1; Г також бере участь у пакеті для В.",
+      },
     ],
     groupCategories: [
       { groupId: "g-А1", disciplineId: "d-А", compatibility: "NOT_FEASIBLE", replacementType: null, singleReplacement: null, packageIds: [] },
@@ -64,7 +74,25 @@ export const noSolution = completed(
       { groupId: "g-В1", disciplineId: "d-В", compatibility: "NOT_FEASIBLE", replacementType: null, singleReplacement: null, packageIds: [] },
       { groupId: "g-В2", disciplineId: "d-В", compatibility: "FEASIBLE", replacementType: "LINKED", singleReplacement: null, packageIds: ["p-1"] },
       { groupId: "g-Г1", disciplineId: "d-Г", compatibility: "FEASIBLE", replacementType: null, singleReplacement: null, packageIds: [] },
-      { groupId: "g-Г2", disciplineId: "d-Г", compatibility: "FEASIBLE", replacementType: "LINKED", singleReplacement: null, packageIds: ["p-1"] },
+      {
+        groupId: "g-Г2",
+        disciplineId: "d-Г",
+        compatibility: "FEASIBLE",
+        replacementType: "SINGLE",
+        singleReplacement: {
+          fromGroupId: "g-Г1",
+          toGroupId: "g-Г2",
+          mode: "LOCAL",
+          conditions: [
+            { disciplineId: "d-А", groupId: "g-А1" },
+            { disciplineId: "d-Б", groupId: "g-Б1" },
+            { disciplineId: "d-В", groupId: "g-В1" },
+          ],
+          proofScope: "FULL_PLAN",
+          explanation: "Умовне пояснення: заміна Г1 → Г2 не додає накладок у цьому контексті; конфлікти інших дисциплін лишаються.",
+        },
+        packageIds: [],
+      },
     ],
     linkedPackages: [
       {

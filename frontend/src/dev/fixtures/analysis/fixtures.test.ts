@@ -14,6 +14,7 @@ const completedFixtures: [string, AnalysisDTO][] = [
 const overlapsOf = (a: AnalysisDTO): CalendarOverlapDTO[] => a.details?.calendarOverlaps ?? [];
 
 describe.each(completedFixtures)("%s: CalendarOverlapDTO", (_, a) => {
+  // Мок-ID умовні (не UUID), тому порядок `lessonIds` перевіряється як рядкове порівняння — аналог правила api.md §8.
   it("lessonIds різні, впорядковані й не дублюються; обидва заняття є в каталозі", () => {
     const ids = new Set(a.details?.catalog.lessons.map((l) => l.id));
     const seen = new Set<string>();
@@ -109,10 +110,15 @@ describe("узгодженість замін і попереджень", () => 
     }
   });
 
-  it("без рішення: усі групи NOT_FEASIBLE мають категорію дисципліни NO_CONFLICT_FREE_GROUP лише коли допустимих груп 0", () => {
+  it("NO_CONFLICT_FREE_GROUP: допустимих груп 0 і всі групи дисципліни NOT_FEASIBLE", () => {
     const d = f.noSolution.details;
     for (const da of d?.disciplineAnalysis ?? []) {
-      if (da.category === "NO_CONFLICT_FREE_GROUP") expect(da.admissibleGroupCount).toBe(0);
+      if (da.category === "NO_CONFLICT_FREE_GROUP") {
+        expect(da.admissibleGroupCount).toBe(0);
+        const mine = d?.groupCategories.filter((g) => g.disciplineId === da.disciplineId) ?? [];
+        expect(mine.length).toBeGreaterThan(0);
+        for (const g of mine) expect(g.compatibility).toBe("NOT_FEASIBLE");
+      }
     }
   });
 });
@@ -130,5 +136,61 @@ describe("стани без details (api.md §8)", () => {
     for (const a of [f.running, f.notCalculated]) {
       expect(a).toMatchObject({ details: null, calculatedAt: null, outcome: "UNDETERMINED", classificationComplete: false });
     }
+  });
+});
+
+// Додаткові інваріанти (рев'ю PR #166, Н4): те, що `satisfies` і дефолти `overlap()` могли б сховати.
+const toMin = (t: string | null) => Number(t?.slice(0, 2)) * 60 + Number(t?.slice(3, 5));
+
+describe.each(completedFixtures)("%s: узгодженість із каталогом", (_, a) => {
+  const details = a.details;
+  const lessonById = new Map(details?.catalog.lessons.map((l) => [l.id, l]));
+
+  it("день, час і тижні перетину збігаються з геометрією заняттів каталогу", () => {
+    for (const o of overlapsOf(a)) {
+      const [p, q] = o.lessonIds.map((id) => lessonById.get(id));
+      expect(o.day).toBe(p?.day);
+      expect(o.day).toBe(q?.day);
+      expect(toMin(o.overlapStartTime)).toBe(Math.max(toMin(p?.startTime ?? null), toMin(q?.startTime ?? null)));
+      expect(toMin(o.overlapEndTime)).toBe(Math.min(toMin(p?.endTime ?? null), toMin(q?.endTime ?? null)));
+      expect(o.weeks).toEqual((p?.weeks ?? []).filter((w) => q?.weeks?.includes(w)));
+    }
+  });
+
+  it("kind відповідає дисциплінам: CROSS — різні, ALTERNATIVE/INTERNAL — одна", () => {
+    for (const o of overlapsOf(a)) {
+      const [p, q] = o.lessonIds.map((id) => lessonById.get(id));
+      if (o.kind === "CROSS_DISCIPLINE") expect(p?.disciplineId).not.toBe(q?.disciplineId);
+      else expect(p?.disciplineId).toBe(q?.disciplineId);
+    }
+  });
+
+  it("пакети: packageIds існують, changes не перетинаються з conditions, conditions покривають решту врахованих дисциплін", () => {
+    const packages = details?.linkedPackages ?? [];
+    const ids = new Set(packages.map((p) => p.id));
+    for (const g of details?.groupCategories ?? []) for (const id of g.packageIds) expect(ids.has(id)).toBe(true);
+    for (const p of packages) {
+      const changed = p.changes.map((c) => c.disciplineId);
+      const fixed = p.conditions.map((c) => c.disciplineId);
+      expect(new Set(changed).size).toBe(changed.length);
+      expect(new Set(fixed).size).toBe(fixed.length);
+      expect(changed.filter((d) => fixed.includes(d))).toEqual([]);
+      const rest = (details?.scope.includedDisciplineIds ?? []).filter((d) => !changed.includes(d));
+      expect([...fixed].sort()).toEqual([...rest].sort());
+      if (p.mode === "GLOBAL") expect(p.remainingConflicts).toEqual([]);
+    }
+  });
+
+  it("умови SINGLE покривають усі інші враховані дисципліни", () => {
+    for (const g of details?.groupCategories ?? []) {
+      const sr = g.singleReplacement;
+      if (!sr) continue;
+      const rest = (details?.scope.includedDisciplineIds ?? []).filter((d) => d !== g.disciplineId);
+      expect(sr.conditions.map((c) => c.disciplineId).sort()).toEqual([...rest].sort());
+    }
+  });
+
+  it("за відсутності спільного рішення орієнтирів запису немає", () => {
+    if (a.outcome === "NO_COMPATIBLE_SOLUTION") expect(details?.registrationGuide).toEqual([]);
   });
 });
