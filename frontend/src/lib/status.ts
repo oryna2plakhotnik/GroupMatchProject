@@ -72,3 +72,9 @@ export const MANUAL_VIEW: StatusView = { tone: "man", icon: "pencil", label: "Д
 
 /** ІНП опрацьовано (з попередженнями чи без): можна переходити до перевірки даних. */
 export const isInpReady = (status: string | undefined) => status === "PROCESSED" || status === "PROCESSED_WITH_WARNINGS";
+
+export const MANUAL_EDITED_VIEW: StatusView = { tone: "man", icon: "pencil", label: "Змінено вручну" };
+
+/** Позначка «Змінено вручну» для дисципліни, якщо студент виправив тип чи семестр (US-08). */
+export const manuallyEditedView = (manuallyEditedFields: string[]): StatusView | null =>
+  manuallyEditedFields.length > 0 ? MANUAL_EDITED_VIEW : null;

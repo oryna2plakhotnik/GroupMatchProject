@@ -64,3 +64,23 @@ export const READINESS_LABELS: Record<string, string> = {
   PARTIAL: "Дані неповні",
   FULL: "Дані повні",
 };
+
+/** Заголовки блоку прогалин за кодами `InputIssue.code` і статусом файлів (епік 2 §6.4). */
+export const ISSUE_GROUP_LABELS = {
+  missingSchedule: "Дисципліни без даних",
+  incompleteGroup: "Неперевірені групи",
+  periodUnconfirmed: "Не визначено семестр",
+  failedFiles: "Неопрацьовані файли",
+  other: "Інше",
+} as const;
+
+export const CONFIRM_LABELS = {
+  groupConfirm: "Підтвердити склад занять",
+  groupCancel: "Скасувати підтвердження",
+  noClasses: "Немає планових занять",
+  regular: "Повернути регулярні заняття",
+  planList: "Підтвердити перелік дисциплін",
+  periodHint:
+    "Спершу вкажіть семестр у картці дисципліни: поки є дисципліна з невизначеним семестром, перелік підтвердити не можна.",
+  partial: "Аналіз буде частковим: для дисциплін і груп із неповними даними результат матиме часткове покриття.",
+} as const;
