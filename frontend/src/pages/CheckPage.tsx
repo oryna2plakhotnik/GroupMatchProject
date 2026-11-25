@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import DisciplineCard from "../components/DisciplineCard";
 import ErrorNote from "../components/ErrorNote";
+import { needsAttention } from "../lib/attention";
 import { isInpReady, readinessView } from "../lib/status";
 import { useInput } from "../lib/useInput";
 import Alert from "../ui/Alert";
@@ -17,9 +19,13 @@ const NOT_IMPLEMENTED = [
   "Збереження HTML-звіту",
 ];
 
+type Filter = "attention" | "all";
+
 /** Крок 2: перевірка даних. Перелік дисциплін ІНП обраного семестру з групами й заняттями (US-06, US-09.2). */
 export default function CheckPage() {
   const { sessionId, input, refresh } = useInput();
+  // Вибір студента; доки його немає, показуємо «Потребують дій», якщо такі є, інакше всі.
+  const [filterChoice, setFilterChoice] = useState<Filter | null>(null);
 
   if (!sessionId) return <Navigate to="/" replace />;
   if (input.isPending) return <p className="text-muted">Завантажуємо дані…</p>;
@@ -35,17 +41,57 @@ export default function CheckPage() {
   // Записи розкладу, які не вдалося віднести до жодної дисципліни, не належать жодній картці.
   const orphanRecords = data.unresolvedRecords.filter((r) => r.disciplineId === null);
 
+  const attentionIds = new Set(data.disciplines.filter((d) => needsAttention(d, data.issues)).map((d) => d.id));
+  const filter: Filter = filterChoice ?? (attentionIds.size > 0 ? "attention" : "all");
+  // У режимі «Потребують дій» такі дисципліни йдуть першими й розгорнуті, решта згорнута (не прихована).
+  const shownDisciplines =
+    filter === "attention"
+      ? [...data.disciplines].sort((a, b) => Number(attentionIds.has(b.id)) - Number(attentionIds.has(a.id)))
+      : data.disciplines;
   const completeCount = data.disciplines.filter((d) => d.dataComplete).length;
 
   return (
     <div className="space-y-6">
       <Stepper current={2} />
 
-      <div className="space-y-1.5">
-        <h1 className="text-h1">Перевірка дисциплін ІНП</h1>
-        <p className="text-body text-muted">
-          Перевірте розпізнані дисципліни. Якщо чогось бракує, додайте групи й заняття вручну.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 space-y-1.5">
+          <h1 className="text-h1">Перевірка дисциплін ІНП</h1>
+          <p className="text-body text-muted">
+          {filter === "attention"
+            ? "Спочатку показані дисципліни, які потребують вашої уваги. Решту згорнуто для зручності."
+            : "Перевірте розпізнані дисципліни. Якщо чогось бракує, додайте групи й заняття вручну."}
+          </p>
+        </div>
+
+        {data.disciplines.length > 0 && (
+          <div role="group" aria-label="Які дисципліни показувати" className="flex flex-wrap gap-2">
+            {(
+              [
+                { value: "attention", label: "Потребують дій", count: attentionIds.size, icon: "alert" },
+                { value: "all", label: "Усі дисципліни", count: data.disciplines.length, icon: null },
+              ] as const
+            ).map((option) => {
+              const pressed = filter === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={pressed}
+                  onClick={() => setFilterChoice(option.value)}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-small font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                    pressed
+                      ? "border-transparent bg-accent text-on-accent"
+                      : "border-line-strong text-ink hover:bg-soft"
+                  }`}
+                >
+                  {option.icon && <Icon name={option.icon} size={14} />}
+                  {option.label} ({option.count})
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -84,11 +130,16 @@ export default function CheckPage() {
           )}
 
           {data.disciplines.length > 0 && (
-            <section aria-label="Дисципліни ІНП">
+            <section aria-label="Дисципліни ІНП" className="space-y-3">
+              {filter === "attention" && attentionIds.size === 0 && (
+                <Alert tone="ok">Жодна дисципліна не потребує дій. Усі дисципліни згорнуто: розгорніть потрібну.</Alert>
+              )}
               <ul className="space-y-3">
-                {data.disciplines.map((d) => (
+                {shownDisciplines.map((d) => (
                   <DisciplineCard
-                    key={d.id}
+                    // Ключ із режимом: після зміни фільтра картки отримують початковий стан (розгорнуті чи згорнуті).
+                    key={`${d.id}-${filter}`}
+                    collapsedByDefault={filter === "attention" && !attentionIds.has(d.id)}
                     discipline={d}
                     groups={data.groups.filter((g) => g.disciplineId === d.id)}
                     lessons={data.lessons.filter((l) => l.disciplineId === d.id)}

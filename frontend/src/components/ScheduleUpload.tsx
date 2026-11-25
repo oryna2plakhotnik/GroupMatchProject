@@ -19,6 +19,10 @@ import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
 import ErrorNote from "./ErrorNote";
 
+/** Перелік довший за це число згортається до перших `COLLAPSED_SHOWN` файлів (макет: «Переглянути всі файли (ще 3)»). */
+const COLLAPSE_AFTER = 3;
+const COLLAPSED_SHOWN = 2;
+
 const ACCEPT =
   ".xlsx,.docx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet," +
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -46,6 +50,7 @@ interface Props {
  */
 export default function ScheduleUpload({ files, revision, inpReady, onChanged }: Props) {
   const schedules = files.filter((f) => f.sourceType === "SCHEDULE");
+  const [showAll, setShowAll] = useState(false);
   const [limitMessage, setLimitMessage] = useState<string | null>(null);
   // Вибір, зроблений під час триваючої обробки, відкидається: кажемо про це, а не мовчимо.
   const [ignored, setIgnored] = useState(false);
@@ -71,6 +76,11 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
   useEffect(() => {
     if (!busy) setIgnored(false);
   }, [busy]);
+
+  // Довгий перелік згортається до перших файлів, але файли з помилкою видно завжди: їх треба замінити.
+  const collapsible = schedules.length > COLLAPSE_AFTER;
+  const visible = collapsible && !showAll ? schedules.filter((f, i) => i < COLLAPSED_SHOWN || f.status === "FAILED") : schedules;
+  const hiddenCount = schedules.length - visible.length;
 
   const nameUnknown = schedules.some((f) => !names[f.id]);
   // Після успішної заміни підказки останнього результату («замініть його…») вже неактуальні.
@@ -148,7 +158,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
 
       {schedules.length > 0 && (
         <ul className="space-y-3">
-          {schedules.map((file) => (
+          {visible.map((file) => (
             <ScheduleRow
               key={file.id}
               file={file}
@@ -162,6 +172,17 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
             />
           ))}
         </ul>
+      )}
+      {collapsible && (hiddenCount > 0 || showAll) && (
+        <button
+          type="button"
+          aria-expanded={showAll}
+          onClick={() => setShowAll(!showAll)}
+          className="inline-flex items-center gap-1 self-start rounded text-small font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {showAll ? "Згорнути список" : `Переглянути всі файли (ще ${hiddenCount})`}
+          <Icon name={showAll ? "chevron-up" : "chevron-down"} size={18} />
+        </button>
       )}
       {nameUnknown && <p className="text-small text-muted">{FILE_NAME_NOT_STORED_NOTE}</p>}
 

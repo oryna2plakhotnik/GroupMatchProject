@@ -34,6 +34,8 @@ interface Props {
   unresolved: UnresolvedRecordDTO[];
   revision: number;
   weekLimit: number;
+  /** Початково згорнута: лишається заголовок зі станом, решту можна розгорнути (фільтр «Потребують дій» на /check). */
+  collapsedByDefault?: boolean;
   onChanged: () => void | Promise<unknown>;
 }
 
@@ -86,9 +88,12 @@ export default function DisciplineCard({
   unresolved,
   revision,
   weekLimit,
+  collapsedByDefault = false,
   onChanged,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(!collapsedByDefault);
+  const bodyId = `discipline-${discipline.id}-body`;
   const lessonById = new Map(lessons.map((l) => [l.id, l]));
   const lectures = lessons.filter((l) => l.type === "LECTURE");
 
@@ -99,99 +104,112 @@ export default function DisciplineCard({
           <h3 className="text-h3">{discipline.name}</h3>
           <p className="text-small text-muted">
             {discipline.type ? DISCIPLINE_TYPE_LABELS[discipline.type] : "Тип не визначено"}
+            {!expanded && ` · груп: ${groups.length}`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <StatusChip view={disciplineStatusView(discipline.status)} />
           <StatusChip view={dataCompleteView(discipline.dataComplete)} />
           {discipline.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={bodyId}
+            aria-label={`${expanded ? "Згорнути" : "Розгорнути"} дисципліну: ${discipline.name}`}
+            onClick={() => setExpanded(!expanded)}
+            className="grid h-8 w-8 place-items-center rounded-ctl text-muted hover:bg-soft hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <Icon name={expanded ? "chevron-up" : "chevron-down"} size={20} />
+          </button>
         </div>
       </div>
 
-      {discipline.status === "NEEDS_MATCHING_CONFIRMATION" && (
-        <MappingBlock
-          discipline={discipline}
-          candidates={candidates}
-          courses={courses}
-          revision={revision}
-          onChanged={onChanged}
-        />
-      )}
+      <div id={bodyId} hidden={!expanded} className="space-y-3.5">
+        {discipline.status === "NEEDS_MATCHING_CONFIRMATION" && (
+          <MappingBlock
+            discipline={discipline}
+            candidates={candidates}
+            courses={courses}
+            revision={revision}
+            onChanged={onChanged}
+          />
+        )}
 
-      {lectures.length > 0 && (
+        {lectures.length > 0 && (
+          <div>
+            <p className="text-small text-muted">Спільні лекції (обов’язкові для всіх груп)</p>
+            <ul>
+              {lectures.map((l) => (
+                <LessonLine key={l.id} lesson={l} files={files} />
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {groups.length > 0 ? (
+          <ul className="grid gap-2.5 lg:grid-cols-2">
+            {groups.map((g) => {
+              // Спільні лекції прив'язані до кожної групи в даних, але показані один раз над групами.
+              const own = g.lessonIds
+                .map((id) => lessonById.get(id))
+                .filter((l): l is LessonDTO => Boolean(l) && l?.type !== "LECTURE");
+              return (
+                <li key={g.id} className="rounded-ctl border border-line bg-soft px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="text-[14px] font-semibold leading-5">Група {g.name}</span>
+                    <StatusChip view={groupStatusView(g.status)} />
+                    {g.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
+                  </div>
+                  {own.length > 0 ? (
+                    <ul className="mt-1">
+                      {own.map((l) => (
+                        <LessonLine key={l.id} lesson={l} files={files} />
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-1.5 flex items-start gap-2 text-small text-warn-fg">
+                      <Icon name="alert" className="mt-0.5" />
+                      Занять немає: додайте заняття, інакше дані дисципліни неповні.
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        ) : discipline.status === "NO_SCHEDULED_CLASSES" ? (
+          <p className="text-small text-muted">Регулярних занять немає: вибір групи не потрібен.</p>
+        ) : discipline.status === "NEEDS_MATCHING_CONFIRMATION" ? null : (
+          <p className="text-small text-muted">{emptyDisciplineNote(discipline.status, courses.length > 0)}</p>
+        )}
+
+        {unresolved.length > 0 && (
+          <Alert tone="warn" title="Не вдалося розмістити записи розкладу">
+            <ul className="mt-1 list-disc pl-[18px]">
+              {unresolved.map((record) => (
+                <li key={record.id}>
+                  {record.message} ({record.location})
+                </li>
+              ))}
+            </ul>
+          </Alert>
+        )}
+
         <div>
-          <p className="text-small text-muted">Спільні лекції (обов’язкові для всіх груп)</p>
-          <ul>
-            {lectures.map((l) => (
-              <LessonLine key={l.id} lesson={l} files={files} />
-            ))}
-          </ul>
+          <Button variant="link" icon={open ? "chevron-up" : "plus"} onClick={() => setOpen(!open)} aria-expanded={open}>
+            {open ? "Сховати форму" : "Додати групу або заняття вручну"}
+          </Button>
         </div>
-      )}
 
-      {groups.length > 0 ? (
-        <ul className="grid gap-2.5 lg:grid-cols-2">
-          {groups.map((g) => {
-            // Спільні лекції прив'язані до кожної групи в даних, але показані один раз над групами.
-            const own = g.lessonIds
-              .map((id) => lessonById.get(id))
-              .filter((l): l is LessonDTO => Boolean(l) && l?.type !== "LECTURE");
-            return (
-              <li key={g.id} className="rounded-ctl border border-line bg-soft px-4 py-3">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="text-[14px] font-semibold leading-5">Група {g.name}</span>
-                  <StatusChip view={groupStatusView(g.status)} />
-                  {g.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
-                </div>
-                {own.length > 0 ? (
-                  <ul className="mt-1">
-                    {own.map((l) => (
-                      <LessonLine key={l.id} lesson={l} files={files} />
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-1.5 flex items-start gap-2 text-small text-warn-fg">
-                    <Icon name="alert" className="mt-0.5" />
-                    Занять немає: додайте заняття, інакше дані дисципліни неповні.
-                  </p>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      ) : discipline.status === "NO_SCHEDULED_CLASSES" ? (
-        <p className="text-small text-muted">Регулярних занять немає: вибір групи не потрібен.</p>
-      ) : discipline.status === "NEEDS_MATCHING_CONFIRMATION" ? null : (
-        <p className="text-small text-muted">{emptyDisciplineNote(discipline.status, courses.length > 0)}</p>
-      )}
-
-      {unresolved.length > 0 && (
-        <Alert tone="warn" title="Не вдалося розмістити записи розкладу">
-          <ul className="mt-1 list-disc pl-[18px]">
-            {unresolved.map((record) => (
-              <li key={record.id}>
-                {record.message} ({record.location})
-              </li>
-            ))}
-          </ul>
-        </Alert>
-      )}
-
-      <div>
-        <Button variant="link" icon={open ? "chevron-up" : "plus"} onClick={() => setOpen(!open)} aria-expanded={open}>
-          {open ? "Сховати форму" : "Додати групу або заняття вручну"}
-        </Button>
+        {open && (
+          <LessonForm
+            disciplineId={discipline.id}
+            groups={groups}
+            revision={revision}
+            weekLimit={weekLimit}
+            onChanged={onChanged}
+          />
+        )}
       </div>
-
-      {open && (
-        <LessonForm
-          disciplineId={discipline.id}
-          groups={groups}
-          revision={revision}
-          weekLimit={weekLimit}
-          onChanged={onChanged}
-        />
-      )}
     </Card>
   );
 }
