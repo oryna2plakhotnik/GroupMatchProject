@@ -23,7 +23,7 @@ export const DISCIPLINE_TYPE_LABELS: Record<string, string> = {
 
 export const DISCIPLINE_STATUS_LABELS: Record<string, string> = {
   CONFIRMED: "Підтверджено",
-  NEEDS_MATCHING_CONFIRMATION: "Потребує підтвердження зіставлення",
+  NEEDS_MATCHING_CONFIRMATION: "Підтвердьте відповідник",
   NOT_FOUND_IN_SCHEDULE: "Не знайдено в розкладах",
   NO_SCHEDULED_CLASSES: "Немає планових занять (підтверджено студентом)",
 };

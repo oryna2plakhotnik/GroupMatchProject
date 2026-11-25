@@ -65,18 +65,18 @@ function LessonLine({ lesson, files }: { lesson: LessonDTO; files: FileDTO[] }) 
             Не розміщено
           </Chip>
         )}
-        {sources.length > 0 && (
-          // Іконка файлу замість слова «Джерело:», щоб рядок вміщувався; підпис лишається для читачів екрана.
-          <span className="inline-flex items-center gap-1 text-[13px] text-muted">
-            <Icon name="file" size={14} />
-            <span className="sr-only">Джерело: </span>
-            {sources.join(", ")}
-          </span>
-        )}
-        {unplaced && (
-          <span className="text-[13px] text-muted">
-            у календарі не показується: {unplacedReasonLabels(lesson.calendarPlacement.reasons).join("; ")}
-          </span>
+        {(sources.length > 0 || unplaced) && (
+          // Джерело (і причина, якщо заняття не розміщено) — окремим рядком під основним.
+          <div className="flex basis-full flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
+            {sources.length > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <Icon name="file" size={14} />
+                <span className="sr-only">Джерело: </span>
+                {sources.join(", ")}
+              </span>
+            )}
+            {unplaced && <span>у календарі не показується: {unplacedReasonLabels(lesson.calendarPlacement.reasons).join("; ")}</span>}
+          </div>
         )}
       </div>
     </li>
@@ -104,25 +104,42 @@ export default function DisciplineCard({
 
   return (
     <Card as="li" className="space-y-3.5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-h3">{discipline.name}</h3>
-          <p className="text-small text-muted">
-            {discipline.type ? DISCIPLINE_TYPE_LABELS[discipline.type] : "Тип не визначено"}
-            {!expanded && ` · груп: ${groups.length}`}
-          </p>
+      {/* Праворуч нагорі завжди чип повноти даних і стрілка розгортання. Назва й статус зіставлення — зліва: на desktop
+          статус стоїть біля назви, а за довгої назви переходить на новий рядок; на mobile (`max-sm:contents`) він завжди
+          окремим рядком на всю ширину під назвою, щоб текст чипа не ламався в вузькій колонці. */}
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 sm:flex-nowrap">
+        <div className="max-sm:contents sm:flex sm:min-w-0 sm:flex-1 sm:flex-wrap sm:items-start sm:gap-x-3 sm:gap-y-2">
+          <div className="min-w-0 max-w-full max-sm:flex-1">
+            <h3 className="text-h3">{discipline.name}</h3>
+            <p className="text-small text-muted">
+              {discipline.type ? DISCIPLINE_TYPE_LABELS[discipline.type] : "Тип не визначено"}
+              {!expanded && ` · груп: ${groups.length}`}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 max-sm:order-3 max-sm:basis-full">
+            <StatusChip view={disciplineStatusView(discipline.status)} />
+            {discipline.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusChip view={disciplineStatusView(discipline.status)} />
-          <StatusChip view={dataCompleteView(discipline.dataComplete)} />
-          {discipline.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
+        {/* Висота 24 px = висоті першого рядка заголовка: чип і стрілка стоять на його рівні, а не посередині блоку. */}
+        <div className="flex h-6 shrink-0 items-center gap-2 max-sm:order-2">
+          {(() => {
+            const view = dataCompleteView(discipline.dataComplete);
+            return (
+              <Chip tone={view.tone} icon={view.icon}>
+                {/* На вузькому екрані — коротко («Повні»/«Неповні»), щоб лишалось місце для назви. */}
+                <span className="sm:hidden">{discipline.dataComplete ? "Повні" : "Неповні"}</span>
+                <span className="hidden sm:inline">{view.label}</span>
+              </Chip>
+            );
+          })()}
           <button
             type="button"
             aria-expanded={expanded}
             aria-controls={bodyId}
             aria-label={`${expanded ? "Згорнути" : "Розгорнути"} дисципліну: ${discipline.name}`}
             onClick={() => setExpanded(!expanded)}
-            className="grid h-8 w-8 place-items-center rounded-ctl text-muted hover:bg-soft hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+            className="-my-1 grid h-8 w-8 place-items-center rounded-ctl text-muted hover:bg-soft hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
           >
             <Icon name={expanded ? "chevron-up" : "chevron-down"} size={20} />
           </button>
