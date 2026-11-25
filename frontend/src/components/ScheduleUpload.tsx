@@ -77,10 +77,13 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
     if (!busy) setIgnored(false);
   }, [busy]);
 
-  // Довгий перелік згортається до перших файлів, але файли з помилкою видно завжди: їх треба замінити.
+  // Довгий перелік згортається до перших файлів, щоб блок лишався компактним. Сховані файли з помилкою не губляться:
+  // про них каже постійна сповістка над кнопкою розгортання.
   const collapsible = schedules.length > COLLAPSE_AFTER;
-  const visible = collapsible && !showAll ? schedules.filter((f, i) => i < COLLAPSED_SHOWN || f.status === "FAILED") : schedules;
+  const collapsed = collapsible && !showAll;
+  const visible = collapsed ? schedules.slice(0, COLLAPSED_SHOWN) : schedules;
   const hiddenCount = schedules.length - visible.length;
+  const hiddenFailedCount = schedules.slice(visible.length).filter((f) => f.status === "FAILED").length;
 
   const nameUnknown = schedules.some((f) => !names[f.id]);
   // Після успішної заміни підказки останнього результату («замініть його…») вже неактуальні.
@@ -156,7 +159,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
       </div>
 
       {schedules.length > 0 && (
-        <ul className="space-y-3">
+        <ul id="schedule-files-list" className="space-y-3">
           {visible.map((file) => (
             <ScheduleRow
               key={file.id}
@@ -172,10 +175,17 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
           ))}
         </ul>
       )}
-      {collapsible && (hiddenCount > 0 || showAll) && (
+      {hiddenFailedCount > 0 && (
+        <Alert tone="warn">
+          Серед схованих файлів не опрацьовано: {hiddenFailedCount}. Розгорніть список, щоб переглянути причини й замінити
+          їх.
+        </Alert>
+      )}
+      {collapsible && (
         <button
           type="button"
           aria-expanded={showAll}
+          aria-controls="schedule-files-list"
           onClick={() => setShowAll(!showAll)}
           className="inline-flex items-center gap-1 self-start rounded text-small font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
