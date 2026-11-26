@@ -44,13 +44,13 @@ export function overallStatus(a: AnalysisDTO): OverallStatus {
         description: "Дані змінено або аналіз ще не виконано для поточних даних.",
       };
     case "RUNNING":
-      return { kind: "RUNNING", title: "Аналіз уже виконується", tone: "neu", description: "Можна перевірити стан пізніше." };
+      return { kind: "RUNNING", title: "Аналіз уже виконується", tone: "neu", description: "Стан можна перевірити кнопкою «Перевірити стан»." };
     case "FAILED":
       return {
         kind: "FAILED",
         title: "Не вдалося виконати аналіз",
         tone: "err",
-        description: a.error?.message ?? "Дані студента збережено. Спробуйте запустити аналіз ще раз.",
+        description: a.error?.message ?? "Дані студента збережено.",
       };
     case "TIMED_OUT":
       if (a.outcome === "COMPATIBLE_SELECTION_FOUND") {
