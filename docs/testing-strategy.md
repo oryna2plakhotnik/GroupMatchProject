@@ -34,7 +34,7 @@
 | Unit: frontend | vitest (середовище `node`) | Чисті функції `frontend/src/lib/`, рендер компонентів у рядок | `frontend/src/**/*.test.ts(x)` |
 | Статичні перевірки | ruff, mypy, ESLint, `tsc` | Стиль, типи; відповідність `shared/` OpenAPI backend | `npm run check` |
 
-Backend-тестів найбільше (понад 500 тестових функцій; з параметризацією `pytest` виконує 1171 прогонів), бо вся бізнес-логіка живе на сервері (`AGENTS.md` §3). Frontend-компонентні тести з jsdom і React Testing Library не підключаємо: конфіг `frontend/vitest.config.ts` навмисно мінімальний.
+Backend-тестів найбільше (понад 500 тестових функцій; з параметризацією `pytest` виконує 1271 прогін на 26.11.2026), бо вся бізнес-логіка живе на сервері (`AGENTS.md` §3). Frontend-компонентні тести з jsdom і React Testing Library не підключаємо: конфіг `frontend/vitest.config.ts` навмисно мінімальний.
 
 ## 4. Організація файлів і назви
 

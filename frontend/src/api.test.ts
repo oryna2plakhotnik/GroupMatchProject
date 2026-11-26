@@ -65,3 +65,40 @@ describe("uploadSchedules і replaceFile: відповідність і реві
     expect(new Headers(sent[0].init.headers).get("If-Match")).toBe('"input-5"');
   });
 });
+
+describe("підтвердження даних (Епік 2, частина 2.2)", () => {
+  const sentBody = () => JSON.parse(sent[0].init.body as string);
+  const ifMatch = () => new Headers(sent[0].init.headers).get("If-Match");
+
+  it("confirmGroup: PUT /groups/{id}/confirmation з If-Match і тілом {confirmed}", async () => {
+    await api.confirmGroup("g1", false, 3);
+    expect(sent[0].url).toContain("/api/v1/groups/g1/confirmation");
+    expect(sent[0].init.method).toBe("PUT");
+    expect(sentBody()).toEqual({ confirmed: false });
+    expect(ifMatch()).toBe('"input-3"');
+  });
+
+  it("setAttendance: PUT /disciplines/{id}/attendance з тілом {value}", async () => {
+    await api.setAttendance("d1", "NO_SCHEDULED_CLASSES", 4);
+    expect(sent[0].url).toContain("/api/v1/disciplines/d1/attendance");
+    expect(sent[0].init.method).toBe("PUT");
+    expect(sentBody()).toEqual({ value: "NO_SCHEDULED_CLASSES" });
+    expect(ifMatch()).toBe('"input-4"');
+  });
+
+  it("patchDiscipline: PATCH /disciplines/{id} надсилає лише передані поля", async () => {
+    await api.patchDiscipline("d1", { semester: "SPRING" }, 6);
+    expect(sent[0].url).toContain("/api/v1/disciplines/d1");
+    expect(sent[0].init.method).toBe("PATCH");
+    expect(sentBody()).toEqual({ semester: "SPRING" });
+    expect(ifMatch()).toBe('"input-6"');
+  });
+
+  it("confirmPlanList: POST /input/confirm з confirmPlanList: true і порожнім periodConfirmations", async () => {
+    await api.confirmPlanList(5);
+    expect(sent[0].url).toContain("/api/v1/input/confirm");
+    expect(sent[0].init.method).toBe("POST");
+    expect(sentBody()).toEqual({ confirmPlanList: true, periodConfirmations: [] });
+    expect(ifMatch()).toBe('"input-5"');
+  });
+});

@@ -217,7 +217,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
         <p className="text-small text-muted">Лекція обов’язкова для всіх груп дисципліни.</p>
       )}
 
-      <div className="grid items-start gap-4 md:grid-cols-[180px_130px_130px_220px]">
+      <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.25fr)]">
         <Field label="День" htmlFor={`${uid}-day`}>
           <Dropdown
             id={`${uid}-day`}

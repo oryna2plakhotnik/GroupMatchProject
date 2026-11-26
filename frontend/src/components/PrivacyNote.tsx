@@ -1,10 +1,18 @@
-import Alert from "../ui/Alert";
+import Icon from "../ui/Icon";
 
-/** Правила обробки даних до першого завантаження (US-02, НП-7). */
+/**
+ * Правила обробки даних до першого завантаження (US-02, НП-7). Згорнуті за замовчуванням, як підказка:
+ * студент розгортає, коли потрібно. Нативний <details> дає клавіатуру й `aria-expanded` без зайвого коду.
+ */
 export default function PrivacyNote() {
   return (
-    <Alert tone="info" icon="lock" title="Як обробляються ваші дані">
-      <ul className="mt-1 list-disc space-y-1 pl-[18px]">
+    <details className="group rounded-ctl border border-info-bd bg-info-bg text-[14px] leading-5 text-info-fg">
+      <summary className="flex cursor-pointer list-none items-center gap-3 rounded-ctl px-4 py-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
+        <Icon name="lock" size={20} />
+        <span className="flex-1">Як обробляються ваші дані</span>
+        <Icon name="chevron-down" size={20} className="group-open:rotate-180" />
+      </summary>
+      <ul className="list-disc space-y-1 pb-3.5 pl-[52px] pr-4">
         <li>
           З ІНП зчитуються лише назви дисциплін, їхні семестри й типи — щоб показати перелік дисциплін обраного
           семестру.
@@ -17,6 +25,6 @@ export default function PrivacyNote() {
         </li>
         <li>Записатися на дисципліни потрібно самостійно в САЗ: сервіс не знає про вільні місця.</li>
       </ul>
-    </Alert>
+    </details>
   );
 }

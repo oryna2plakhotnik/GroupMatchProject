@@ -23,13 +23,13 @@ export default function Stepper({ current }: StepperProps) {
   return (
     <>
       <nav aria-label="Кроки роботи" className="hidden rounded-card border border-line bg-card px-5 py-4 md:block">
-        <ol className="grid grid-cols-5 gap-2">
+        <ol className="flex items-center justify-between gap-4">
           {STEPS.map((label, i) => {
             const n = i + 1;
             const state = stateOf(n, current);
             const dot = {
               done: "border-transparent bg-ok-bg text-ok-fg",
-              cur: "border-transparent bg-accent text-on-accent",
+              cur: "border-transparent bg-primary text-on-primary",
               todo: "border-line bg-soft text-muted",
             }[state];
             const text = {
@@ -41,7 +41,7 @@ export default function Stepper({ current }: StepperProps) {
               <li
                 key={label}
                 aria-current={state === "cur" ? "step" : undefined}
-                className="flex min-w-0 items-center gap-2.5 whitespace-nowrap text-small"
+                className="flex items-center gap-2.5 whitespace-nowrap text-small"
               >
                 <span
                   className={`inline-grid h-6 w-6 shrink-0 place-items-center rounded-full border text-xs font-semibold leading-none ${dot}`}
@@ -65,7 +65,7 @@ export default function Stepper({ current }: StepperProps) {
       >
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-2.5 text-[14px] font-semibold leading-5">
-            <span className="inline-grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-xs font-semibold leading-none text-on-accent">
+            <span className="inline-grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold leading-none text-on-primary">
               {current}
             </span>
             {name}
@@ -76,7 +76,7 @@ export default function Stepper({ current }: StepperProps) {
         </div>
         <div className="flex gap-1" aria-hidden="true">
           {STEPS.map((label, i) => {
-            const bar = { done: "bg-ok-fg", cur: "bg-accent", todo: "bg-soft" }[stateOf(i + 1, current)];
+            const bar = { done: "bg-ok-fg", cur: "bg-primary", todo: "bg-soft" }[stateOf(i + 1, current)];
             return <i key={label} className={`h-1 flex-1 rounded-sm ${bar}`} />;
           })}
         </div>

@@ -4,12 +4,12 @@ import Icon, { type IconName } from "./Icon";
 export type Tone = "ok" | "warn" | "err" | "info" | "man" | "neu";
 
 const TONES: Record<Tone, string> = {
-  ok: "border-ok-bd bg-ok-bg text-ok-fg",
-  warn: "border-warn-bd bg-warn-bg text-warn-fg",
-  err: "border-err-bd bg-err-bg text-err-fg",
-  info: "border-info-bd bg-info-bg text-info-fg",
-  man: "border-man-bd bg-man-bg text-man-fg",
-  neu: "border-neu-bd bg-neu-bg text-neu-fg",
+  ok: "bg-ok-bg text-ok-fg",
+  warn: "bg-warn-bg text-warn-fg",
+  err: "bg-err-bg text-err-fg",
+  info: "bg-info-bg text-info-fg",
+  man: "bg-man-bg text-man-fg",
+  neu: "bg-neu-bg text-neu-fg",
 };
 
 interface ChipProps {
@@ -22,7 +22,7 @@ interface ChipProps {
 export default function Chip({ tone, icon, children }: ChipProps) {
   return (
     <span
-      className={`inline-flex min-h-6 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${TONES[tone]}`}
+      className={`inline-flex min-h-6 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${TONES[tone]}`}
     >
       {icon && <Icon name={icon} size={14} />}
       {children}

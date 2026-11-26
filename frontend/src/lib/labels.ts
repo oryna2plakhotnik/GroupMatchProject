@@ -1,10 +1,13 @@
 // Підписи для значень контракту (api.md §3). Статуси визначає backend; тут лише текст.
 
-export const SEMESTER_LABELS: Record<string, string> = {
+export const SEMESTER_NAMES: Record<string, string> = {
   AUTUMN: "Осінній",
   SPRING: "Весняний",
-  SUMMER: "Літній (ДПВС)",
+  SUMMER: "Літній",
 };
+
+/** Уточнення до назви семестру (на вузькому екрані лишається лише для читачів екрана). */
+export const SEMESTER_QUALIFIERS: Record<string, string | undefined> = { SUMMER: "ДПВС" };
 
 /** Короткі назви семестрів для плашки в шапці. */
 export const SEMESTER_SHORT_LABELS: Record<string, string> = {
@@ -23,7 +26,7 @@ export const DISCIPLINE_TYPE_LABELS: Record<string, string> = {
 
 export const DISCIPLINE_STATUS_LABELS: Record<string, string> = {
   CONFIRMED: "Підтверджено",
-  NEEDS_MATCHING_CONFIRMATION: "Потребує підтвердження зіставлення",
+  NEEDS_MATCHING_CONFIRMATION: "Підтвердьте відповідник",
   NOT_FOUND_IN_SCHEDULE: "Не знайдено в розкладах",
   NO_SCHEDULED_CLASSES: "Немає планових занять (підтверджено студентом)",
 };
@@ -74,3 +77,27 @@ export const READINESS_LABELS: Record<string, string> = {
   PARTIAL: "Дані неповні",
   FULL: "Дані повні",
 };
+
+/** Заголовки блоку прогалин за кодами `InputIssue.code` і статусом файлів (епік 2 §6.4). */
+export const ISSUE_GROUP_LABELS = {
+  missingSchedule: "Дисципліни без даних",
+  incompleteGroup: "Неперевірені групи",
+  periodUnconfirmed: "Не визначено семестр",
+  failedFiles: "Неопрацьовані файли",
+  other: "Інше",
+} as const;
+
+/** Підпис кнопки, що відкриває форму типу й семестру дисципліни (картка дисципліни і підказка в блоці прогалин). */
+export const EDIT_TOGGLE_OPEN = "Змінити тип або семестр";
+
+export const CONFIRM_LABELS = {
+  groupConfirm: "Підтвердити склад занять",
+  groupCancel: "Скасувати підтвердження",
+  noClasses: "Немає планових занять",
+  regular: "Повернути регулярні заняття",
+  noClassesHidden:
+    "Щоб позначити «Немає планових занять», спершу скасуйте підтвердження груп цієї дисципліни.",
+  planList: "Підтвердити перелік дисциплін",
+  periodHint: `Спершу вкажіть семестр: відкрийте картку дисципліни з невизначеним семестром (див. «Не визначено семестр» вище) і виберіть семестр через «${EDIT_TOGGLE_OPEN}». Поки такі дисципліни є, перелік підтвердити не можна.`,
+  partial: "Аналіз буде частковим: для дисциплін і груп із неповними даними результат матиме часткове покриття.",
+} as const;

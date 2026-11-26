@@ -15,6 +15,9 @@ interface Props {
   options: readonly DropdownOption[];
   onChange: (value: string) => void;
   listLabel: string;
+  disabled?: boolean;
+  /** Текст, коли значення не вибрано. */
+  placeholder?: string;
 }
 
 /**
@@ -22,7 +25,7 @@ interface Props {
  * біле поле зі стрілкою праворуч. Замість нативного `<select>`, який на macOS має інший вигляд.
  * Клавіатура — логіка `TimeCombobox` плюс поведінка нативного select (`dropdownKeyAction`); фокус увесь час лишається на кнопці.
  */
-export default function Dropdown({ id, value, options, onChange, listLabel }: Props) {
+export default function Dropdown({ id, value, options, onChange, listLabel, disabled, placeholder }: Props) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const root = useRef<HTMLDivElement>(null);
@@ -76,6 +79,7 @@ export default function Dropdown({ id, value, options, onChange, listLabel }: Pr
         id={id}
         type="button"
         role="combobox"
+        disabled={disabled}
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-controls={open ? listId : undefined}
@@ -88,7 +92,7 @@ export default function Dropdown({ id, value, options, onChange, listLabel }: Pr
         }}
         className={`${controlClass()} relative flex items-center pr-10 text-left`}
       >
-        <span className="truncate">{current?.label ?? ""}</span>
+        <span className={`truncate ${current ? "" : "text-muted"}`}>{current?.label ?? placeholder ?? ""}</span>
         {/* Розміри (h-[38px] = h-10 мінус межі) прив'язані до CONTROL у ui/Field.tsx: змінюючи висоту поля, змініть і їх. */}
         <span className="pointer-events-none absolute right-px top-px grid h-[38px] w-9 place-items-center text-muted">
           <Icon name={open ? "chevron-up" : "chevron-down"} />

@@ -41,21 +41,22 @@ export default function AddDataPage() {
       </div>
 
       {/* Закріплена внизу вікна: кнопка переходу завжди під рукою, навіть коли список файлів довгий. */}
-      <div className="sticky bottom-0 z-10 -mx-4 -mb-6 !mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line bg-page px-4 py-3 md:-mx-6 md:-mb-8 md:px-6">
-        <p className="text-small text-muted">
-          {ready
-            ? "Далі: перевірка розпізнаних дисциплін."
-            : "Далі: перевірка розпізнаних дисциплін. Кнопка стане активною після опрацювання ІНП."}
-        </p>
+      <div className="sticky bottom-0 z-10 -mx-4 -mb-6 !mt-auto flex items-center justify-end bg-page px-4 py-3 md:-mx-6 md:-mb-8 md:px-6">
         {ready ? (
           <Link to="/check" className={buttonClass({ variant: "primary" })}>
             Перейти до перевірки
             <Icon name="arrow-right" />
           </Link>
         ) : (
-          <Button disabled iconRight="arrow-right">
-            Перейти до перевірки
-          </Button>
+          <>
+            <Button disabled iconRight="arrow-right" aria-describedby="next-step-hint">
+              Перейти до перевірки
+            </Button>
+            {/* Причину неактивної кнопки бачать лише користувачі допоміжних технологій. */}
+            <span id="next-step-hint" className="sr-only">
+              Кнопка стане активною після опрацювання ІНП.
+            </span>
+          </>
         )}
       </div>
     </div>
