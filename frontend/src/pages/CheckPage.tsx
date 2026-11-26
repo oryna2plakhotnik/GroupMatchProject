@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import DisciplineCard from "../components/DisciplineCard";
 import ErrorNote from "../components/ErrorNote";
+import PlanListConfirm from "../components/PlanListConfirm";
 import { needsAttention, sortByAttention } from "../lib/attention";
 import { isInpReady, readinessView } from "../lib/status";
 import { useInput } from "../lib/useInput";
@@ -43,7 +44,6 @@ export default function CheckPage() {
   // Без опрацьованого ІНП перевіряти нічого: повертаємо на крок 1.
   if (!inpFile || !isInpReady(inpFile.status)) return <Navigate to="/add" replace />;
 
-  const issueCount = data.issues.length;
   // Записи розкладу, які не вдалося віднести до жодної дисципліни, не належать жодній картці.
   const orphanRecords = data.unresolvedRecords.filter((r) => r.disciplineId === null);
 
@@ -160,6 +160,7 @@ export default function CheckPage() {
                     unresolved={data.unresolvedRecords.filter((r) => r.disciplineId === d.id)}
                     revision={revision}
                     weekLimit={data.period.effectiveWeekCount}
+                    sessionSemester={data.period.semester}
                     onChanged={refresh}
                   />
                 ))}
@@ -171,7 +172,7 @@ export default function CheckPage() {
         {/* Закріплена колонка не вище вікна: довгий вміст прокручується всередині, а не зникає за краєм екрана. */}
         <aside className="space-y-4 lg:-m-1 lg:p-1 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
           <Card className="space-y-4" as="section">
-            <div aria-live="polite" className="space-y-3.5">
+            <div className="space-y-3.5">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-h3">Підсумок повноти</h2>
                 {data.disciplines.length > 0 && (
@@ -181,28 +182,11 @@ export default function CheckPage() {
                   </span>
                 )}
               </div>
-              <StatusChip view={readinessView(data.readiness)} />
-              {issueCount > 0 && (
-                <details className="group border-t border-line pt-3">
-                  <summary className="flex cursor-pointer list-none items-center gap-1.5 text-small text-accent hover:underline">
-                    <Icon name="chevron-down" className="group-open:rotate-180" />
-                    Що потребує дій ({issueCount})
-                  </summary>
-                  <ul className="mt-2 list-disc space-y-1 pl-9 text-small">
-                    {data.issues.map((issue, i) => {
-                      const discipline = data.disciplines.find((d) => d.id === issue.disciplineId);
-                      const group = data.groups.find((g) => g.id === issue.groupId);
-                      return (
-                        <li key={i}>
-                          {discipline ? `${discipline.name}` : ""}
-                          {group ? `, група ${group.name}` : ""}: {issue.message}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </details>
-              )}
+              <div aria-live="polite">
+                <StatusChip view={readinessView(data.readiness)} />
+              </div>
             </div>
+            <PlanListConfirm data={data} revision={revision} onChanged={refresh} />
             <p className="text-small text-muted">
               Аналіз не змінює ваші дані й не використовує особистих побажань. Для дисциплін із неповними даними
               результат матиме часткове покриття: це буде позначено.

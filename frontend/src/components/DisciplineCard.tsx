@@ -6,11 +6,18 @@ import type {
   LessonDTO,
   MappingCandidateDTO,
   ScheduleCourseDTO,
+  Semester,
   UnresolvedRecordDTO,
 } from "../api";
-import { DAY_SHORT_LABELS, DISCIPLINE_TYPE_LABELS, LESSON_TYPE_LABELS } from "../lib/labels";
+import { DAY_SHORT_LABELS, DISCIPLINE_TYPE_LABELS, EDIT_TOGGLE_OPEN, LESSON_TYPE_LABELS } from "../lib/labels";
 import { emptyDisciplineNote, lessonSources, unplacedReasonLabels } from "../lib/mapping";
-import { dataCompleteView, disciplineStatusView, groupStatusView, MANUAL_VIEW } from "../lib/status";
+import {
+  dataCompleteView,
+  disciplineStatusView,
+  groupStatusView,
+  MANUAL_VIEW,
+  manuallyEditedView,
+} from "../lib/status";
 import { formatWeeks } from "../lib/weeks";
 import Alert from "../ui/Alert";
 import Button from "../ui/Button";
@@ -18,6 +25,9 @@ import Card from "../ui/Card";
 import Chip from "../ui/Chip";
 import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
+import AttendanceButton from "./AttendanceButton";
+import DisciplineEditForm from "./DisciplineEditForm";
+import GroupConfirmButton from "./GroupConfirmButton";
 import LessonForm from "./LessonForm";
 import MappingBlock from "./MappingBlock";
 
@@ -34,6 +44,8 @@ interface Props {
   unresolved: UnresolvedRecordDTO[];
   revision: number;
   weekLimit: number;
+  /** Семестр сесії: потрібен формі типу й семестру. Без нього форма не показується. */
+  sessionSemester?: Semester;
   /** Початково згорнута: лишається заголовок зі станом, решту можна розгорнути (фільтр «Потребують дій» на /check). */
   collapsedByDefault?: boolean;
   onChanged: () => void | Promise<unknown>;
@@ -93,10 +105,13 @@ export default function DisciplineCard({
   unresolved,
   revision,
   weekLimit,
+  sessionSemester,
   collapsedByDefault = false,
   onChanged,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const edited = manuallyEditedView(discipline.provenance.manuallyEditedFields);
   const [expanded, setExpanded] = useState(!collapsedByDefault);
   const bodyId = `discipline-${discipline.id}-body`;
   const lessonById = new Map(lessons.map((l) => [l.id, l]));
@@ -119,6 +134,7 @@ export default function DisciplineCard({
           <div className="flex flex-wrap items-center gap-2 max-sm:order-3 max-sm:basis-full">
             <StatusChip view={disciplineStatusView(discipline.status)} />
             {discipline.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
+            {edited && <StatusChip view={edited} />}
           </div>
         </div>
         {/* Висота 24 px = висоті першого рядка заголовка: чип і стрілка стоять на його рівні, а не посередині блоку. */}
@@ -147,6 +163,8 @@ export default function DisciplineCard({
       </div>
 
       <div id={bodyId} hidden={!expanded} className="space-y-3.5">
+        <AttendanceButton discipline={discipline} revision={revision} onChanged={onChanged} />
+
         {discipline.status === "NEEDS_MATCHING_CONFIRMATION" && (
           <MappingBlock
             discipline={discipline}
@@ -195,6 +213,12 @@ export default function DisciplineCard({
                       Занять немає: додайте заняття, інакше дані дисципліни неповні.
                     </p>
                   )}
+                  <GroupConfirmButton
+                    group={g}
+                    disciplineName={discipline.name}
+                    revision={revision}
+                    onChanged={onChanged}
+                  />
                 </li>
               );
             })}
@@ -217,11 +241,30 @@ export default function DisciplineCard({
           </Alert>
         )}
 
-        <div>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <Button variant="link" icon={open ? "chevron-up" : "plus"} onClick={() => setOpen(!open)} aria-expanded={open}>
             {open ? "Сховати форму" : "Додати групу або заняття вручну"}
           </Button>
+          {sessionSemester && (
+            <Button
+              variant="link"
+              icon={editOpen ? "chevron-up" : "pencil"}
+              onClick={() => setEditOpen(!editOpen)}
+              aria-expanded={editOpen}
+            >
+              {editOpen ? "Сховати тип і семестр" : EDIT_TOGGLE_OPEN}
+            </Button>
+          )}
         </div>
+
+        {editOpen && sessionSemester && (
+          <DisciplineEditForm
+            discipline={discipline}
+            sessionSemester={sessionSemester}
+            revision={revision}
+            onChanged={onChanged}
+          />
+        )}
 
         {open && (
           <LessonForm

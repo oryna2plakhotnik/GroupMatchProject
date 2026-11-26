@@ -18,6 +18,10 @@ export type UnresolvedRecordDTO = Schemas["UnresolvedRecordDTO"];
 export type ErrorObject = Schemas["ErrorObject"];
 export type Meta = Schemas["Meta"];
 export type Semester = PeriodDTO["semester"];
+export type InputConfirmedDTO = Schemas["InputConfirmedDTO"];
+export type InputIssue = Schemas["InputIssue"];
+export type DisciplinePatchIn = Schemas["DisciplinePatchIn"];
+export type AttendanceValue = Schemas["AttendanceIn"]["value"];
 
 const API_URL = import.meta.env.VITE_API_URL ?? "";
 const SESSION_KEY = "groupmatch.sessionId";
@@ -128,6 +132,34 @@ export const api = {
     request<Envelope<Schemas["MutationDTO"]>>(`/disciplines/${disciplineId}/mapping`, {
       method: "PUT",
       body: { courseRecordIds },
+      revision,
+    }),
+  /** Підтвердження складу занять групи (api.md §6): `confirmed: false` знімає підтвердження. */
+  confirmGroup: (groupId: string, confirmed: boolean, revision: number) =>
+    request<Envelope<Schemas["MutationDTO"]>>(`/groups/${groupId}/confirmation`, {
+      method: "PUT",
+      body: { confirmed },
+      revision,
+    }),
+  /** «Немає планових занять» (`NO_SCHEDULED_CLASSES`) або повернення `REGULAR` (api.md §6). */
+  setAttendance: (disciplineId: string, value: AttendanceValue, revision: number) =>
+    request<Envelope<Schemas["MutationDTO"]>>(`/disciplines/${disciplineId}/attendance`, {
+      method: "PUT",
+      body: { value },
+      revision,
+    }),
+  /** Виправлення типу й семестру дисципліни; патч непорожній, без `null` (api.md §6). */
+  patchDiscipline: (disciplineId: string, patch: DisciplinePatchIn, revision: number) =>
+    request<Envelope<Schemas["MutationDTO"]>>(`/disciplines/${disciplineId}`, {
+      method: "PATCH",
+      body: patch,
+      revision,
+    }),
+  /** Підтвердження переліку дисциплін; `periodConfirmations` у Епіку 2 лише `[]` (епік 2 §6.3). */
+  confirmPlanList: (revision: number) =>
+    request<Envelope<InputConfirmedDTO>>("/input/confirm", {
+      method: "POST",
+      body: { confirmPlanList: true, periodConfirmations: [] },
       revision,
     }),
   addGroup: (disciplineId: string, name: string, revision: number) =>
