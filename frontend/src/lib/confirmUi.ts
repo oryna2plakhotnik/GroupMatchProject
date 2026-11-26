@@ -1,4 +1,4 @@
-import type { DisciplinePatchIn, FileDTO, Semester } from "../api";
+import type { DisciplineDTO, DisciplinePatchIn, FileDTO, GroupDTO, Semester } from "../api";
 import { DISCIPLINE_TYPE_LABELS, SEMESTER_NAMES } from "./labels";
 
 type DisciplineType = NonNullable<DisciplinePatchIn["type"]>;
@@ -50,4 +50,16 @@ export function failedFileLabel(
 ): string {
   const kind = file.sourceType === "INP" ? "Файл ІНП" : "Файл розкладу";
   return file.error ? `${kind}: ${file.error.message}` : kind;
+}
+
+/**
+ * Чи пропонувати «Немає планових занять» (US-06, НП-1). Кнопка потрібна, коли підтверджених занять немає
+ * (немає груп чи жодна група не `COMPLETE`), і завжди для `NO_SCHEDULED_CLASSES` — повернути регулярні заняття.
+ * Інакше один клік вилучив би з розрахунку дисципліну з підтвердженими групами. Лише подання за статусами сервера.
+ */
+export function canDeclareNoClasses(
+  discipline: Pick<DisciplineDTO, "status">,
+  groups: Pick<GroupDTO, "status">[],
+): boolean {
+  return discipline.status === "NO_SCHEDULED_CLASSES" || !groups.some((g) => g.status === "COMPLETE");
 }

@@ -14,7 +14,7 @@ interface Props {
 
 /**
  * «Немає планових занять» для дисципліни без регулярних занять і повернення звичайного режиму (US-06, НП-1).
- * Статус визначає backend: групи й заняття не видаляються.
+ * Статус визначає backend: групи й заняття не видаляються. Коли кнопку показувати, вирішує `canDeclareNoClasses`.
  */
 export default function AttendanceButton({ discipline, revision, onChanged }: Props) {
   const none = discipline.status === "NO_SCHEDULED_CLASSES";

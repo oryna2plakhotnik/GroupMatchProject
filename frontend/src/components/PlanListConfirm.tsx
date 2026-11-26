@@ -1,5 +1,12 @@
 import { useMutation } from "@tanstack/react-query";
-import { api, type InputConfirmedDTO, type InputDTO, type InputIssue } from "../api";
+import {
+  api,
+  type DisciplineDTO,
+  type GroupDTO,
+  type InputConfirmedDTO,
+  type InputDTO,
+  type InputIssue,
+} from "../api";
 import { currentResult, failedFileLabel } from "../lib/confirmUi";
 import { useBusy } from "../lib/useBusy";
 import { groupIssues } from "../lib/issues";
@@ -17,6 +24,9 @@ interface Props {
   onChanged: () => void | Promise<unknown>;
 }
 
+const disciplineNameOf = (disciplines: Pick<DisciplineDTO, "id" | "name">[], id: string) =>
+  disciplines.find((d) => d.id === id)?.name;
+
 function List({ title, items }: { title: string; items: string[] }) {
   if (items.length === 0) return null;
   return (
@@ -29,6 +39,50 @@ function List({ title, items }: { title: string; items: string[] }) {
           <li key={i}>{item}</li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+interface ResultProps {
+  result: InputConfirmedDTO | undefined;
+  disciplines: Pick<DisciplineDTO, "id" | "name">[];
+  groups: Pick<GroupDTO, "id" | "disciplineId" | "name">[];
+}
+
+/**
+ * Підсумок підтвердження переліку. Живий регіон (`role="status"`) рендериться завжди, а вміст з'являється всередині:
+ * екранний зчитувач озвучує лише зміни в регіоні, який уже був на сторінці.
+ */
+export function PlanListResult({ result, disciplines, groups }: ResultProps) {
+  const disciplineName = (id: string) => disciplineNameOf(disciplines, id);
+  const groupLabel = (id: string) => {
+    const group = groups.find((g) => g.id === id);
+    if (!group) return undefined;
+    return `${disciplineName(group.disciplineId) ?? "Дисципліна"}, група ${group.name}`;
+  };
+  // ID, якого немає в поточних даних, пропускаємо: список із відповіді міг застаріти після зміни даних.
+  const names = (ids: string[], nameOf: (id: string) => string | undefined) =>
+    ids.flatMap((id) => {
+      const name = nameOf(id);
+      return name === undefined ? [] : [name];
+    });
+
+  return (
+    <div role="status" className="empty:hidden">
+      {result && (
+        <Alert tone={result.readiness === "FULL" ? "ok" : "warn"} title="Перелік дисциплін підтверджено">
+          <div className="mt-1 space-y-2 text-small">
+            <p className="flex flex-wrap items-center gap-2">
+              <StatusChip view={readinessView(result.readiness)} />
+              {!result.mutation.changed && <span>Перелік уже було підтверджено.</span>}
+            </p>
+            <List title="Враховано" items={names(result.includedDisciplineIds, disciplineName)} />
+            <List title="Не враховано" items={names(result.unaccountedDisciplineIds, disciplineName)} />
+            <List title="Неперевірені групи" items={names(result.uncheckedGroupIds, groupLabel)} />
+            {result.readiness === "PARTIAL" && <p>{CONFIRM_LABELS.partial}</p>}
+          </div>
+        </Alert>
+      )}
     </div>
   );
 }
@@ -52,24 +106,12 @@ export default function PlanListConfirm({ data, revision, onChanged }: Props) {
     onError: onChanged,
   });
 
-  const disciplineName = (id: string) => data.disciplines.find((d) => d.id === id)?.name;
-  const groupLabel = (id: string) => {
-    const group = data.groups.find((g) => g.id === id);
-    if (!group) return undefined;
-    return `${disciplineName(group.disciplineId) ?? "Дисципліна"}, група ${group.name}`;
-  };
+  const disciplineName = (id: string) => disciplineNameOf(data.disciplines, id);
   const issueLine = (issue: InputIssue) => {
     const discipline = issue.disciplineId ? disciplineName(issue.disciplineId) : undefined;
     const group = issue.groupId ? data.groups.find((g) => g.id === issue.groupId) : undefined;
     return `${discipline ?? ""}${group ? `, група ${group.name}` : ""}${discipline || group ? ": " : ""}${issue.message}`;
   };
-  // ID, якого немає в поточних даних, пропускаємо: список із відповіді міг застаріти після зміни даних.
-  const names = (ids: string[], nameOf: (id: string) => string | undefined) =>
-    ids.flatMap((id) => {
-      const name = nameOf(id);
-      return name === undefined ? [] : [name];
-    });
-
   const sections: { key: string; title: string; lines: string[] }[] = [
     { key: "missing", title: ISSUE_GROUP_LABELS.missingSchedule, lines: grouped.missingSchedule.map(issueLine) },
     { key: "period", title: ISSUE_GROUP_LABELS.periodUnconfirmed, lines: grouped.periodUnconfirmed.map(issueLine) },
@@ -105,20 +147,7 @@ export default function PlanListConfirm({ data, revision, onChanged }: Props) {
         <ErrorNote error={confirm.error} />
       </div>
 
-      {result && (
-        <Alert tone={result.readiness === "FULL" ? "ok" : "warn"} title="Перелік дисциплін підтверджено">
-          <div className="mt-1 space-y-2 text-small">
-            <p className="flex flex-wrap items-center gap-2">
-              <StatusChip view={readinessView(result.readiness)} />
-              {!result.mutation.changed && <span>Перелік уже було підтверджено.</span>}
-            </p>
-            <List title="Враховано" items={names(result.includedDisciplineIds, disciplineName)} />
-            <List title="Не враховано" items={names(result.unaccountedDisciplineIds, disciplineName)} />
-            <List title="Неперевірені групи" items={names(result.uncheckedGroupIds, groupLabel)} />
-            {result.readiness === "PARTIAL" && <p>{CONFIRM_LABELS.partial}</p>}
-          </div>
-        </Alert>
-      )}
+      <PlanListResult result={result} disciplines={data.disciplines} groups={data.groups} />
     </div>
   );
 }

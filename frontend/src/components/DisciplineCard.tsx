@@ -9,7 +9,14 @@ import type {
   Semester,
   UnresolvedRecordDTO,
 } from "../api";
-import { DAY_SHORT_LABELS, DISCIPLINE_TYPE_LABELS, EDIT_TOGGLE_OPEN, LESSON_TYPE_LABELS } from "../lib/labels";
+import { canDeclareNoClasses } from "../lib/confirmUi";
+import {
+  CONFIRM_LABELS,
+  DAY_SHORT_LABELS,
+  DISCIPLINE_TYPE_LABELS,
+  EDIT_TOGGLE_OPEN,
+  LESSON_TYPE_LABELS,
+} from "../lib/labels";
 import { emptyDisciplineNote, lessonSources, unplacedReasonLabels } from "../lib/mapping";
 import {
   dataCompleteView,
@@ -163,7 +170,12 @@ export default function DisciplineCard({
       </div>
 
       <div id={bodyId} hidden={!expanded} className="space-y-3.5">
-        <AttendanceButton discipline={discipline} revision={revision} onChanged={onChanged} />
+        {canDeclareNoClasses(discipline, groups) ? (
+          <AttendanceButton discipline={discipline} revision={revision} onChanged={onChanged} />
+        ) : (
+          // Кнопку приховано, бо є підтверджені групи: пояснюємо, як дійти до дії, а не залишаємо глухий кут.
+          <p className="text-small text-muted">{CONFIRM_LABELS.noClassesHidden}</p>
+        )}
 
         {discipline.status === "NEEDS_MATCHING_CONFIRMATION" && (
           <MappingBlock

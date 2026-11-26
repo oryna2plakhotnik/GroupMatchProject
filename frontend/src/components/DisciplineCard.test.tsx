@@ -10,6 +10,7 @@ import type {
   ScheduleCourseDTO,
   UnresolvedRecordDTO,
 } from "../api";
+import { CONFIRM_LABELS } from "../lib/labels";
 import DisciplineCard from "./DisciplineCard";
 
 // Рендер у рядок (середовище node): початковий стан картки дисципліни на /check для даних із розкладу.
@@ -196,5 +197,45 @@ describe("DisciplineCard: зіставлення з розкладом", () => {
     const html = render({ status: "CONFIRMED", candidates: [], groups: [g1], lessons: [lecture] });
     expect(html).toContain("Занять немає");
     expect(html.split("Лекція (спільна)").length - 1).toBe(1);
+  });
+});
+
+describe("DisciplineCard: кнопка «Немає планових занять» за підтвердженими заняттями", () => {
+  // Доступна назва кнопки будується з тієї ж константи, що й у AttendanceButton: зміна підпису не робить тести порожніми.
+  const noClassesButton = `aria-label="${CONFIRM_LABELS.noClasses}:`;
+  const withLesson = {
+    groups: [group],
+    lessons: [lesson("l1", { status: "PLACEABLE", reasons: [] })],
+  };
+
+  it("є підтверджена група — кнопки немає", () => {
+    const html = render({ status: "CONFIRMED", candidates: [], ...withLesson });
+    // Шукаємо саме кнопку за її доступною назвою: сама фраза є й у підказці, чому кнопку приховано.
+    expect(html).not.toContain(noClassesButton);
+  });
+
+  it("кнопку приховано через підтверджену групу — картка пояснює, що робити (скасувати підтвердження груп)", () => {
+    const html = render({ status: "CONFIRMED", candidates: [], ...withLesson });
+    expect(html).toContain("спершу скасуйте підтвердження груп");
+  });
+
+  it("підказки немає, коли кнопка доступна", () => {
+    expect(render({ status: "NOT_FOUND_IN_SCHEDULE", candidates: [] })).not.toContain("спершу скасуйте підтвердження груп");
+    expect(render({ status: "NO_SCHEDULED_CLASSES", candidates: [], ...withLesson })).not.toContain(
+      "спершу скасуйте підтвердження груп",
+    );
+  });
+
+  it("немає підтверджених занять — кнопка є", () => {
+    expect(render({ status: "NOT_FOUND_IN_SCHEDULE", candidates: [] })).toContain(noClassesButton);
+    const unchecked: GroupDTO = { ...group, status: "UNCHECKED_MISSING_DATA" };
+    expect(render({ status: "CONFIRMED", candidates: [], groups: [unchecked] })).toContain(
+      noClassesButton,
+    );
+  });
+
+  it("NO_SCHEDULED_CLASSES — пропонує повернути регулярні заняття, навіть із підтвердженою групою", () => {
+    const html = render({ status: "NO_SCHEDULED_CLASSES", candidates: [], ...withLesson });
+    expect(html).toContain("Повернути регулярні заняття");
   });
 });

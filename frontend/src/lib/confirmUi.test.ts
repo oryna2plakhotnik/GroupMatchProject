@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { GroupDTO } from "../api";
 import {
+  canDeclareNoClasses,
   currentResult,
   failedFileLabel,
   isDisciplineType,
@@ -76,5 +78,33 @@ describe("failedFileLabel: перелік неопрацьованих файл�
       error: null,
     };
     expect(failedFileLabel(file)).toBe("Файл розкладу");
+  });
+});
+
+describe("canDeclareNoClasses: коли пропонувати «Немає планових занять»", () => {
+  const groups = (...statuses: GroupDTO["status"][]) => statuses.map((status) => ({ status }));
+
+  it("дисципліна без груп — пропонує", () => {
+    expect(canDeclareNoClasses({ status: "NOT_FOUND_IN_SCHEDULE" }, [])).toBe(true);
+  });
+
+  it("лише неперевірені групи — пропонує", () => {
+    expect(
+      canDeclareNoClasses({ status: "CONFIRMED" }, groups("UNCHECKED_MISSING_DATA", "UNCHECKED_MISSING_DATA")),
+    ).toBe(true);
+  });
+
+  it("відповідник ще не підтверджено, підтверджених груп немає — пропонує", () => {
+    expect(canDeclareNoClasses({ status: "NEEDS_MATCHING_CONFIRMATION" }, [])).toBe(true);
+  });
+
+  it("є хоча б одна підтверджена група (COMPLETE) — не пропонує", () => {
+    expect(canDeclareNoClasses({ status: "CONFIRMED" }, groups("UNCHECKED_MISSING_DATA", "COMPLETE"))).toBe(false);
+    expect(canDeclareNoClasses({ status: "NEEDS_MATCHING_CONFIRMATION" }, groups("COMPLETE"))).toBe(false);
+  });
+
+  it("NO_SCHEDULED_CLASSES — завжди доступне повернення регулярних занять, навіть за COMPLETE-групи", () => {
+    expect(canDeclareNoClasses({ status: "NO_SCHEDULED_CLASSES" }, [])).toBe(true);
+    expect(canDeclareNoClasses({ status: "NO_SCHEDULED_CLASSES" }, groups("COMPLETE"))).toBe(true);
   });
 });
