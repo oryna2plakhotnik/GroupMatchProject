@@ -29,9 +29,18 @@ README описує погоджений обсяг MVP. Точні бізнес
 
 Frontend: [groupmatch-ashy.vercel.app](https://groupmatch-ashy.vercel.app) (Vercel) · API [groupmatch-api.onrender.com](https://groupmatch-api.onrender.com/api/v1/health) (Render). Після простою перший запит до API триває до ~40 с (холодний старт безкоштовного тарифу). Перевірка після деплою: `API_URL=https://groupmatch-api.onrender.com WEB_URL=https://groupmatch-ashy.vercel.app npm run smoke:deploy`.
 
-## Walking Skeleton: поточний стан і запуск
+## Поточний стан і запуск
 
-Реалізовано позиції «Обов’язково» першого сценарію (`docs/epics/first-scenario.md`): анонімна сесія (`POST /sessions`, `GET /session`), імпорт ІНП (`POST /files`, `PUT /files/{id}` для файлу у стані FAILED), `GET /input`, ручне додавання груп і занять (`POST /disciplines/{id}/groups`, `POST /disciplines/{id}/lessons`), міграції `0001`–`0003`. UI: старт сесії → додавання ІНП → перелік дисциплін обраного семестру з формами груп і занять. З «Бажано» реалізовано очищення прострочених сесій (ADR-0005): при запуску backend і щогодини, поки процес працює; `SESSION_CLEANUP_ENABLED` і `SESSION_CLEANUP_INTERVAL_SECONDS` у `.env`. Інші позиції «Бажано» та «Якщо лишиться час», розклади, підтвердження переліку, аналіз, календар і експорт **не реалізовано**.
+Стан на 2026-11-26 (`main`). Реалізовано:
+
+- **Перший сценарій** (`docs/epics/first-scenario.md`): анонімна сесія (`POST /sessions`, `GET /session`), імпорт ІНП (`POST /files`, `PUT /files/{id}` для файлу у стані FAILED), `GET /input`, ручне додавання груп і занять (`POST /disciplines/{id}/groups`, `/lessons`), очищення прострочених сесій (ADR-0005; `SESSION_CLEANUP_ENABLED`, `SESSION_CLEANUP_INTERVAL_SECONDS`).
+- **Розклади XLSX** (Епік 4, частково): парсер шаблону, завантаження й заміна файлу розкладу (`POST /files`, `PUT /files/{id}`), перевірка семестру файлу, зіставлення курсу розкладу з дисципліною ІНП (`PUT /disciplines/{id}/mapping`) і UI зіставлення (точний і схожий збіг, явне підтвердження).
+- **Підтвердження даних** (Епік 2): склад занять групи (`PUT /groups/{id}/confirmation`), «Немає планових занять» (`PUT /disciplines/{id}/attendance`), тип і семестр дисципліни (`PATCH /disciplines/{id}`), перелік дисциплін (`POST /input/confirm`), блок прогалин і підсумок повноти на `/check`.
+- **Контракт аналізу** (Епік 3.1): `AnalysisDTO`, таблиця `analysis_results`, `GET /analysis` (поки без результату). Міграції `0001`–`0004`.
+- **UI:** старт (`/`) → додавання ІНП і розкладів (`/add`) → перевірка й підтвердження (`/check`) → екран очікування аналізу (`/analysis`), темна тема, покроковий індикатор.
+- **Розгортання:** Vercel і Render (див. вище), `npm run smoke:deploy`.
+
+**Не реалізовано:** сам аналіз (`POST /analysis`; кнопка «Запустити аналіз» веде на екран-заглушку з позначкою «Заглушка»), категорії й альтернативи, календар, HTML-звіт, вступна сторінка (US-00/01), DOCX-розклади (`DOCX поки не підтримується`), кнопка демо-даних, виправлення імпортованих даних (US-08).
 
 > Шлях health — `/api/v1/health`: за `docs/architecture/api.md` базовий префікс `/api/v1`.
 
@@ -46,7 +55,7 @@ npm test             # усі автотести однією командою: 
 npm run check        # повна перевірка: ruff, mypy, pytest, ESLint, typecheck, vitest, збірка, відповідність shared/
 ```
 
-Тривалість повного pytest (понад 1200 тестів) залежить від затримки до БД: на віддаленій тестовій БД це може бути десятки хвилин, а vitest виконується за секунди. Для швидкої перевірки запускайте один файл backend (нижче) або `npm run test:frontend`.
+Тривалість повного pytest (1271 тест) залежить від затримки до БД: на віддаленій тестовій БД на Neon вимірювалося 11 хв (26.11.2026), раніше — до 23 хв; vitest виконується за секунди. Для швидкої перевірки запускайте один файл backend (нижче) або `npm run test:frontend`.
 
 Тести БД виконуються лише на окремій `TEST_DATABASE_URL` (база `test_<ім'я>`, див. `docs/dev/database.md`); без неї вони падають із поясненням. Один файл backend: `cd backend && .venv/bin/python -m pytest tests/test_api_manual_edges.py` (змінні з `.env` для ручного запуску потрібно задати в середовищі; у Windows замість `.venv/bin/python` — `.venv/Scripts/python`; увесь backend — `npm run test:backend`). Стратегія, межі автоматизації й ізоляція даних — `docs/testing-strategy.md`; покриття, ручний чекліст і знайдені дефекти — `docs/testing-report.md`.
 
@@ -85,9 +94,9 @@ npm run dev
 | Health | http://localhost:8000/api/v1/health (також через UI-проксі: http://localhost:5173/api/v1/health) |
 | OpenAPI / Swagger | http://localhost:8000/docs, схема — http://localhost:8000/openapi.json |
 
-### Як перевірити перший сценарій
+### Як перевірити поточний сценарій
 
-Ручна перевірка UI за `docs/epics/first-scenario.md` (§9).
+Ручна перевірка UI: кроки першого сценарію (`docs/epics/first-scenario.md`, §9) і нові кроки 7–11. Розширений чекліст із результатами — `docs/testing-report.md` §3.
 
 Передумови: одноразово `npm run setup`; у `.env` — `DATABASE_URL` (спільна dev-БД на Neon або локальна) і власна `TEST_DATABASE_URL` на базу `test_<ім'я>` (`docs/dev/database.md`). Міграції на спільну dev-БД застосовує лише їхній автор, решта перед `npm run dev` оновлює свою гілку, щоб міграція була в коді.
 
@@ -97,6 +106,11 @@ npm run dev
 4. Переглянути перелік дисциплін обраного семестру.
 5. Додати вручну групу й заняття, зокрема перевірити некоректні тижні («чис.»).
 6. Перезавантажити сторінку, потім перезапустити backend: дані мають зберегтися.
+7. На `/add` завантажити розклад XLSX (еталон — `backend/tests/fixtures/schedule_sample.xlsx`, весняний семестр). Файл `schedule_autumn.xlsx` у весняній сесії має бути відхилений через невідповідність семестру.
+8. На `/check` підтвердити відповідники курсів розкладу з дисциплінами («Підтвердити відповідник»).
+9. Підтвердити склад занять групи («Підтвердити склад занять») і, для дисципліни без регулярних занять, «Немає планових занять».
+10. Підтвердити перелік дисциплін («Підтвердити перелік дисциплін»): з'являється підсумок «Дані повні» або «Дані неповні».
+11. Натиснути «Запустити аналіз»: відкривається екран очікування з позначкою «Заглушка» (аналіз ще не підключено).
 
 Автоматичні перевірки — `npm run check`.
 
@@ -122,7 +136,7 @@ FROM source_files ORDER BY created_at DESC LIMIT 5;
 
 Після кроків 3–5 у `source_files` має бути один рядок `INP` зі статусом `PROCESSED` або `PROCESSED_WITH_WARNINGS` (ім'я файла — нейтральне «ІНП.pdf»), а в `workspaces` — додані групи й заняття; `input_revision` у `sessions` зростає з кожною зміною. Після перезапуску backend ті самі рядки лишаються. Повний `id` сесії є секретом доступу, тому запити показують лише його початок: не вставляйте повні ідентифікатори в чати, PR чи логи.
 
-**Що в цьому епіку не реалізовано:** розклади XLSX/DOCX і зіставлення, підтвердження переліку, аналіз і категорії, календар, HTML-звіт.
+**Що ще не реалізовано:** аналіз і категорії, календар, HTML-звіт, DOCX-розклади (повний перелік — на початку розділу «Поточний стан і запуск»).
 
 ### Перевірка
 
@@ -136,12 +150,14 @@ curl -i http://localhost:8000/api/v1/health
 
 ```bash
 psql -h localhost -p 5433 -U groupmatch groupmatch -c "SELECT version_num FROM alembic_version" -c "\d sessions"
-# version_num = 0003
+# version_num = 0004
 ```
 
 | Команда | Дія |
 | --- | --- |
-| `npm test` | backend smoke-тести (pytest) + vitest frontend + typecheck frontend |
+| `npm test` | усі автотести: pytest backend (1271 тест) + vitest frontend (254) + typecheck frontend |
+| `npm run test:frontend` | лише vitest (≈ 1 с) |
+| `npm run check` | ruff, mypy, pytest, ESLint, typecheck, vitest, збірка, відповідність `shared/` |
 | `npm run build` | typecheck і збірка frontend |
 | `npm run gen:api` | оновити `shared/openapi.json` і `shared/src/api.d.ts` з OpenAPI backend |
 | `npm run db:up` / `db:down` | запустити / зупинити локальну БД |
