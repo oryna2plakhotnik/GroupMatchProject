@@ -12,7 +12,7 @@ import {
 } from "./analysisLabels";
 
 // Тексти й тони — `docs/epics/05-results-calendar.md` §6.5, §6.7 і §6.10 (тексти §6.10 затверджено Т1, задача #133).
-// Самі тести затверджує Т1 окремо (PR #166); суфікс П-1 для NO_CONFLICT_FREE_GROUP — її рішення (див. PR).
+// Тести затверджено Т1; суфікс П-1 не додається до NO_CONFLICT_FREE_GROUP (рішення Т1, PR #166).
 
 const GLOBAL_FULL = { mode: "GLOBAL", coverage: "FULL" } as const;
 const LOCAL_FULL = { mode: "LOCAL", coverage: "FULL" } as const;
@@ -35,7 +35,8 @@ describe("категорії дисциплін (§6.5)", () => {
 
   it("додають «— локально за П-1» за LOCAL", () => {
     expect(categoryLabel("ONLY_COMPATIBLE", LOCAL_FULL)).toBe("Єдина сумісна група — локально за П-1");
-    expect(categoryLabel("NO_CONFLICT_FREE_GROUP", LOCAL_FULL)).toBe("Немає груп без накладок — локально за П-1");
+    // Рішення Т1 (рев'ю PR #166, Б1): суфікс уже вбудований у визначення категорії, тож не додається.
+    expect(categoryLabel("NO_CONFLICT_FREE_GROUP", LOCAL_FULL)).toBe("Немає груп без накладок");
   });
 
   it("додають «лише для перевіреної частини» за PARTIAL", () => {
@@ -109,7 +110,7 @@ describe("перетини (§6.7)", () => {
     expect(OVERLAP_KIND_LABELS).toEqual({
       CROSS_DISCIPLINE: "Перетин при поєднанні цих груп",
       ALTERNATIVE_GROUPS: "Альтернативні групи однієї дисципліни",
-      INTERNAL_GROUP: expect.stringContaining("внутрішня накладка"),
+      INTERNAL_GROUP: "Внутрішня накладка групи — перевірте дані заняття",
     });
   });
 

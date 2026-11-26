@@ -9,9 +9,11 @@ import {
   noSolution,
   notCalculated,
   partial,
+  partialNoSolution,
   running,
   timedOut,
   timedOutSetFound,
+  timedOutSetFoundPartial,
 } from "../dev/fixtures/analysis";
 import type { AnalysisDTO } from "../api";
 import { exportAvailability, formatChange, formatCondition, overallStatus, resultValidity, runErrorView, toCalendarSource } from "./analysisView";
@@ -63,8 +65,7 @@ describe("overallStatus (§6.4, §6.10)", () => {
   });
 
   it("PARTIAL + NO_COMPATIBLE_SOLUTION не називається «Сумісного рішення немає»", () => {
-    const noSolutionPartial: AnalysisDTO = { ...partial, outcome: "NO_COMPATIBLE_SOLUTION" };
-    const s = overallStatus(noSolutionPartial);
+    const s = overallStatus(partialNoSolution);
     expect(s.kind).toBe("PARTIAL");
     expect(s.title).toBe("Частковий аналіз");
     expect(s.title).not.toBe("Сумісного рішення немає");
@@ -101,6 +102,30 @@ describe("overallStatus (§6.4, §6.10)", () => {
   it("RUNNING і NOT_CALCULATED", () => {
     expect(overallStatus(running)).toMatchObject({ kind: "RUNNING", title: "Аналіз уже виконується", tone: "neu" });
     expect(overallStatus(notCalculated).kind).toBe("NOT_CALCULATED");
+  });
+});
+
+describe("межі висновків у описах статусів (рев'ю Т1, В1)", () => {
+  it("COMPATIBLE: це не вибір за студента", () => {
+    expect(overallStatus(compatible).description).toContain("не вибір за студента");
+  });
+
+  it("PARTIAL: висновок лише для перевіреної частини", () => {
+    expect(overallStatus(partial).description).toContain("лише перевіреної частини");
+  });
+
+  it("TIMED_OUT із доведеним набором за PARTIAL зберігає межу перевіреної частини", () => {
+    expect(overallStatus(timedOutSetFound).description).not.toContain("перевіреної частини");
+    const s = overallStatus(timedOutSetFoundPartial);
+    expect(s.kind).toBe("TIMED_OUT_SET_FOUND");
+    expect(s.description).toContain("Сумісний набір існує, категоризацію не завершено");
+    expect(s.description).toContain("лише перевіреної частини");
+  });
+
+  it("COMPLETED без доведеного висновку не називається сумісним вибором", () => {
+    const s = overallStatus({ ...compatible, outcome: "UNDETERMINED" });
+    expect(s).toMatchObject({ kind: "UNDETERMINED", tone: "neu" });
+    expect(s.title).not.toBe("Сумісний вибір знайдено");
   });
 });
 
@@ -174,6 +199,7 @@ describe("exportAvailability (api.md §14)", () => {
 
   it("недоступний за іншої schemaVersion, ніж 2 (api.md §14)", () => {
     // Тип shared фіксує `schemaVersion: 2`, тому інше значення моделюємо приведенням: так виглядала б відповідь новішої схеми.
+    // Виняток із заборони приведень типів: інакше стан «новіша схема» не змоделювати.
     const otherSchema = {
       ...compatible,
       details: compatible.details && { ...compatible.details, schemaVersion: 3 as unknown as 2 },
@@ -225,6 +251,10 @@ describe("runErrorView (§6.1)", () => {
     for (const [code, status] of lost) {
       expect(runErrorView({ status, code }).action).toBe("SESSION_LOST");
     }
+  });
+
+  it("428 PRECONDITION_REQUIRED — отримати чинну ревізію (api.md §11)", () => {
+    expect(runErrorView({ status: 428, code: "PRECONDITION_REQUIRED" }).action).toBe("REFETCH_INPUT");
   });
 
   it("404 RESOURCE_NOT_FOUND — оновити вхід (api.md §11)", () => {

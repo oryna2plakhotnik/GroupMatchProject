@@ -262,7 +262,7 @@
 
 | Умова | Суфікс | До яких значень |
 | --- | --- | --- |
-| `classificationMode = LOCAL` | «— локально за П-1» | Категорії груп і дисциплін (§6.5) та `compatibility = NOT_FEASIBLE` (`api.md` §8). До `FEASIBLE` не додається: `api.md` цього не передбачає |
+| `classificationMode = LOCAL` | «— локально за П-1» | Категорії дисциплін (§6.5), крім `NO_CONFLICT_FREE_GROUP` (суфікс уже вбудований у її визначення: рішення Т1, PR #166), та `compatibility = NOT_FEASIBLE` (`api.md` §8). До `FEASIBLE` не додається: `api.md` цього не передбачає |
 | `coverage = PARTIAL` | «лише для перевіреної частини» (окремим рядком або в дужках) | Категорії, `FEASIBLE`, `NOT_FEASIBLE`. До `ONLY_VERIFIED_OPTION` не додається: межа вже в підписі |
 
 Суфікси не додаються до `compatibility` = `UNCHECKED`, `UNDETERMINED` і до `qualification` = `NO_GROUP_CHOICE`, `UNVERIFIED`, `NOT_FINISHED`. Це підписи про брак даних, незавершеність чи відсутність вибору, а не про перевірений висновок: «Не перевірено… — лише для перевіреної частини» вводило б в оману.

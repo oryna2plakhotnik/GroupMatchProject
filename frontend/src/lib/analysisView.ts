@@ -35,6 +35,7 @@ export interface OverallStatus {
 }
 
 /** Заголовок, тон і пояснення стану сторінки результату (§6.4, §6.10). */
+// Викликати лише для чинного результату (`resultValidity === "VALID"`); чинність функція не перевіряє.
 export function overallStatus(a: AnalysisDTO): OverallStatus {
   switch (a.executionStatus) {
     case "NOT_CALCULATED":
@@ -60,14 +61,17 @@ export function overallStatus(a: AnalysisDTO): OverallStatus {
           title: "Не вдалося завершити аналіз",
           tone: "warn",
           description:
-            "Сумісний набір існує, категоризацію не завершено. Категорії не подаються як остаточні. Таймаут не доводить відсутності рішення.",
+            "Сумісний набір існує, категоризацію не завершено. Категорії не подаються як остаточні. Таймаут не доводить відсутності рішення." +
+            (a.coverage === "PARTIAL" ? " Висновок стосується лише перевіреної частини." : ""),
         };
       }
       return {
         kind: "TIMED_OUT",
         title: "Не вдалося завершити аналіз",
         tone: "warn",
-        description: "Час обчислення вичерпано. Таймаут не доводить відсутності рішення.",
+        description:
+          "Час обчислення вичерпано. Таймаут не доводить відсутності рішення." +
+          (a.coverage === "PARTIAL" ? " Дані часткові: висновки стосуватимуться лише перевіреної частини." : ""),
       };
     case "COMPLETED":
       if (a.coverage === "PARTIAL") {
@@ -113,7 +117,8 @@ export interface CalendarSource {
   lessons: LessonDTO[];
   /** `null` — позначок перетинів немає (джерело — `InputDTO`). */
   overlaps: CalendarOverlapDTO[] | null;
-  overlapOverviewComplete: boolean;
+  /** `null` для джерела `INPUT`: позначок перетинів немає, тож застереження про неповний огляд не потрібне. */
+  overlapOverviewComplete: boolean | null;
 }
 
 /** Єдина форма джерела календаря: каталог результату лише для чинного COMPLETED, інакше `InputDTO` (§6.3). */
@@ -127,7 +132,7 @@ export function toCalendarSource(input: InputDTO, analysis: AnalysisDTO | null, 
       overlapOverviewComplete: details.overlapOverviewComplete,
     };
   }
-  return { kind: "INPUT", lessons: input.lessons, overlaps: null, overlapOverviewComplete: false };
+  return { kind: "INPUT", lessons: input.lessons, overlaps: null, overlapOverviewComplete: null };
 }
 
 export type ExportUnavailableReason =
@@ -181,6 +186,9 @@ export function runErrorView({ status, code }: { status?: number; code?: string 
     case "INPUT_CHANGED_DURING_ANALYSIS":
     case "INPUT_REVISION_MISMATCH":
       return { action: "REFETCH_INPUT", message: "Дані змінилися. Перевірте їх і запустіть аналіз ще раз." };
+    case "PRECONDITION_REQUIRED":
+      return { action: "REFETCH_INPUT", message: "Не вдалося визначити редакцію даних. Дані оновлено." };
+    // Для `POST /analysis` недосяжний; лишено за `api.md` §11 для запитів, що торкаються окремих записів.
     case "RESOURCE_NOT_FOUND":
       return { action: "REFETCH_INPUT", message: "Запис більше не існує. Дані оновлено." };
     case "NETWORK_ERROR":

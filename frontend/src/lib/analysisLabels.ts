@@ -40,7 +40,9 @@ export const CATEGORY_LABELS: Record<Category, string> = {
 };
 
 export function categoryLabel(category: Category, ctx: LabelContext): string {
-  return withSuffixes(CATEGORY_LABELS[category], ctx);
+  // `NO_CONFLICT_FREE_GROUP` уже означає «навіть локально за П-1», тому суфікс П-1 не додається (рев'ю Т1, Б1).
+  const mode = category === "NO_CONFLICT_FREE_GROUP" ? "GLOBAL" : ctx.mode;
+  return withSuffixes(CATEGORY_LABELS[category], { ...ctx, mode });
 }
 
 export const COMPATIBILITY_VIEWS: Record<Compatibility, LabelView> = {
@@ -73,7 +75,7 @@ export const PROOF_SCOPE_VIEWS: Record<ProofScope, LabelView> = {
 export const OVERLAP_KIND_LABELS: Record<OverlapKind, string> = {
   CROSS_DISCIPLINE: "Перетин при поєднанні цих груп",
   ALTERNATIVE_GROUPS: "Альтернативні групи однієї дисципліни",
-  INTERNAL_GROUP: "Може бути внутрішня накладка групи — перевірте дані заняття",
+  INTERNAL_GROUP: "Внутрішня накладка групи — перевірте дані заняття",
 };
 
 export function inevitableLabel(isInevitable: boolean | null, coverage: Coverage): string {

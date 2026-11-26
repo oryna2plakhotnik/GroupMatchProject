@@ -8,6 +8,7 @@ const completedFixtures: [string, AnalysisDTO][] = [
   ["compatible", f.compatible],
   ["noSolution", f.noSolution],
   ["partial", f.partial],
+  ["partialNoSolution", f.partialNoSolution],
   ["nonOverlappingWeeks", f.nonOverlappingWeeks],
 ];
 

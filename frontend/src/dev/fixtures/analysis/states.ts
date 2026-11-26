@@ -16,6 +16,13 @@ export const timedOutSetFound = withoutDetails("mock-timed-out-found", {
   outcome: "COMPATIBLE_SELECTION_FOUND",
 }) satisfies AnalysisDTO;
 
+/** Таймаут із доведеним набором за частковими даними: межа «лише перевіреної частини» зберігається. */
+export const timedOutSetFoundPartial = withoutDetails("mock-timed-out-found-partial", {
+  executionStatus: "TIMED_OUT",
+  coverage: "PARTIAL",
+  outcome: "COMPATIBLE_SELECTION_FOUND",
+}) satisfies AnalysisDTO;
+
 export const failedInterrupted = withoutDetails("mock-failed-interrupted", {
   executionStatus: "FAILED",
   error: { code: "ANALYSIS_INTERRUPTED", message: "Аналіз перервано. Дані збережено, запустіть його ще раз.", details: [] },
