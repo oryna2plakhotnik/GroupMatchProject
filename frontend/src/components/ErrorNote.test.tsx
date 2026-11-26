@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ApiError } from "../api";
+import { ApiError, type ErrorObject } from "../api";
 import ErrorNote from "./ErrorNote";
 
 // Рендер у рядок (середовище node): як студент бачить відмови підтвердження (api.md §6, §12).
@@ -19,10 +19,12 @@ describe("ErrorNote", () => {
   });
 
   it("422 INCONSISTENT_VALUE: деталі показуються списком без повторів за повідомленням", () => {
-    const detail = { path: "x", code: "INCONSISTENT_VALUE", message: "Підтвердьте семестр дисципліни" };
-    const html = render(
-      new ApiError("Некоректні дані", 422, "VALIDATION_FAILED", [detail, { ...detail, path: "y" }] as never),
-    );
+    const detail: ErrorObject["details"][number] = {
+      path: "x",
+      code: "INCONSISTENT_VALUE",
+      message: "Підтвердьте семестр дисципліни",
+    };
+    const html = render(new ApiError("Некоректні дані", 422, "VALIDATION_FAILED", [detail, { ...detail, path: "y" }]));
     expect(html).toContain("Некоректні дані");
     expect(html.match(/Підтвердьте семестр дисципліни/g)).toHaveLength(1);
   });

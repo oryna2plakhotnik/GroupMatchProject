@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { GroupDTO } from "../api";
 import {
   canDeclareNoClasses,
   currentResult,
@@ -81,8 +82,7 @@ describe("failedFileLabel: перелік неопрацьованих файл�
 });
 
 describe("canDeclareNoClasses: коли пропонувати «Немає планових занять»", () => {
-  const groups = (...statuses: string[]) =>
-    statuses.map((status) => ({ status })) as { status: "COMPLETE" | "UNCHECKED_MISSING_DATA" }[];
+  const groups = (...statuses: GroupDTO["status"][]) => statuses.map((status) => ({ status }));
 
   it("дисципліна без груп — пропонує", () => {
     expect(canDeclareNoClasses({ status: "NOT_FOUND_IN_SCHEDULE" }, [])).toBe(true);

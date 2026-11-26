@@ -61,8 +61,5 @@ export function canDeclareNoClasses(
   discipline: Pick<DisciplineDTO, "status">,
   groups: Pick<GroupDTO, "status">[],
 ): boolean {
-  return (
-    discipline.status === "NO_SCHEDULED_CLASSES" ||
-    !groups.some((g) => g.status === "COMPLETE")
-  );
+  return discipline.status === "NO_SCHEDULED_CLASSES" || !groups.some((g) => g.status === "COMPLETE");
 }

@@ -1,5 +1,12 @@
 import { useMutation } from "@tanstack/react-query";
-import { api, type DisciplineDTO, type GroupDTO, type InputConfirmedDTO, type InputDTO, type InputIssue } from "../api";
+import {
+  api,
+  type DisciplineDTO,
+  type GroupDTO,
+  type InputConfirmedDTO,
+  type InputDTO,
+  type InputIssue,
+} from "../api";
 import { currentResult, failedFileLabel } from "../lib/confirmUi";
 import { useBusy } from "../lib/useBusy";
 import { groupIssues } from "../lib/issues";
@@ -16,6 +23,9 @@ interface Props {
   /** Оновлення даних сесії; якщо повертає проміс, кнопка чекає на його завершення. */
   onChanged: () => void | Promise<unknown>;
 }
+
+const disciplineNameOf = (disciplines: Pick<DisciplineDTO, "id" | "name">[], id: string) =>
+  disciplines.find((d) => d.id === id)?.name;
 
 function List({ title, items }: { title: string; items: string[] }) {
   if (items.length === 0) return null;
@@ -44,7 +54,7 @@ interface ResultProps {
  * екранний зчитувач озвучує лише зміни в регіоні, який уже був на сторінці.
  */
 export function PlanListResult({ result, disciplines, groups }: ResultProps) {
-  const disciplineName = (id: string) => disciplines.find((d) => d.id === id)?.name;
+  const disciplineName = (id: string) => disciplineNameOf(disciplines, id);
   const groupLabel = (id: string) => {
     const group = groups.find((g) => g.id === id);
     if (!group) return undefined;
@@ -96,7 +106,7 @@ export default function PlanListConfirm({ data, revision, onChanged }: Props) {
     onError: onChanged,
   });
 
-  const disciplineName = (id: string) => data.disciplines.find((d) => d.id === id)?.name;
+  const disciplineName = (id: string) => disciplineNameOf(data.disciplines, id);
   const issueLine = (issue: InputIssue) => {
     const discipline = issue.disciplineId ? disciplineName(issue.disciplineId) : undefined;
     const group = issue.groupId ? data.groups.find((g) => g.id === issue.groupId) : undefined;

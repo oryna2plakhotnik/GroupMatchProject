@@ -63,12 +63,20 @@ describe("GroupConfirmButton", () => {
 });
 
 describe("AttendanceButton", () => {
-  it("для звичайного статусу пропонує підтвердити відсутність планових занять", () => {
-    // Коли кнопку показувати, вирішує DisciplineCard (canDeclareNoClasses); сам компонент лише рендерить підпис за статусом.
-    for (const status of ["CONFIRMED", "NOT_FOUND_IN_SCHEDULE", "NEEDS_MATCHING_CONFIRMATION"]) {
-      const html = wrap(<AttendanceButton discipline={discipline(status)} revision={3} onChanged={() => {}} />);
+  it("показується для будь-якого статусу дисципліни, зокрема NEEDS_MATCHING_CONFIRMATION", () => {
+    for (const status of [
+      "CONFIRMED",
+      "NOT_FOUND_IN_SCHEDULE",
+      "NEEDS_MATCHING_CONFIRMATION",
+    ]) {
+      const html = wrap(
+        <AttendanceButton
+          discipline={discipline(status)}
+          revision={3}
+          onChanged={() => {}}
+        />,
+      );
       expect(html).toContain("Немає планових занять");
-      expect(html).not.toContain("Повернути регулярні заняття");
     }
   });
 

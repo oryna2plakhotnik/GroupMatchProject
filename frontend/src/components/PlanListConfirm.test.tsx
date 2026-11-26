@@ -13,14 +13,14 @@ const groups = [{ id: "g1", disciplineId: "d1", name: "ІНФ-1" }];
 
 function result(over: Partial<InputConfirmedDTO> = {}): InputConfirmedDTO {
   return {
-    mutation: { changed: true },
+    mutation: { changed: true, affectedEntityIds: [], resultReset: false },
     readiness: "FULL",
     includedDisciplineIds: ["d1"],
     unaccountedDisciplineIds: [],
     uncheckedGroupIds: [],
     issues: [],
     ...over,
-  } as unknown as InputConfirmedDTO;
+  };
 }
 
 const render = (r?: InputConfirmedDTO) =>
@@ -28,9 +28,8 @@ const render = (r?: InputConfirmedDTO) =>
 
 describe("PlanListResult", () => {
   it("живий регіон role=\"status\" існує й до підтвердження (порожній), щоб зчитувач озвучив появу підсумку", () => {
-    const html = render(undefined);
-    expect(html).toContain('role="status"');
-    expect(html).not.toContain("Перелік дисциплін підтверджено");
+    // Порожній регіон без вмісту й схований класом empty:hidden, щоб не додавати відступ між блоками.
+    expect(render(undefined)).toBe('<div role="status" class="empty:hidden"></div>');
   });
 
   it("повні дані: підсумок усередині role=\"status\", без попередження про часткову перевірку", () => {
@@ -54,9 +53,8 @@ describe("PlanListResult", () => {
   });
 
   it("повторне підтвердження без змін: повідомляє, що перелік уже було підтверджено", () => {
-    expect(render(result({ mutation: { changed: false } } as Partial<InputConfirmedDTO>))).toContain(
-      "Перелік уже було підтверджено",
-    );
+    const mutation = { changed: false, affectedEntityIds: [], resultReset: false };
+    expect(render(result({ mutation }))).toContain("Перелік уже було підтверджено");
   });
 
   it("ID, якого немає в поточних даних, пропускається", () => {

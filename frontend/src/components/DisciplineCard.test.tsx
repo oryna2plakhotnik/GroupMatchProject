@@ -207,13 +207,28 @@ describe("DisciplineCard: кнопка «Немає планових занят�
 
   it("є підтверджена група — кнопки немає", () => {
     const html = render({ status: "CONFIRMED", candidates: [], ...withLesson });
-    expect(html).not.toContain("Немає планових занять");
+    // Шукаємо саме кнопку за її доступною назвою: сама фраза є й у підказці, чому кнопку приховано.
+    expect(html).not.toContain('aria-label="Немає планових занять:');
+  });
+
+  it("кнопку приховано через підтверджену групу — картка пояснює, що робити (скасувати підтвердження груп)", () => {
+    const html = render({ status: "CONFIRMED", candidates: [], ...withLesson });
+    expect(html).toContain("спершу скасуйте підтвердження груп");
+  });
+
+  it("підказки немає, коли кнопка доступна", () => {
+    expect(render({ status: "NOT_FOUND_IN_SCHEDULE", candidates: [] })).not.toContain("спершу скасуйте підтвердження груп");
+    expect(render({ status: "NO_SCHEDULED_CLASSES", candidates: [], ...withLesson })).not.toContain(
+      "спершу скасуйте підтвердження груп",
+    );
   });
 
   it("немає підтверджених занять — кнопка є", () => {
-    expect(render({ status: "NOT_FOUND_IN_SCHEDULE", candidates: [] })).toContain("Немає планових занять");
-    const unchecked = { ...group, status: "UNCHECKED_MISSING_DATA" } as unknown as GroupDTO;
-    expect(render({ status: "CONFIRMED", candidates: [], groups: [unchecked] })).toContain("Немає планових занять");
+    expect(render({ status: "NOT_FOUND_IN_SCHEDULE", candidates: [] })).toContain('aria-label="Немає планових занять:');
+    const unchecked: GroupDTO = { ...group, status: "UNCHECKED_MISSING_DATA" };
+    expect(render({ status: "CONFIRMED", candidates: [], groups: [unchecked] })).toContain(
+      'aria-label="Немає планових занять:',
+    );
   });
 
   it("NO_SCHEDULED_CLASSES — пропонує повернути регулярні заняття, навіть із підтвердженою групою", () => {
