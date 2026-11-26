@@ -9,6 +9,7 @@ import type {
   Semester,
   UnresolvedRecordDTO,
 } from "../api";
+import { canDeclareNoClasses } from "../lib/confirmUi";
 import { DAY_SHORT_LABELS, DISCIPLINE_TYPE_LABELS, EDIT_TOGGLE_OPEN, LESSON_TYPE_LABELS } from "../lib/labels";
 import { emptyDisciplineNote, lessonSources, unplacedReasonLabels } from "../lib/mapping";
 import {
@@ -163,7 +164,9 @@ export default function DisciplineCard({
       </div>
 
       <div id={bodyId} hidden={!expanded} className="space-y-3.5">
-        <AttendanceButton discipline={discipline} revision={revision} onChanged={onChanged} />
+        {canDeclareNoClasses(discipline, groups) && (
+          <AttendanceButton discipline={discipline} revision={revision} onChanged={onChanged} />
+        )}
 
         {discipline.status === "NEEDS_MATCHING_CONFIRMATION" && (
           <MappingBlock
