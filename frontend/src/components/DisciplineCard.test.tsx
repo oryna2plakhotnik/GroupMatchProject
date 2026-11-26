@@ -10,6 +10,7 @@ import type {
   ScheduleCourseDTO,
   UnresolvedRecordDTO,
 } from "../api";
+import { CONFIRM_LABELS } from "../lib/labels";
 import DisciplineCard from "./DisciplineCard";
 
 // Рендер у рядок (середовище node): початковий стан картки дисципліни на /check для даних із розкладу.
@@ -200,6 +201,8 @@ describe("DisciplineCard: зіставлення з розкладом", () => {
 });
 
 describe("DisciplineCard: кнопка «Немає планових занять» за підтвердженими заняттями", () => {
+  // Доступна назва кнопки будується з тієї ж константи, що й у AttendanceButton: зміна підпису не робить тести порожніми.
+  const noClassesButton = `aria-label="${CONFIRM_LABELS.noClasses}:`;
   const withLesson = {
     groups: [group],
     lessons: [lesson("l1", { status: "PLACEABLE", reasons: [] })],
@@ -208,7 +211,7 @@ describe("DisciplineCard: кнопка «Немає планових занят�
   it("є підтверджена група — кнопки немає", () => {
     const html = render({ status: "CONFIRMED", candidates: [], ...withLesson });
     // Шукаємо саме кнопку за її доступною назвою: сама фраза є й у підказці, чому кнопку приховано.
-    expect(html).not.toContain('aria-label="Немає планових занять:');
+    expect(html).not.toContain(noClassesButton);
   });
 
   it("кнопку приховано через підтверджену групу — картка пояснює, що робити (скасувати підтвердження груп)", () => {
@@ -224,10 +227,10 @@ describe("DisciplineCard: кнопка «Немає планових занят�
   });
 
   it("немає підтверджених занять — кнопка є", () => {
-    expect(render({ status: "NOT_FOUND_IN_SCHEDULE", candidates: [] })).toContain('aria-label="Немає планових занять:');
+    expect(render({ status: "NOT_FOUND_IN_SCHEDULE", candidates: [] })).toContain(noClassesButton);
     const unchecked: GroupDTO = { ...group, status: "UNCHECKED_MISSING_DATA" };
     expect(render({ status: "CONFIRMED", candidates: [], groups: [unchecked] })).toContain(
-      'aria-label="Немає планових занять:',
+      noClassesButton,
     );
   });
 
