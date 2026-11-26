@@ -34,8 +34,10 @@ export interface OverallStatus {
   description: string;
 }
 
-/** Заголовок, тон і пояснення стану сторінки результату (§6.4, §6.10). */
-// Викликати лише для чинного результату (`resultValidity === "VALID"`); чинність функція не перевіряє.
+/**
+ * Заголовок, тон і пояснення стану сторінки результату (§6.4, §6.10).
+ * Викликати лише для чинного результату (`resultValidity === "VALID"`); чинність функція не перевіряє.
+ */
 export function overallStatus(a: AnalysisDTO): OverallStatus {
   switch (a.executionStatus) {
     case "NOT_CALCULATED":
@@ -149,6 +151,7 @@ export type ExportAvailability = { available: true } | { available: false; reaso
 export function exportAvailability(analysis: AnalysisDTO | null, inputRevision: number): ExportAvailability {
   if (!analysis) return { available: false, reason: "NO_RESULT" };
   if (analysis.inputRevision !== inputRevision) return { available: false, reason: "OUTDATED" };
+  // `COMPLETED` без `details` суперечить api.md §8; для експорту це теж «не завершено», бо звіту немає з чого будувати.
   if (analysis.executionStatus !== "COMPLETED" || !analysis.details) return { available: false, reason: "NOT_COMPLETED" };
   if (!analysis.classificationComplete) return { available: false, reason: "CLASSIFICATION_INCOMPLETE" };
   // Тип shared фіксує `schemaVersion: 2`; відповідь новішої схеми перевіряємо під час виконання (api.md §14).
