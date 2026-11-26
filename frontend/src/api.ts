@@ -110,6 +110,8 @@ export const api = {
     }),
   getSession: () => request<Envelope<SessionStateDTO>>("/session"),
   getInput: () => request<Envelope<InputDTO>>("/input"),
+  /** Поточний результат аналізу (api.md §7); `data = null`, якщо аналіз ще не запускали. */
+  getAnalysis: () => request<Envelope<AnalysisDTO | null>>("/analysis"),
   uploadInp: (file: File, revision: number) => {
     const clientFileId = crypto.randomUUID();
     const form = new FormData();
