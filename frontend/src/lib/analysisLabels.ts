@@ -1,4 +1,4 @@
-import type { CalendarOverlapDTO, DisciplineAnalysis, GroupAnalysis, LessonDTO } from "../api";
+import type { AnalysisDTO, CalendarOverlapDTO, DisciplineAnalysis, GroupAnalysis, LessonDTO } from "../api";
 import type { Tone } from "../ui/Chip";
 
 // Підписи й тони для enum `AnalysisDTO` (`docs/epics/05-results-calendar.md` §6.5, §6.7, §6.10).
@@ -6,7 +6,7 @@ import type { Tone } from "../ui/Chip";
 // Лише подання: категорії, перетини й висновки обчислює backend.
 
 export type ClassificationMode = DisciplineAnalysis["classificationMode"];
-export type Coverage = "FULL" | "PARTIAL" | null;
+export type Coverage = AnalysisDTO["coverage"];
 
 type Category = NonNullable<DisciplineAnalysis["category"]>;
 type Qualification = NonNullable<DisciplineAnalysis["qualification"]>;

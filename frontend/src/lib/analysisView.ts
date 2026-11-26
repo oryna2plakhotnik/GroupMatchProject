@@ -24,7 +24,8 @@ export type OverallStatusKind =
   | "TIMED_OUT_SET_FOUND"
   | "FAILED"
   | "RUNNING"
-  | "NOT_CALCULATED";
+  | "NOT_CALCULATED"
+  | "UNDETERMINED";
 
 export interface OverallStatus {
   kind: OverallStatusKind;
@@ -88,6 +89,15 @@ export function overallStatus(a: AnalysisDTO): OverallStatus {
           description: "За поточних даних немає повної комбінації без накладок",
         };
       }
+      if (a.outcome !== "COMPATIBLE_SELECTION_FOUND") {
+        // Непідтверджений висновок не видаємо за доведений (AGENTS §6): COMPLETED без доведеного набору чи його відсутності.
+        return {
+          kind: "UNDETERMINED",
+          title: "Результат не визначено",
+          tone: "neu",
+          description: "Сервер не повернув доведеного висновку про сумісність.",
+        };
+      }
       return {
         kind: "COMPATIBLE",
         title: "Сумісний вибір знайдено",
@@ -136,6 +146,7 @@ export function exportAvailability(analysis: AnalysisDTO | null, inputRevision: 
   if (analysis.inputRevision !== inputRevision) return { available: false, reason: "OUTDATED" };
   if (analysis.executionStatus !== "COMPLETED" || !analysis.details) return { available: false, reason: "NOT_COMPLETED" };
   if (!analysis.classificationComplete) return { available: false, reason: "CLASSIFICATION_INCOMPLETE" };
+  // Тип shared фіксує `schemaVersion: 2`; відповідь новішої схеми перевіряємо під час виконання (api.md §14).
   if ((analysis.details.schemaVersion as number) !== 2) return { available: false, reason: "UNSUPPORTED_SCHEMA" };
   if (!analysis.details.overlapOverviewComplete) return { available: false, reason: "OVERLAP_OVERVIEW_INCOMPLETE" };
   return { available: true };
@@ -189,8 +200,8 @@ interface Catalog {
   groups: GroupDTO[];
 }
 
-const disciplineName = (c: Catalog, id: string) => c.disciplines.find((d) => d.id === id)?.name ?? id;
-const groupName = (c: Catalog, id: string) => c.groups.find((g) => g.id === id)?.name ?? id;
+const disciplineName = (c: Catalog, id: string) => c.disciplines.find((d) => d.id === id)?.name ?? "невідома дисципліна";
+const groupName = (c: Catalog, id: string) => c.groups.find((g) => g.id === id)?.name ?? "невідома група";
 
 /** «Дисципліна: група → група» (§6.5). */
 export function formatChange(change: GroupChange, catalog: Catalog): string {
