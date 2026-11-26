@@ -1,12 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
-import {
-  api,
-  type InputConfirmedDTO,
-  type InputDTO,
-  type InputIssue,
-} from "../api";
-import { useBusy } from "../lib/useBusy";
+import { api, type InputConfirmedDTO, type InputDTO, type InputIssue } from "../api";
 import { currentResult, failedFileLabel } from "../lib/confirmUi";
+import { useBusy } from "../lib/useBusy";
 import { groupIssues } from "../lib/issues";
 import { CONFIRM_LABELS, ISSUE_GROUP_LABELS } from "../lib/labels";
 import { readinessView } from "../lib/status";
@@ -57,20 +52,15 @@ export default function PlanListConfirm({ data, revision, onChanged }: Props) {
     onError: onChanged,
   });
 
-  const disciplineName = (id: string) =>
-    data.disciplines.find((d) => d.id === id)?.name;
+  const disciplineName = (id: string) => data.disciplines.find((d) => d.id === id)?.name;
   const groupLabel = (id: string) => {
     const group = data.groups.find((g) => g.id === id);
     if (!group) return undefined;
     return `${disciplineName(group.disciplineId) ?? "Дисципліна"}, група ${group.name}`;
   };
   const issueLine = (issue: InputIssue) => {
-    const discipline = issue.disciplineId
-      ? disciplineName(issue.disciplineId)
-      : undefined;
-    const group = issue.groupId
-      ? data.groups.find((g) => g.id === issue.groupId)
-      : undefined;
+    const discipline = issue.disciplineId ? disciplineName(issue.disciplineId) : undefined;
+    const group = issue.groupId ? data.groups.find((g) => g.id === issue.groupId) : undefined;
     return `${discipline ?? ""}${group ? `, група ${group.name}` : ""}${discipline || group ? ": " : ""}${issue.message}`;
   };
   // ID, якого немає в поточних даних, пропускаємо: список із відповіді міг застаріти після зміни даних.
@@ -81,60 +71,32 @@ export default function PlanListConfirm({ data, revision, onChanged }: Props) {
     });
 
   const sections: { key: string; title: string; lines: string[] }[] = [
-    {
-      key: "missing",
-      title: ISSUE_GROUP_LABELS.missingSchedule,
-      lines: grouped.missingSchedule.map(issueLine),
-    },
-    {
-      key: "period",
-      title: ISSUE_GROUP_LABELS.periodUnconfirmed,
-      lines: grouped.periodUnconfirmed.map(issueLine),
-    },
-    {
-      key: "incomplete",
-      title: ISSUE_GROUP_LABELS.incompleteGroup,
-      lines: grouped.incompleteGroup.map(issueLine),
-    },
+    { key: "missing", title: ISSUE_GROUP_LABELS.missingSchedule, lines: grouped.missingSchedule.map(issueLine) },
+    { key: "period", title: ISSUE_GROUP_LABELS.periodUnconfirmed, lines: grouped.periodUnconfirmed.map(issueLine) },
+    { key: "incomplete", title: ISSUE_GROUP_LABELS.incompleteGroup, lines: grouped.incompleteGroup.map(issueLine) },
     {
       key: "failed",
       title: ISSUE_GROUP_LABELS.failedFiles,
       lines: failedFiles.map(failedFileLabel),
     },
-    {
-      key: "other",
-      title: ISSUE_GROUP_LABELS.other,
-      lines: grouped.other.map(issueLine),
-    },
+    { key: "other", title: ISSUE_GROUP_LABELS.other, lines: grouped.other.map(issueLine) },
   ].filter((section) => section.lines.length > 0);
 
   // Підсумок актуальний, лише поки редакція даних збігається з редакцією у відповіді: після зміни даних він зникає.
-  const result: InputConfirmedDTO | undefined = currentResult(
-    confirm.data,
-    revision,
-  )?.data;
+  const result: InputConfirmedDTO | undefined = currentResult(confirm.data, revision)?.data;
 
   return (
     <div className="space-y-3.5">
       {sections.length > 0 && (
         <div className="space-y-2.5 border-t border-line pt-3 text-small">
           {sections.map((section) => (
-            <List
-              key={section.key}
-              title={section.title}
-              items={section.lines}
-            />
+            <List key={section.key} title={section.title} items={section.lines} />
           ))}
         </div>
       )}
 
       <div className="space-y-2 border-t border-line pt-3">
-        <Button
-          icon="check-circle"
-          loading={confirm.isPending}
-          disabled={busy}
-          onClick={() => confirm.mutate()}
-        >
+        <Button icon="check-circle" loading={confirm.isPending} disabled={busy} onClick={() => confirm.mutate()}>
           {CONFIRM_LABELS.planList}
         </Button>
         {grouped.periodUnconfirmed.length > 0 && (
@@ -144,29 +106,15 @@ export default function PlanListConfirm({ data, revision, onChanged }: Props) {
       </div>
 
       {result && (
-        <Alert
-          tone={result.readiness === "FULL" ? "ok" : "warn"}
-          title="Перелік дисциплін підтверджено"
-        >
+        <Alert tone={result.readiness === "FULL" ? "ok" : "warn"} title="Перелік дисциплін підтверджено">
           <div className="mt-1 space-y-2 text-small">
             <p className="flex flex-wrap items-center gap-2">
               <StatusChip view={readinessView(result.readiness)} />
-              {!result.mutation.changed && (
-                <span>Перелік уже було підтверджено.</span>
-              )}
+              {!result.mutation.changed && <span>Перелік уже було підтверджено.</span>}
             </p>
-            <List
-              title="Враховано"
-              items={names(result.includedDisciplineIds, disciplineName)}
-            />
-            <List
-              title="Не враховано"
-              items={names(result.unaccountedDisciplineIds, disciplineName)}
-            />
-            <List
-              title="Неперевірені групи"
-              items={names(result.uncheckedGroupIds, groupLabel)}
-            />
+            <List title="Враховано" items={names(result.includedDisciplineIds, disciplineName)} />
+            <List title="Не враховано" items={names(result.unaccountedDisciplineIds, disciplineName)} />
+            <List title="Неперевірені групи" items={names(result.uncheckedGroupIds, groupLabel)} />
             {result.readiness === "PARTIAL" && <p>{CONFIRM_LABELS.partial}</p>}
           </div>
         </Alert>
