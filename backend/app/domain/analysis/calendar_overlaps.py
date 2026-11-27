@@ -2,8 +2,9 @@
 
 Охоплює всі пари PLACEABLE-занять, включно з неперевіреними й недопустимими групами. Накладку визначає лише
 предикат `lessons_overlap` (`overlap.py`); тут він викликається для пар-кандидатів, відібраних за днем і часом
-(повна матриця пар не будується, `overview.md` §8). Лекція — одне заняття з одним ID: сама з собою не
-порівнюється, пара не дублюється.
+(повна матриця пар не будується, `overview.md` §8). Відбір кандидатів не має бути вужчим за предикат: він
+пропускає лише пари, що точно не можуть перетнутися (наступне заняття починається не раніше кінця поточного).
+Лекція — одне заняття з одним ID: сама з собою не порівнюється, пара не дублюється.
 
 `isInevitable` і `proofScope` не встановлюються (`None`): неминучість — окремий висновок частини 3.5.
 Бюджет перевіряється перед кожною парою-кандидатом. Після спливу повертаються лише вже перевірені перетини
@@ -11,7 +12,7 @@
 """
 
 from app.domain.analysis.model import AnalysisSnapshot, Deadline, LessonSnapshot
-from app.domain.analysis.overlap import Overlap, lessons_overlap
+from app.domain.analysis.overlap import Overlap, lessons_overlap, minutes_of_day
 from app.schemas.analysis import CalendarOverlapDTO
 
 _EXPLANATIONS = {
@@ -41,7 +42,8 @@ def calendar_overlaps(snapshot: AnalysisSnapshot, deadline: Deadline) -> tuple[l
             continue
         if lesson.start_time is None or lesson.end_time is None:
             continue
-        by_day.setdefault(lesson.day, []).append((_minutes(lesson.start_time), _minutes(lesson.end_time), lesson))
+        start, end = minutes_of_day(lesson.start_time), minutes_of_day(lesson.end_time)
+        by_day.setdefault(lesson.day, []).append((start, end, lesson))
 
     overlaps: list[CalendarOverlapDTO] = []
     for day in sorted(by_day):
@@ -91,8 +93,3 @@ def _build(
 
 def _ordered(overlaps: list[CalendarOverlapDTO]) -> list[CalendarOverlapDTO]:
     return sorted(overlaps, key=lambda o: o.lesson_ids)
-
-
-def _minutes(value: str) -> int:
-    hours, _, minutes = value.partition(":")
-    return int(hours) * 60 + int(minutes)
