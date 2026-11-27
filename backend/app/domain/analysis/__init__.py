@@ -2,16 +2,18 @@
 
 Сигнатуру вхідної точки зафіксовано в 3.1, щоб тести 3.2 писалися до реалізації.
 Тут зведено частину 3.4: область перевірки, пошук спільного рішення, допустимість груп і категорії.
-Ще не зведено: `calendarOverlaps` (3.3), П-1 за відсутності спільного рішення, `isInevitable` і повний результат
-таймауту (3.5); остаточне зведення `analyze` — 3.8 (docs/epics/03-analysis.md §2, §10).
+Зведено й `calendarOverlaps` (3.3). Ще не зведено: П-1 за відсутності спільного рішення, `isInevitable`
+і повний результат таймауту (3.5); остаточне зведення `analyze` — 3.8 (docs/epics/03-analysis.md §2, §10).
 """
 
+from app.domain.analysis.calendar_overlaps import calendar_overlaps
 from app.domain.analysis.categories import categorize
 from app.domain.analysis.model import AnalysisResult, AnalysisSnapshot, Deadline
 from app.domain.analysis.scope import Scope, build_scope
 from app.domain.analysis.search import DeadlineExceeded, SelectionSearch
 from app.schemas.analysis import (
     AnalysisScopeKind,
+    CalendarOverlapDTO,
     Compatibility,
     DisciplineAnalysis,
     GroupAnalysis,
@@ -41,13 +43,23 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
             raise NotImplementedError("Локальний розбір П-1 за відсутності спільного рішення — частина 3.5 (#97).")
         categorization = categorize(search, area, reference, group_discipline, found_groups)
     except DeadlineExceeded:
-        return _timed_out(snapshot, area, search, group_discipline, found_groups)
+        # Пошук має пріоритет у бюджеті: факт існування рішення важливіший за перетини (api.md §8 «TIMED_OUT»).
+        # Дедлайн тут уже спливлий, тож огляд, як правило, порожній і неповний (`[]`, `False`); виклик лишено, щоб
+        # прапорець відображав фактичний стан (немає пар-кандидатів — огляд повний), а не припущення.
+        overlaps, overview_complete = calendar_overlaps(snapshot, deadline)
+        return _timed_out(snapshot, area, search, group_discipline, found_groups, overlaps, overview_complete)
+
+    # Огляд перетинів — після пошуку, з бюджетом, що лишився. COMPLETED вимагає overlapOverviewComplete = true
+    # (api.md §8), тож недолічений огляд дає TIMED_OUT, а не підмінений повний результат.
+    overlaps, overview_complete = calendar_overlaps(snapshot, deadline)
+    if not overview_complete:
+        return _timed_out(snapshot, area, search, group_discipline, found_groups, overlaps, overview_complete)
 
     groups = dict(categorization.group_categories)
     groups.update(_outside_search(snapshot, area))
     disciplines = categorization.discipline_analysis + _not_classified(snapshot, area, found_groups)
 
-    warnings = _common_warnings(area, group_discipline)
+    warnings = _common_warnings(snapshot, area, group_discipline, overlaps, overview_complete)
     singles = sorted({g.discipline_id for g in groups.values() if g.replacement_type == "SINGLE"})
     if len(singles) >= 2:
         warnings.append(
@@ -66,8 +78,8 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
         discipline_analysis=sorted(disciplines, key=lambda d: d.discipline_id),
         group_categories=[groups[g] for g in sorted(groups)],
         linked_packages=categorization.linked_packages,
-        calendar_overlaps=[],
-        overlap_overview_complete=False,
+        calendar_overlaps=overlaps,
+        overlap_overview_complete=overview_complete,
         warnings=_sorted_warnings(warnings),
         reference_selection=categorization.reference_selection + _reference_without_choice(area),
     )
@@ -133,7 +145,13 @@ def _reference_without_choice(area: Scope) -> list[ReferenceSelectionItem]:
     ] + [ReferenceSelectionItem(discipline_id=d, group_id=None, reason="UNACCOUNTED") for d in area.unaccounted]
 
 
-def _common_warnings(area: Scope, group_discipline: dict[str, str]) -> list[ResultWarning]:
+def _common_warnings(
+    snapshot: AnalysisSnapshot,
+    area: Scope,
+    group_discipline: dict[str, str],
+    overlaps: list[CalendarOverlapDTO],
+    overview_complete: bool,
+) -> list[ResultWarning]:
     warnings = []
     if area.coverage == "PARTIAL":
         warnings.append(
@@ -143,14 +161,25 @@ def _common_warnings(area: Scope, group_discipline: dict[str, str]) -> list[Resu
                 message="Дані неповні: висновки стосуються лише перевіреної частини.",
             )
         )
-    # calendarOverlaps (3.3) ще не зведено: відсутність пари не доводить відсутності перетину.
-    warnings.append(
-        ResultWarning(
-            code="OVERLAP_OVERVIEW_NOT_FINISHED",
-            discipline_ids=[],
-            message="Перевірку календарних перетинів не завершено.",
+    lesson_discipline = {lesson.id: lesson.discipline_id for lesson in snapshot.lessons}
+    internal = sorted({lesson_discipline[o.lesson_ids[0]] for o in overlaps if o.kind == "INTERNAL_GROUP"})
+    if internal:
+        warnings.append(
+            ResultWarning(
+                code="CHECK_INTERNAL_GROUP_CONFLICT",
+                discipline_ids=internal,
+                message="Обов'язкові заняття однієї групи збігаються за часом: перевірте дані цих дисциплін.",
+            )
         )
-    )
+    if not overview_complete:
+        # Відсутність пари в calendarOverlaps тоді не доводить відсутності перетину.
+        warnings.append(
+            ResultWarning(
+                code="OVERLAP_OVERVIEW_NOT_FINISHED",
+                discipline_ids=[],
+                message="Перевірку календарних перетинів не завершено.",
+            )
+        )
     return warnings
 
 
@@ -164,6 +193,8 @@ def _timed_out(
     search: SelectionSearch | None,
     group_discipline: dict[str, str],
     found: dict[str, int],
+    overlaps: list[CalendarOverlapDTO],
+    overview_complete: bool,
 ) -> AnalysisResult:
     """Бюджет вичерпано: публікуються лише доведені знахідки (api.md §8 «TIMED_OUT»). Повний варіант — 3.5."""
     # search = None, якщо бюджет вичерпано ще під час підготовки пошуку: доведених знахідок тоді немає.
@@ -201,7 +232,7 @@ def _timed_out(
         )
         for d in area.included
     ] + _not_classified(snapshot, area, found)
-    warnings = _common_warnings(area, group_discipline)
+    warnings = _common_warnings(snapshot, area, group_discipline, overlaps, overview_complete)
     warnings.append(ResultWarning(code="TIME_LIMIT", discipline_ids=[], message="Час обчислення вичерпано."))
     return AnalysisResult(
         outcome="COMPATIBLE_SELECTION_FOUND" if found_any else "UNDETERMINED",
@@ -211,6 +242,7 @@ def _timed_out(
         scope=area.dto(),
         discipline_analysis=sorted(disciplines, key=lambda d: d.discipline_id),
         group_categories=[groups[g] for g in sorted(groups)],
-        overlap_overview_complete=False,
+        calendar_overlaps=overlaps,
+        overlap_overview_complete=overview_complete,
         warnings=_sorted_warnings(warnings),
     )

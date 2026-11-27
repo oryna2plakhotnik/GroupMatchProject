@@ -41,8 +41,8 @@ def lessons_overlap(a: LessonSnapshot, b: LessonSnapshot) -> Overlap | None:
     if a.weeks is None or b.weeks is None:
         return None
 
-    start = max(_minutes(a.start_time), _minutes(b.start_time))
-    end = min(_minutes(a.end_time), _minutes(b.end_time))
+    start = max(minutes_of_day(a.start_time), minutes_of_day(b.start_time))
+    end = min(minutes_of_day(a.end_time), minutes_of_day(b.end_time))
     if not start < end:
         return None
 
@@ -52,10 +52,15 @@ def lessons_overlap(a: LessonSnapshot, b: LessonSnapshot) -> Overlap | None:
     return Overlap(day=a.day, start_time=_format(start), end_time=_format(end), weeks=shared_weeks)
 
 
-def _minutes(value: str) -> int:
-    """Хвилини від півночі для `H:mm` або `HH:mm`."""
+def minutes_of_day(value: str) -> int:
+    """Хвилини від півночі для `H:mm` / `HH:mm` (лише ASCII-цифри); інакше `ValueError`. Розбір часу для аналізу."""
     hours, separator, minutes = value.partition(":")
-    if not separator or not hours.isdigit() or not minutes.isdigit() or len(minutes) != 2:
+    if (
+        not separator
+        or not (hours.isascii() and hours.isdigit())
+        or not (minutes.isascii() and minutes.isdigit())
+        or len(minutes) != 2
+    ):
         raise ValueError(f"Некоректний час заняття: {value!r}; очікується HH:mm")
     return int(hours) * 60 + int(minutes)
 
