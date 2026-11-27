@@ -44,6 +44,8 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 "tests/**" = ["UP017"]
 # Тести парсера XLSX (4.0) зафіксовані з іншим порядком імпортів (app.* — first-party); перевірку I001 для них вимкнено.
 "tests/test_parser_schedule_xlsx*.py" = ["I001"]
+# Тести calendarOverlaps (3.3) зафіксовані з іншим порядком імпортів (app.* — first-party); I001 для них вимкнено.
+"tests/test_analysis_calendar_overlaps.py" = ["I001"]
 
 [tool.mypy]
 files = ["app"]
