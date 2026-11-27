@@ -53,9 +53,14 @@ def lessons_overlap(a: LessonSnapshot, b: LessonSnapshot) -> Overlap | None:
 
 
 def minutes_of_day(value: str) -> int:
-    """Хвилини від півночі для `H:mm` або `HH:mm`; інакше `ValueError`. Єдиний розбір часу для аналізу."""
+    """Хвилини від півночі для `H:mm` / `HH:mm` (лише ASCII-цифри); інакше `ValueError`. Розбір часу для аналізу."""
     hours, separator, minutes = value.partition(":")
-    if not separator or not hours.isdigit() or not minutes.isdigit() or len(minutes) != 2:
+    if (
+        not separator
+        or not (hours.isascii() and hours.isdigit())
+        or not (minutes.isascii() and minutes.isdigit())
+        or len(minutes) != 2
+    ):
         raise ValueError(f"Некоректний час заняття: {value!r}; очікується HH:mm")
     return int(hours) * 60 + int(minutes)
 

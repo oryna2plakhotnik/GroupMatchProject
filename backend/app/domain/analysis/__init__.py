@@ -44,6 +44,8 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
         categorization = categorize(search, area, reference, group_discipline, found_groups)
     except DeadlineExceeded:
         # Пошук має пріоритет у бюджеті: факт існування рішення важливіший за перетини (api.md §8 «TIMED_OUT»).
+        # Дедлайн тут уже спливлий, тож огляд, як правило, порожній і неповний (`[]`, `False`); виклик лишено, щоб
+        # прапорець відображав фактичний стан (немає пар-кандидатів — огляд повний), а не припущення.
         overlaps, overview_complete = calendar_overlaps(snapshot, deadline)
         return _timed_out(snapshot, area, search, group_discipline, found_groups, overlaps, overview_complete)
 

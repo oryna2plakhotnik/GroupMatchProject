@@ -71,3 +71,23 @@ def test_search_not_proved_and_overview_on_expired_deadline_is_undetermined(exam
     assert result.overlap_overview_complete is False
     assert result.calendar_overlaps == []
     assert "OVERLAP_OVERVIEW_NOT_FINISHED" in {w.code for w in result.warnings}
+
+
+@pytest.mark.parametrize("example", [D1_CHANGED, D2_1, D2_2], ids=lambda e: e.name)
+def test_budget_ending_in_the_middle_of_the_overview_keeps_only_proved_overlaps(example):
+    """Пошук завершено, бюджет спливає посеред огляду: перетини — лише доведені, огляд неповний, `TIMED_OUT`."""
+    full, complete = calendar_overlaps(example.snapshot, NeverExpires())  # type: ignore[arg-type]
+    assert complete is True and full
+    overlap_calls = _calls_of_overlaps(example)
+    search_calls = _calls_of_analyze(example) - overlap_calls
+    full_ids = {tuple(o.lesson_ids) for o in full}
+    seen_partial = False
+    for extra in range(overlap_calls):
+        result = analyze(example.snapshot, example.scope, ExpiresAfter(search_calls + extra))  # type: ignore[arg-type]
+        assert result.timed_out is True
+        assert result.outcome == "COMPATIBLE_SELECTION_FOUND"
+        assert result.overlap_overview_complete is False
+        assert {tuple(o.lesson_ids) for o in result.calendar_overlaps} <= full_ids
+        seen_partial = seen_partial or bool(result.calendar_overlaps)
+    if overlap_calls > 1:  # за єдиної пари-кандидата часткового стану немає
+        assert seen_partial, "очікувався хоча б один бюджет із частково заповненим calendarOverlaps"
