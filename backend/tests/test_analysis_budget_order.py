@@ -60,3 +60,14 @@ def test_completed_result_always_has_a_complete_overlap_overview(example):
             assert result.classification_complete is False
     full = analyze(example.snapshot, example.scope, NeverExpires())  # type: ignore[arg-type]
     assert full.timed_out is False and full.overlap_overview_complete is True
+
+
+@pytest.mark.parametrize("example", [D1_CHANGED, D2_1, D2_2], ids=lambda e: e.name)
+def test_search_not_proved_and_overview_on_expired_deadline_is_undetermined(example):
+    """Бюджет вичерпано до доведення рішення: нічого не доведено, огляд не повний, перетини не вигадані."""
+    result = analyze(example.snapshot, example.scope, ExpiresAfter(0))  # type: ignore[arg-type]
+    assert result.timed_out is True
+    assert result.outcome == "UNDETERMINED"
+    assert result.overlap_overview_complete is False
+    assert result.calendar_overlaps == []
+    assert "OVERLAP_OVERVIEW_NOT_FINISHED" in {w.code for w in result.warnings}
