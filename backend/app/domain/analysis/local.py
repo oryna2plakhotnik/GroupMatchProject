@@ -67,10 +67,9 @@ def categorize_local(
                     conditions=conditions(reference, exclude={discipline}),
                     proof_scope=proof,
                     explanation=(
-                        "Заміна лише цієї групи усуває накладки цільової дисципліни за груп, зазначених в умовах; "
-                        "конфлікти між іншими дисциплінами можуть лишатися. Це не означає сумісності всього плану"
-                        + _SUFFIX
-                        + "."
+                        "Локально за П-1: заміна лише цієї групи усуває накладки цільової дисципліни за груп, "
+                        "зазначених в умовах; конфлікти між іншими дисциплінами можуть лишатися. "
+                        "Сумісності всього плану це не означає."
                     ),
                 )
                 result.group_categories[group] = GroupAnalysis(
@@ -124,14 +123,21 @@ def _locally_admissible(search: SelectionSearch, scope: Scope, discipline: str, 
 
 
 def _reference(search: SelectionSearch, scope: Scope, admissible: dict[str, list[str]]) -> Selection:
-    """Детермінований опорний контекст: дисципліни за id; перша допустима група без накладки з уже обраними,
-    інакше перша допустима, інакше перша COMPLETE-група (для дисципліни без локально допустимих груп)."""
+    """Детермінований внутрішній опорний контекст (domain-model.md §6.3, §7).
+
+    Дисципліни — за id. Для кожної береться локально допустима група (якщо є, інакше COMPLETE-група) з найменшою
+    кількістю накладок з уже обраними опорними групами; за рівності — найменший id. Тип заміни (SINGLE чи LINKED)
+    і категорія INDEPENDENT / LINKED визначаються відносно цього контексту, як і в глобальному режимі (§6.3):
+    інший опорний контекст міг би дати інший тип для тих самих допустимих груп; допустимість групи від нього
+    не залежить.
+    """
     reference: Selection = {}
     for discipline in scope.included:
         search.check_deadline()
         options = admissible[discipline] or list(scope.complete_groups[discipline])
-        free = [g for g in options if not any(search.groups_conflict(g, chosen) for chosen in reference.values())]
-        reference[discipline] = (free or options)[0]
+        reference[discipline] = min(
+            options, key=lambda g: (sum(search.groups_conflict(g, chosen) for chosen in reference.values()), g)
+        )
     return reference
 
 
@@ -170,10 +176,9 @@ def _package(
         remaining_conflicts=_remaining_conflicts(search, inevitability, after, proof),
         is_example=True,
         explanation=(
-            "Приклад перевіреного пакета: після змін із пакета заняття цільової групи не мають накладок за груп, "
-            "зазначених в умовах; конфлікти, що лишилися, перелічено. Це не означає сумісності всього плану"
-            + _SUFFIX
-            + "."
+            "Локально за П-1, приклад перевіреного пакета: після змін із пакета заняття цільової групи не мають "
+            "накладок за груп, зазначених в умовах; конфлікти, що лишилися, перелічено. "
+            "Сумісності всього плану це не означає."
         ),
     )
 
@@ -229,15 +234,13 @@ class _NoFreeGroupReasons:
 
 
 def _no_free_group_explanation(reasons: _NoFreeGroupReasons) -> str:
-    causes = []
-    if reasons.internal:
-        causes.append("обов'язкові заняття групи накладаються між собою")
-    if reasons.blocked_by_other:
-        causes.append("група конфліктує з усіма групами принаймні однієї іншої врахованої дисципліни")
-    return (
-        "Немає груп без накладок" + _SUFFIX + ": для кожної групи " + " або ".join(causes) + ". "
-        "Конкретні пари занять — у перетинах календаря."
-    )
+    internal = "має обов'язкові заняття, що накладаються між собою"
+    blocked = "конфліктує з усіма групами принаймні однієї іншої врахованої дисципліни"
+    if reasons.internal and reasons.blocked_by_other:
+        cause = f"кожна група або {internal}, або {blocked}"
+    else:
+        cause = "кожна група " + (internal if reasons.internal else blocked)
+    return f"Немає груп без накладок{_SUFFIX}: {cause}. Конкретні пари занять — у перетинах календаря."
 
 
 def _discipline_analysis(

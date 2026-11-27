@@ -44,7 +44,6 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
         search = SelectionSearch(snapshot, area, deadline)
         reference = search.classify_groups()
         # F = ∅ доведено повним пошуком: локальний розбір П-1 (domain-model.md §7), інакше — глобальні категорії.
-        local = reference is None
         if reference is None:
             categorization = categorize_local(search, area, inevitability, found_groups)
         else:
@@ -77,6 +76,7 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
                 message="Окремі заміни різних дисциплін перевірено поодинці; разом вони можуть бути несумісні.",
             )
         )
+    local = reference is None
     if local:
         warnings += _local_warnings(area)
     return AnalysisResult(
