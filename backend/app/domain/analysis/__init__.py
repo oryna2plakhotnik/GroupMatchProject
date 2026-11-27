@@ -35,9 +35,6 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
     for group in snapshot.groups:
         found_groups[group.discipline_id] = found_groups.get(group.discipline_id, 0) + 1
 
-    # Перетини рахуємо першими: за спливу бюджету TIMED_OUT зберігає вже перевірені пари (api.md §8).
-    overlaps, overview_complete = calendar_overlaps(snapshot, deadline)
-
     search: SelectionSearch | None = None
     try:
         search = SelectionSearch(snapshot, area, deadline)
@@ -46,6 +43,14 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
             raise NotImplementedError("Локальний розбір П-1 за відсутності спільного рішення — частина 3.5 (#97).")
         categorization = categorize(search, area, reference, group_discipline, found_groups)
     except DeadlineExceeded:
+        # Пошук має пріоритет у бюджеті: факт існування рішення важливіший за перетини (api.md §8 «TIMED_OUT»).
+        overlaps, overview_complete = calendar_overlaps(snapshot, deadline)
+        return _timed_out(snapshot, area, search, group_discipline, found_groups, overlaps, overview_complete)
+
+    # Огляд перетинів — після пошуку, з бюджетом, що лишився. COMPLETED вимагає overlapOverviewComplete = true
+    # (api.md §8), тож недолічений огляд дає TIMED_OUT, а не підмінений повний результат.
+    overlaps, overview_complete = calendar_overlaps(snapshot, deadline)
+    if not overview_complete:
         return _timed_out(snapshot, area, search, group_discipline, found_groups, overlaps, overview_complete)
 
     groups = dict(categorization.group_categories)

@@ -7,9 +7,9 @@
 
 import pytest
 from analysis_examples import D1_CHANGED, D2_1, D2_2, ExpiresAfter, NeverExpires
-from app.domain.analysis.calendar_overlaps import calendar_overlaps
 
 from app.domain.analysis import analyze
+from app.domain.analysis.calendar_overlaps import calendar_overlaps
 
 
 class CountingDeadline:
