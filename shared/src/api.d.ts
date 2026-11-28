@@ -271,7 +271,8 @@ export interface paths {
         /** Поточний запис аналізу (null — до першого запуску) */
         get: operations["get_analysis_api_v1_analysis_get"];
         put?: never;
-        post?: never;
+        /** Запуск аналізу (синхронно, у межах запиту) */
+        post: operations["start_analysis_api_v1_analysis_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -358,6 +359,17 @@ export interface components {
             unaccountedDisciplineIds: string[];
             /** Uncheckedgroupids */
             uncheckedGroupIds: string[];
+        };
+        /**
+         * AnalysisStartIn
+         * @description Тіло POST /analysis (endpoint з'являється в 3.6).
+         */
+        AnalysisStartIn: {
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "FULL" | "VERIFIED_SUBSET";
         };
         /** AttendanceIn */
         AttendanceIn: {
@@ -530,6 +542,11 @@ export interface components {
             code: "DUPLICATE_FILE";
             /** Message */
             message: string;
+        };
+        /** Envelope[AnalysisDTO] */
+        Envelope_AnalysisDTO_: {
+            data: components["schemas"]["AnalysisDTO"];
+            meta: components["schemas"]["Meta"];
         };
         /** Envelope[FileReplacedDTO] */
         Envelope_FileReplacedDTO_: {
@@ -1778,6 +1795,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_Union_AnalysisDTO__NoneType__"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    start_analysis_api_v1_analysis_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+                "If-Match"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalysisStartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_AnalysisDTO_"];
                 };
             };
             /** @description ErrorObject (api.md §10) */

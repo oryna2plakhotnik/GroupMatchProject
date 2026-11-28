@@ -25,7 +25,7 @@ from app.schemas.input import (
     UnresolvedRecordDTO,
     WarningDTO,
 )
-from app.schemas.session import PeriodDTO, SessionStateDTO
+from app.schemas.session import AnalysisState, PeriodDTO, SessionStateDTO
 from app.schemas.workspace import WorkspaceChanges
 
 
@@ -186,11 +186,10 @@ def input_dto(row: SessionRow, loaded: LoadedInput) -> InputDTO:
     )
 
 
-def session_state_dto(row: SessionRow, loaded: LoadedInput) -> SessionStateDTO:
+def session_state_dto(row: SessionRow, loaded: LoadedInput, analysis_state: AnalysisState) -> SessionStateDTO:
     return SessionStateDTO(
         period=period_dto(row, loaded.effective.effective_week_count),
         plan_list_confirmed=loaded.changes.plan_list_confirmed,
         readiness=loaded.effective.readiness,  # type: ignore[arg-type]
-        # analysis_results у першому епіку не створюється, тож запуску ще не було (api.md §2).
-        analysis_state="NOT_STARTED",
+        analysis_state=analysis_state,
     )
