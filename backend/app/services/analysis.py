@@ -26,6 +26,7 @@ from app.domain.analysis.model import (
 )
 from app.domain.effective import EffectiveInput
 from app.repositories import analysis as repo
+from app.repositories.sessions import get_session
 from app.schemas.analysis import (
     AnalysisCatalog,
     AnalysisDetails,
@@ -228,6 +229,8 @@ class _Started:
 
 def _begin(db: Session, session_id: uuid.UUID, expected: int, scope: str) -> _Started:
     """«Початок»: сесія, If-Match, активний запуск, передумови — до очищення результату; далі RUNNING."""
+    started: _Started | None = None
+    failure: ApiError | None = None
     with db.begin():
         row = load_active(db, session_id, for_update=True)
         if row.input_revision != expected:
@@ -248,31 +251,49 @@ def _begin(db: Session, session_id: uuid.UUID, expected: int, scope: str) -> _St
 
         loaded = load_input(db, row)
         effective = loaded.effective
-        if not loaded.changes.plan_list_confirmed:
-            raise ApiError(409, "PLAN_LIST_NOT_CONFIRMED", "Перелік дисциплін не підтверджено.")
-        if not _has_basis(effective):
-            raise ApiError(
-                409, "INPUT_NOT_READY", "Немає жодної підтвердженої дисципліни з повною групою та заняттями."
+        # Відмова передумов піднімається після виходу з транзакції: закриття простроченого lease вище не відкочується,
+        # а транзакція без `touch` строк сесії не продовжує (api.md §2).
+        failure = _precondition_failure(loaded, scope)
+        if failure is None:
+            run_id = uuid.uuid4()
+            repo.start_run(
+                db,
+                session_id,
+                current,
+                input_revision=row.input_revision,
+                run_id=run_id,
+                lease_until=moment + timedelta(seconds=LEASE_SECONDS),
             )
-        if scope == "FULL" and effective.readiness != "FULL":
-            raise ApiError(409, "INPUT_INCOMPLETE", "Для повного аналізу потрібні повні дані всіх дисциплін.")
-
-        run_id = uuid.uuid4()
-        repo.start_run(
-            db,
-            session_id,
-            current,
-            input_revision=row.input_revision,
-            run_id=run_id,
-            lease_until=moment + timedelta(seconds=LEASE_SECONDS),
-        )
-        return _Started(run_id=run_id, snapshot=build_snapshot(effective), row=row, loaded=loaded)
+            started = _Started(run_id=run_id, snapshot=build_snapshot(effective), row=row, loaded=loaded)
+    if failure is not None:
+        raise failure
+    assert started is not None
+    return started
 
 
-def _fail_after_error(db: Session, session_id: uuid.UUID, run_id: uuid.UUID) -> None:
-    """Технічна помилка після «Початку»: FAILED/INTERNAL_ERROR (лише якщо рядок усе ще цього запуску)."""
+def _precondition_failure(loaded: LoadedInput, scope: str) -> ApiError | None:
+    """Перша порушена передумова: перелік → основа → повнота для FULL (api.md §7)."""
+    effective = loaded.effective
+    if not loaded.changes.plan_list_confirmed:
+        return ApiError(409, "PLAN_LIST_NOT_CONFIRMED", "Перелік дисциплін не підтверджено.")
+    if not _has_basis(effective):
+        return ApiError(409, "INPUT_NOT_READY", "Немає жодної підтвердженої дисципліни з повною групою та заняттями.")
+    if scope == "FULL" and effective.readiness != "FULL":
+        return ApiError(409, "INPUT_INCOMPLETE", "Для повного аналізу потрібні повні дані всіх дисциплін.")
+    return None
+
+
+def _fail_after_error(db: Session, session_id: uuid.UUID, run_id: uuid.UUID, expected: int) -> bool:
+    """Технічна помилка після «Початку»: FAILED/INTERNAL_ERROR (лише якщо рядок усе ще цього запуску).
+
+    Повертає, чи змінився вхід за час обчислення: зміна входу має пріоритет (api.md §7), тож тоді запис уже
+    NOT_CALCULATED, а відповідь — 409 INPUT_CHANGED_DURING_ANALYSIS, а не 500.
+    """
     with db.begin():
+        row = get_session(db, session_id, for_update=True)
+        input_changed = row is not None and row.input_revision != expected
         repo.fail_running(db, session_id, _error_json("INTERNAL_ERROR", "Внутрішня помилка аналізу."), run_id=run_id)
+    return input_changed
 
 
 def start_analysis(
@@ -289,7 +310,8 @@ def start_analysis(
         finished = _finish_values(result, started.row, started.loaded, expected)
     except Exception as exc:  # noqa: BLE001 — у журнал лише тип винятку: без даних занять і секретів.
         logger.error("Аналіз завершився технічною помилкою (%s)", type(exc).__name__)
-        _fail_after_error(db, session_id, started.run_id)
+        if _fail_after_error(db, session_id, started.run_id, expected):
+            raise ApiError(409, "INPUT_CHANGED_DURING_ANALYSIS", "Дані змінилися під час аналізу.") from None
         raise ApiError(500, "INTERNAL_ERROR", "Внутрішня помилка аналізу.") from None
 
     interrupted = False
