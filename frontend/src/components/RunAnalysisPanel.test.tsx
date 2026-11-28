@@ -7,7 +7,7 @@ import RunAnalysisPanel from "./RunAnalysisPanel";
 const base = { planListConfirmed: true, scope: "FULL" as const, busy: false, error: null, onRun: () => {} };
 const render = (over: Partial<Parameters<typeof RunAnalysisPanel>[0]> = {}) =>
   renderToStaticMarkup(<RunAnalysisPanel {...base} {...over} />);
-const button = (html: string) => html.match(/<button[^>]*>/)?.[0] ?? "";
+const button = (html: string) => (html.match(/<button[^>]*>/)?.[0] ?? "").replace(/class="[^"]*"/, "");
 
 describe("RunAnalysisPanel", () => {
   it("активна кнопка «Запустити аналіз», коли перелік підтверджено", () => {

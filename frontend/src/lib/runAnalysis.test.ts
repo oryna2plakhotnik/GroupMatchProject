@@ -39,7 +39,7 @@ describe("runAnalysisFlow", () => {
     const out = await runAnalysisFlow("FULL", 7, d);
     expect(out).toEqual({ kind: "RESULT", analysis: compatible });
     expect(d.run).toHaveBeenCalledWith("FULL", 7);
-    expect(d.phases.at(-1)).toBe("RUNNING");
+    expect(d.phases[d.phases.length - 1]).toBe("RUNNING");
     expect(d.fetchAnalysis).not.toHaveBeenCalled();
   });
 
