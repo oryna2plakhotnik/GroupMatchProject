@@ -37,8 +37,10 @@ export function useRunAnalysis() {
     },
     onSuccess: (outcome) => {
       if (outcome.kind === "RESULT") {
-        // Не кладемо в кеш підроблений конверт: `/result` перечитає запис із сервера.
-        void queryClient.invalidateQueries({ queryKey: ["analysis", sessionId] });
+        // Не кладемо в кеш підроблений конверт. `invalidateQueries` тут не годиться: `/check` не тримає активного запиту
+        // `["analysis"]`, тож старий запис лишився б у кеші й `/result` показала б його (або редирект через іншу ревізію).
+        // Видалення змушує `/result` показати «Завантажуємо…» і прочитати запис із сервера (рев'ю PR #178).
+        queryClient.removeQueries({ queryKey: ["analysis", sessionId] });
         void queryClient.invalidateQueries({ queryKey: ["input", sessionId] });
         navigate("/result");
         return;
