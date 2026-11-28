@@ -105,7 +105,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
         )}
       </div>
       <p id="schedule-upload-hint" className="text-small text-muted">
-        XLSX (до {MAX_FILES_PER_REQUEST} за раз). DOCX тимчасово не підтримується
+        XLSX або DOCX (до {MAX_FILES_PER_REQUEST} за раз)
       </p>
 
       <label

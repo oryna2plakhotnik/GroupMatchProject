@@ -18,8 +18,7 @@ from test_parser_schedule_xlsx_hardening import zip_with_invalid_utf8_name
 from app.parsers.schedule_common import MAX_GROUP_RECORDS, MAX_LESSON_RECORDS, detect_schedule_format
 from app.services import files
 
-UNSUPPORTED_MESSAGE = "Формат не підтримується. Завантажте розклад у форматі XLSX."
-DOCX_MESSAGE = "DOCX поки не підтримується."
+UNSUPPORTED_MESSAGE = "Формат не підтримується. Завантажте розклад у форматі XLSX або DOCX."
 OPEN_MESSAGE = "Файл не вдається відкрити."
 STRUCTURE_MESSAGE = "Структуру таблиці не розпізнано."
 LIMIT_MESSAGE = "Забагато даних у файлі."
@@ -34,9 +33,10 @@ NEGATIVE_CASES = [
     ("schedule_oversized.xlsx", "IMPORT_LIMIT_EXCEEDED", "XLSX", LIMIT_MESSAGE),
     ("schedule_legacy.doc", "UNSUPPORTED_FILE_FORMAT", "OTHER", UNSUPPORTED_MESSAGE),
     ("inp_sample_2025_2026.pdf", "UNSUPPORTED_FILE_FORMAT", "OTHER", UNSUPPORTED_MESSAGE),
-    # DOCX тимчасово не підтримується до злиття 4.7 (епік §6.3)
-    ("schedule_sample.docx", "UNSUPPORTED_FILE_FORMAT", "DOCX", DOCX_MESSAGE),
-    ("schedule_docx_grid.docx", "UNSUPPORTED_FILE_FORMAT", "DOCX", DOCX_MESSAGE),
+    # DOCX розбирається після 4.7 (епік §6.3): `schedule_sample.docx` — успішний випадок, тут лише негативні
+    ("schedule_docx_grid.docx", "FILE_PARSE_FAILED", "DOCX", STRUCTURE_MESSAGE),
+    ("schedule_xml_entities.docx", "FILE_PARSE_FAILED", "DOCX", OPEN_MESSAGE),
+    ("schedule_oversized.docx", "IMPORT_LIMIT_EXCEEDED", "DOCX", LIMIT_MESSAGE),
     ("schedule_corrupted.docx", "FILE_PARSE_FAILED", "OTHER", OPEN_MESSAGE),
 ]
 
