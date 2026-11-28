@@ -10,7 +10,6 @@ from conftest import API, fixture_bytes
 from sqlalchemy import text
 from test_parser_schedule_xlsx import build_xlsx, row
 from test_schedule_file_parsing import (
-    DOCX_MESSAGE,
     LIMIT_MESSAGE,
     NEGATIVE_CASES,
     PERIOD_MESSAGE,
@@ -211,11 +210,12 @@ def test_failed_file_does_not_affect_other_files_of_the_request(new_session, db)
     assert [row_["slot_number"] for row_ in schedule_rows(db, s.id)] == [1, 2, 3]
 
 
-def test_docx_is_rejected_until_it_is_supported(new_session):
+def test_docx_schedule_is_accepted(new_session):
+    """4.7: DOCX розбирається тим самим шаблоном, що й XLSX."""
     s = new_session("SPRING")
     file = items(s.upload([("SCHEDULE", "a.docx", fixture_bytes("schedule_sample.docx"))]))[0]["file"]
-    assert (file["status"], file["format"], file["filename"]) == ("FAILED", "DOCX", "Розклад 1.docx")
-    assert file["error"]["code"] == "UNSUPPORTED_FILE_FORMAT" and file["error"]["message"] == DOCX_MESSAGE
+    assert (file["status"], file["format"], file["filename"]) == ("PROCESSED", "DOCX", "Розклад 1.docx")
+    assert file.get("error") is None
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -410,7 +410,7 @@ def test_replace_failed_schedule(new_session, db):
         ("schedule_oversized.xlsx", 422, "IMPORT_LIMIT_EXCEEDED"),
         ("schedule_autumn.xlsx", 422, "FILE_PERIOD_MISMATCH"),
         ("schedule_legacy.doc", 415, "UNSUPPORTED_FILE_FORMAT"),
-        ("schedule_sample.docx", 415, "UNSUPPORTED_FILE_FORMAT"),
+        ("schedule_docx_grid.docx", 422, "FILE_PARSE_FAILED"),
     ],
 )
 def test_replace_with_bad_candidate_keeps_state(new_session, db, fixture, status, code):
