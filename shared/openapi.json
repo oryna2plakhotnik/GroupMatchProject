@@ -920,6 +920,76 @@
             }
           }
         }
+      },
+      "post": {
+        "summary": "Запуск аналізу (синхронно, у межах запиту)",
+        "operationId": "start_analysis_api_v1_analysis_post",
+        "parameters": [
+          {
+            "name": "X-Session-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalysisStartIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_AnalysisDTO_"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "ErrorObject (api.md §10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -1192,6 +1262,25 @@
           "uncheckedGroupIds"
         ],
         "title": "AnalysisScope"
+      },
+      "AnalysisStartIn": {
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "VERIFIED_SUBSET"
+            ],
+            "title": "Scope"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scope"
+        ],
+        "title": "AnalysisStartIn",
+        "description": "Тіло POST /analysis (endpoint з'являється в 3.6)."
       },
       "AttendanceIn": {
         "properties": {
@@ -1701,6 +1790,23 @@
           "message"
         ],
         "title": "DuplicateWarningDTO"
+      },
+      "Envelope_AnalysisDTO_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AnalysisDTO"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[AnalysisDTO]"
       },
       "Envelope_FileReplacedDTO_": {
         "properties": {
