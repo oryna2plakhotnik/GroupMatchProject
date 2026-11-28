@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate } from "react-router-dom";
 import ErrorNote from "../components/ErrorNote";
 import ResultView from "../components/result/ResultView";
@@ -17,7 +16,6 @@ import Stepper from "../ui/Stepper";
 export default function ResultPage() {
   const { sessionId, input } = useInput();
   const { analysis } = useAnalysis();
-  const queryClient = useQueryClient();
   const runner = useRunAnalysis();
 
   if (!sessionId) return <Navigate to="/" replace />;
@@ -32,7 +30,10 @@ export default function ResultPage() {
   if (!current || validity === "NONE" || validity === "STALE" || validity === "NOT_CALCULATED") return <Navigate to="/check" replace />;
 
   const rerun = () => runner.run(chooseScope(input.data.data.readiness), revision);
-  const checkState = () => void queryClient.invalidateQueries({ queryKey: ["analysis", sessionId] });
+  // Один `GET /analysis` за раз: поки запит триває, кнопка неактивна (`busy`).
+  const checkState = () => {
+    if (!analysis.isFetching) void analysis.refetch();
+  };
 
   return (
     <div className="mx-auto w-full max-w-[848px] space-y-6">
@@ -46,7 +47,7 @@ export default function ResultPage() {
       ) : (
         <>
           {runner.error && <Alert tone="err">{runner.error.message}</Alert>}
-          <ResultView analysis={current} busy={runner.busy} onRerun={rerun} onCheckState={checkState} />
+          <ResultView analysis={current} busy={runner.busy || analysis.isFetching} onRerun={rerun} onCheckState={checkState} />
         </>
       )}
 

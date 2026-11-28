@@ -15,6 +15,9 @@ export type RunPhase = "STARTING" | "RUNNING";
 /** Поріг, після якого очікування `GET /health` показується як «Сервер запускається». */
 export const COLD_START_THRESHOLD_MS = 1500;
 
+/** Скільки максимум чекаємо `GET /health`: холодний старт має межу, і «здоров'я» не блокує запуск безкінечно. Далі йде `POST`. */
+export const HEALTH_TIMEOUT_MS = 60_000;
+
 export interface RunDeps {
   health: () => Promise<unknown>;
   run: (scope: AnalysisScope, revision: number) => Promise<Envelope<AnalysisDTO>>;
@@ -31,12 +34,17 @@ export type RunOutcome = { kind: "RESULT"; analysis: AnalysisDTO } | { kind: "ER
  */
 export async function runAnalysisFlow(scope: AnalysisScope, revision: number, deps: RunDeps): Promise<RunOutcome> {
   const timer = setTimeout(() => deps.onPhase?.("STARTING"), COLD_START_THRESHOLD_MS);
+  let giveUp: ReturnType<typeof setTimeout> | undefined;
   try {
-    await deps.health();
+    const timeout = new Promise<void>((resolve) => {
+      giveUp = setTimeout(resolve, HEALTH_TIMEOUT_MS);
+    });
+    await Promise.race([deps.health(), timeout]);
   } catch {
     // Недоступність сервера дасть NETWORK_ERROR у POST; тут її не маскуємо й не повторюємо.
   } finally {
     clearTimeout(timer);
+    clearTimeout(giveUp);
   }
 
   deps.onPhase?.("RUNNING");

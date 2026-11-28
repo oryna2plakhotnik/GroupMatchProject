@@ -30,6 +30,8 @@ export default function CheckPage() {
   const runner = useRunAnalysis();
   const queryClient = useQueryClient();
   // Вибір студента; доки його немає, показуємо «Потребують дій», якщо такі є, інакше всі.
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState<unknown>(null);
   const [filterChoice, setFilterChoice] = useState<Filter | null>(null);
   // Початковий режим фіксується за першим відображенням: інакше після виправлення останньої дисципліни, що потребувала
   // дій, режим сам перемкнувся б на «Усі», а ключі карток змінились і всі вони перемонтувались (втрата стану форм).
@@ -76,8 +78,18 @@ export default function CheckPage() {
 
   const checkState = async () => {
     // Лише читання (`GET /analysis`); сторінка результату сама повертає сюди, якщо чинного запису немає.
-    await queryClient.fetchQuery({ queryKey: ["analysis", sessionId], queryFn: api.getAnalysis, staleTime: 0 });
-    navigate("/result");
+    // Невдала перевірка лишає на `/check` із повідомленням, а не переносить помилку на `/result`.
+    if (checking) return;
+    setChecking(true);
+    setCheckError(null);
+    try {
+      await queryClient.fetchQuery({ queryKey: ["analysis", sessionId], queryFn: api.getAnalysis, staleTime: 0 });
+      navigate("/result");
+    } catch (e) {
+      setCheckError(e);
+    } finally {
+      setChecking(false);
+    }
   };
 
   return (
@@ -216,11 +228,12 @@ export default function CheckPage() {
             <RunAnalysisPanel
               planListConfirmed={data.planListConfirmed}
               scope={chooseScope(data.readiness)}
-              busy={runner.busy}
+              busy={runner.busy || checking}
               error={runner.error}
               onRun={(scope) => runner.run(scope ?? chooseScope(data.readiness), revision)}
               onCheckState={() => void checkState()}
             />
+            <ErrorNote error={checkError} />
             <Link to="/add" className={buttonClass({ variant: "secondary", block: true })}>
               <Icon name="arrow-left" />
               Додати дані
