@@ -32,7 +32,7 @@ def test_expired_lease_closure_survives_a_rejected_precondition(new_session, db)
     assert _state(s) == "FAILED"
 
 
-def test_technical_error_after_input_change_gives_conflict_not_500(new_session, stub_analyze):
+def test_technical_error_after_input_change_gives_conflict_not_500(new_session, stub_analyze):  # noqa: F811
     """Зміна входу має пріоритет (api.md §7): помилка обчислення після неї — 409, а не 500 INTERNAL_ERROR."""
     from app.main import app
 
