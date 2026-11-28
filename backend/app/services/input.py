@@ -130,7 +130,7 @@ def input_dto(row: SessionRow, loaded: LoadedInput) -> InputDTO:
                 name=g.name,
                 status=g.status,  # type: ignore[arg-type]
                 lesson_ids=g.lesson_ids,
-                provenance=_provenance(g.sources, g.added_manually),
+                provenance=_provenance(g.sources, g.added_manually, g.edited_fields),
             )
             for g in e.groups
         ],
@@ -152,7 +152,7 @@ def input_dto(row: SessionRow, loaded: LoadedInput) -> InputDTO:
                     status=x.placement_status,  # type: ignore[arg-type]
                     reasons=x.placement_reasons,  # type: ignore[arg-type]
                 ),
-                provenance=_provenance(x.sources, x.added_manually),
+                provenance=_provenance(x.sources, x.added_manually, x.edited_fields),
             )
             for x in e.lessons
         ],
