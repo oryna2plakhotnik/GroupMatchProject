@@ -4,6 +4,7 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import StrictInt, field_validator, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from app.schemas.common import ApiModel, LessonType, Time
 
@@ -18,13 +19,14 @@ class LessonPatchIn(ApiModel):
     Явний `null` не допускається (поле або передається значенням, або відсутнє); порожній patch — 422.
     """
 
-    discipline_id: UUID | None = None
-    type: LessonType | None = None
-    group_ids: list[UUID] | None = None
-    day: StrictInt | None = None
-    start_time: Time | None = None
-    end_time: Time | None = None
-    weeks: list[StrictInt] | None = None
+    # `SkipJsonSchema[None]`: у OpenAPI поле необов'язкове, але не nullable (сервер відхиляє явний null).
+    discipline_id: UUID | SkipJsonSchema[None] = None
+    type: LessonType | SkipJsonSchema[None] = None
+    group_ids: list[UUID] | SkipJsonSchema[None] = None
+    day: StrictInt | SkipJsonSchema[None] = None
+    start_time: Time | SkipJsonSchema[None] = None
+    end_time: Time | SkipJsonSchema[None] = None
+    weeks: list[StrictInt] | SkipJsonSchema[None] = None
 
     @field_validator("*", mode="before")
     @classmethod

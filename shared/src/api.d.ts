@@ -901,20 +901,26 @@ export interface components {
          *     Явний `null` не допускається (поле або передається значенням, або відсутнє); порожній patch — 422.
          */
         LessonPatchIn: {
-            /** Disciplineid */
-            disciplineId?: string | null;
-            /** Type */
-            type?: ("LECTURE" | "PRACTICE") | null;
+            /**
+             * Disciplineid
+             * Format: uuid
+             */
+            disciplineId?: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type?: "LECTURE" | "PRACTICE";
             /** Groupids */
-            groupIds?: string[] | null;
+            groupIds?: string[];
             /** Day */
-            day?: number | null;
+            day?: number;
             /** Starttime */
-            startTime?: string | null;
+            startTime?: string;
             /** Endtime */
-            endTime?: string | null;
+            endTime?: string;
             /** Weeks */
-            weeks?: number[] | null;
+            weeks?: number[];
         };
         /** MappingCandidateDTO */
         MappingCandidateDTO: {

@@ -61,6 +61,13 @@ def _manual_lesson_or_404(loaded: LoadedInput, lesson_id: str) -> ManualLesson:
     return manual
 
 
+def _differs(field_name: str, new: object, old: object) -> bool:
+    # Склад груп — множина: інший порядок `groupIds` не є виправленням (рев'ю PR #177, п. 4).
+    if field_name == "group_ids":
+        return set(new) != set(old)  # type: ignore[call-overload]
+    return new != old
+
+
 def _mark_edited(edited: list[str], fields: list[str]) -> None:
     edited.extend(f for f in fields if f not in edited)
 
@@ -184,7 +191,7 @@ def patch_lesson(
             "end_time": candidate.end_time,
             "weeks": sorted(candidate.weeks),
         }
-        changed = [f for f in _PATCH_FIELDS if f in sent and new_values[f] != getattr(manual, f)]
+        changed = [f for f in _PATCH_FIELDS if f in sent and _differs(f, new_values[f], getattr(manual, f))]
         if not changed:
             return _NOOP
         for field_name in changed:
