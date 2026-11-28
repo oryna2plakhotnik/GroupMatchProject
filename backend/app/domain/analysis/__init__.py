@@ -1,13 +1,15 @@
 """Ядро аналізу сумісності (Епік 3). Чисті функції без БД, сервісів і HTTP (Епік 3 §6.2).
 
 Сигнатуру вхідної точки зафіксовано в 3.1, щоб тести 3.2 писалися до реалізації.
-Тут зведено частину 3.4: область перевірки, пошук спільного рішення, допустимість груп і категорії.
-Зведено й `calendarOverlaps` (3.3). Ще не зведено: П-1 за відсутності спільного рішення, `isInevitable`
-і повний результат таймауту (3.5); остаточне зведення `analyze` — 3.8 (docs/epics/03-analysis.md §2, §10).
+Зведено: область перевірки, пошук спільного рішення, допустимість груп і категорії (3.4); `calendarOverlaps` (3.3);
+локальний розбір П-1 за відсутності спільного рішення, `isInevitable` і таймаут (3.5). Остаточне приймання
+`analyze` — 3.8 (docs/epics/03-analysis.md §2, §10).
 """
 
 from app.domain.analysis.calendar_overlaps import calendar_overlaps
-from app.domain.analysis.categories import categorize
+from app.domain.analysis.categories import Categorization, categorize
+from app.domain.analysis.inevitability import Inevitability
+from app.domain.analysis.local import categorize_local
 from app.domain.analysis.model import AnalysisResult, AnalysisSnapshot, Deadline
 from app.domain.analysis.scope import Scope, build_scope
 from app.domain.analysis.search import DeadlineExceeded, SelectionSearch
@@ -36,12 +38,16 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
         found_groups[group.discipline_id] = found_groups.get(group.discipline_id, 0) + 1
 
     search: SelectionSearch | None = None
+    inevitability = Inevitability(snapshot, area)
+    categorization: Categorization
     try:
         search = SelectionSearch(snapshot, area, deadline)
         reference = search.classify_groups()
+        # F = ∅ доведено повним пошуком: локальний розбір П-1 (domain-model.md §7), інакше — глобальні категорії.
         if reference is None:
-            raise NotImplementedError("Локальний розбір П-1 за відсутності спільного рішення — частина 3.5 (#97).")
-        categorization = categorize(search, area, reference, group_discipline, found_groups)
+            categorization = categorize_local(search, area, inevitability, found_groups)
+        else:
+            categorization = categorize(search, area, reference, group_discipline, found_groups)
     except DeadlineExceeded:
         # Пошук має пріоритет у бюджеті: факт існування рішення важливіший за перетини (api.md §8 «TIMED_OUT»).
         # Дедлайн тут уже спливлий, тож огляд, як правило, порожній і неповний (`[]`, `False`); виклик лишено, щоб
@@ -54,6 +60,7 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
     overlaps, overview_complete = calendar_overlaps(snapshot, deadline)
     if not overview_complete:
         return _timed_out(snapshot, area, search, group_discipline, found_groups, overlaps, overview_complete)
+    overlaps = inevitability.apply(overlaps)
 
     groups = dict(categorization.group_categories)
     groups.update(_outside_search(snapshot, area))
@@ -69,8 +76,11 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
                 message="Окремі заміни різних дисциплін перевірено поодинці; разом вони можуть бути несумісні.",
             )
         )
+    local = reference is None
+    if local:
+        warnings += _local_warnings(area)
     return AnalysisResult(
-        outcome="COMPATIBLE_SELECTION_FOUND",
+        outcome="NO_COMPATIBLE_SOLUTION" if local else "COMPATIBLE_SELECTION_FOUND",
         coverage=area.coverage,
         classification_complete=True,
         timed_out=False,
@@ -183,6 +193,27 @@ def _common_warnings(
     return warnings
 
 
+def _local_warnings(area: Scope) -> list[ResultWarning]:
+    """Попередження за відсутності спільного рішення (api.md §8 «ResultWarning», рішення Т1 23.11)."""
+    warnings = [
+        ResultWarning(
+            code="LOCAL_CLASSIFICATION",
+            discipline_ids=list(area.included),
+            message="Спільного сумісного набору немає: категорії визначено локально за П-1 і не гарантують "
+            "сумісності всього розкладу.",
+        )
+    ]
+    if area.coverage == "PARTIAL":
+        warnings.append(
+            ResultWarning(
+                code="NO_SOLUTION_IN_SCOPE",
+                discipline_ids=list(area.included),
+                message="У перевіреній частині спільного сумісного набору немає; для всього ІНП це не доведено.",
+            )
+        )
+    return warnings
+
+
 def _sorted_warnings(warnings: list[ResultWarning]) -> list[ResultWarning]:
     return sorted(warnings, key=lambda w: w.code)
 
@@ -196,7 +227,11 @@ def _timed_out(
     overlaps: list[CalendarOverlapDTO],
     overview_complete: bool,
 ) -> AnalysisResult:
-    """Бюджет вичерпано: публікуються лише доведені знахідки (api.md §8 «TIMED_OUT»). Повний варіант — 3.5."""
+    """Бюджет вичерпано: публікуються лише доведені знахідки (api.md §8 «TIMED_OUT»).
+
+    Обов'язковий мінімум зрізу (Епік 3 §6.5): без категорій, пакетів і `NO_COMPATIBLE_SOLUTION`; локальні знахідки
+    П-1 до таймауту не публікуються. Проміжні `details` — «Якщо лишиться час».
+    """
     # search = None, якщо бюджет вичерпано ще під час підготовки пошуку: доведених знахідок тоді немає.
     found_any = search.found_any if search is not None else False
     feasible = search.feasible if search is not None else set()

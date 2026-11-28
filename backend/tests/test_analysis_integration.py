@@ -8,15 +8,17 @@
 
 import pytest
 from analysis_examples import (
+    ALL_EXAMPLES,
     ALTERNATIVES,
     D1,
     D1_CHANGED,
     D2_1,
     D2_2,
+    D3_1,
+    D3_2,
     D4_BEFORE,
     INTERNAL,
     MIXED,
-    SOLUTION_EXAMPLES,
     Example,
     NeverExpires,
 )
@@ -32,7 +34,7 @@ from app.domain.analysis import analyze
 from app.domain.analysis.calendar_overlaps import calendar_overlaps
 
 
-@pytest.fixture(params=SOLUTION_EXAMPLES, ids=lambda e: e.name)
+@pytest.fixture(params=ALL_EXAMPLES, ids=lambda e: e.name)
 def case(request):
     example: Example = request.param
     return example, run(example)
@@ -91,7 +93,7 @@ def test_invariant_internal_group_conflict_warning_follows_internal_overlaps(cas
     check_internal_group_conflict_warning(*case)
 
 
-@pytest.mark.parametrize("example", [D1, D2_1, D2_2, D4_BEFORE, MIXED], ids=lambda e: e.name)
+@pytest.mark.parametrize("example", [D1, D2_1, D2_2, D3_1, D3_2, D4_BEFORE, MIXED], ids=lambda e: e.name)
 def test_overlaps_are_identical_between_two_runs(example):
     first = analyze(example.snapshot, example.scope, NeverExpires())  # type: ignore[arg-type]
     second = analyze(example.snapshot, example.scope, NeverExpires())  # type: ignore[arg-type]

@@ -45,6 +45,10 @@ class SelectionSearch:
                 if any(lessons_overlap(a, b) is not None for a, b in combinations(self._lessons_of[group], 2)):
                     self.internal_conflict.add(group)
 
+    def lessons_of(self, group: str) -> tuple[LessonSnapshot, ...]:
+        """Обов'язкові заняття групи (практичні та спільні лекції дисципліни), без повторів, за id."""
+        return self._lessons_of[group]
+
     def check_deadline(self) -> None:
         if self._deadline.expired():
             raise DeadlineExceeded

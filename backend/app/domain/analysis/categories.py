@@ -63,7 +63,7 @@ def categorize(
                     from_group_id=reference_group,
                     to_group_id=group,
                     mode="GLOBAL",
-                    conditions=_conditions(reference, exclude={discipline}),
+                    conditions=conditions(reference, exclude={discipline}),
                     proof_scope=proof,
                     explanation=(
                         "Групу можна обрати замість опорної без зміни груп інших дисциплін, "
@@ -105,8 +105,15 @@ def _group(
     )
 
 
-def _conditions(selection: Selection, exclude: set[str]) -> list[SelectionCondition]:
+def conditions(selection: Selection, exclude: set[str]) -> list[SelectionCondition]:
+    """Групи незмінюваних врахованих дисциплін контексту (спільне для GLOBAL і LOCAL)."""
     return [SelectionCondition(discipline_id=d, group_id=selection[d]) for d in sorted(selection) if d not in exclude]
+
+
+def package_id(group: str, changes: list[GroupChange]) -> str:
+    """Детермінований id пакета: однаковий вхід дає однакові id (НП-4)."""
+    key = group + "|" + ";".join(f"{c.discipline_id}:{c.from_group_id}>{c.to_group_id}" for c in changes)
+    return str(uuid.uuid5(_PACKAGE_NAMESPACE, key))
 
 
 def _package(
@@ -122,15 +129,14 @@ def _package(
         raise RuntimeError("Для допустимої групи не знайдено сумісного вибору")
     changed = sorted(d for d in target if target[d] != reference[d])
     changes = [GroupChange(discipline_id=d, from_group_id=reference[d], to_group_id=target[d]) for d in changed]
-    key = group + "|" + ";".join(f"{c.discipline_id}:{c.from_group_id}>{c.to_group_id}" for c in changes)
     return ChangePackage(
-        id=str(uuid.uuid5(_PACKAGE_NAMESPACE, key)),
+        id=package_id(group, changes),
         target_discipline_id=discipline,
         target_group_id=group,
         mode="GLOBAL",
         proof_scope=proof,
         changes=changes,
-        conditions=_conditions(reference, exclude=set(changed)),
+        conditions=conditions(reference, exclude=set(changed)),
         remaining_conflicts=[],
         is_example=True,
         explanation=(
