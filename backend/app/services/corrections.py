@@ -6,6 +6,8 @@
 повторно використано з `services/manual.py`.
 """
 
+from typing import Any
+
 from sqlalchemy.orm import Session
 
 from app.db.models import SessionRow
@@ -61,10 +63,10 @@ def _manual_lesson_or_404(loaded: LoadedInput, lesson_id: str) -> ManualLesson:
     return manual
 
 
-def _differs(field_name: str, new: object, old: object) -> bool:
+def _differs(field_name: str, new: Any, old: Any) -> bool:
     # Склад груп — множина: інший порядок `groupIds` не є виправленням (рев'ю PR #177, п. 4).
     if field_name == "group_ids":
-        return set(new) != set(old)  # type: ignore[call-overload]
+        return set(new) != set(old)
     return new != old
 
 
@@ -196,8 +198,6 @@ def patch_lesson(
             return _NOOP
         for field_name in changed:
             setattr(manual, field_name, new_values[field_name])
-        if new_type == "LECTURE":
-            manual.group_ids = []
         _mark_edited(manual.edited_fields, [_PATCH_FIELDS[f] for f in changed])
 
         # Зміна складу чи часу скасовує підтвердження груп до і після (спільна лекція — усіх груп старої й нової
