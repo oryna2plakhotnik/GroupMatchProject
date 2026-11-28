@@ -40,8 +40,11 @@ export function groupsLabel(ctx: CalendarContext, lesson: LessonDTO): string {
   return names.length === 1 ? `Гр. ${names[0]}` : `групи ${names.join(", ")}`;
 }
 
-export function overlapsForLesson(source: CalendarSource, lessonId: string): CalendarOverlapDTO[] {
-  return (source.overlaps ?? []).filter((o) => o.lessonIds.includes(lessonId));
+/** Перетини заняття з `calendarOverlaps`; з `week` — лише ті, що діють у цьому тижні (фільтр подання, не нова логіка). */
+export function overlapsForLesson(source: CalendarSource, lessonId: string, week?: number): CalendarOverlapDTO[] {
+  return (source.overlaps ?? []).filter(
+    (o) => o.lessonIds.includes(lessonId) && (week === undefined || o.weeks.includes(week)),
+  );
 }
 
 /** Перетин, який позначається в сітці. `ALTERNATIVE_GROUPS` — нейтральний, не фарбується як перетин варіантів. */
@@ -51,8 +54,8 @@ export const isMarkedOverlap = (o: CalendarOverlapDTO) => o.kind !== "ALTERNATIV
  * Тон події. Перетини — лише з `calendarOverlaps` (geometry сітки висновків не дає).
  * Без чинного аналізу позначок допустимості немає: група з неповними даними — `neu`, решта — `plain`.
  */
-export function lessonTone(source: CalendarSource, ctx: CalendarContext, lesson: LessonDTO): EventTone {
-  if (overlapsForLesson(source, lesson.id).some(isMarkedOverlap)) return "warn";
+export function lessonTone(source: CalendarSource, ctx: CalendarContext, lesson: LessonDTO, week?: number): EventTone {
+  if (overlapsForLesson(source, lesson.id, week).some(isMarkedOverlap)) return "warn";
   const groups = lesson.groupIds.map((id) => ctx.groups.find((g) => g.id === id));
   const analysis = source.kind === "ANALYSIS" ? ctx.groupAnalysis : null;
   const compat = lesson.groupIds.map((id) => analysis?.find((a) => a.groupId === id)?.compatibility);
@@ -66,11 +69,18 @@ export function lessonTimeLabel(lesson: LessonDTO): string {
   return `${day} ${lesson.startTime ?? "?"}–${lesson.endTime ?? "?"}`;
 }
 
-/** Повний `aria-label` події календаря. */
-export function eventAriaLabel(source: CalendarSource, ctx: CalendarContext, lesson: LessonDTO): string {
+const TONE_ARIA: Record<EventTone, string> = {
+  ok: ", допустима група",
+  neu: ", не перевірено",
+  warn: ", є перетин варіантів",
+  plain: "",
+};
+
+/** Повний `aria-label` події календаря: стан передається текстом, а не лише кольором. */
+export function eventAriaLabel(source: CalendarSource, ctx: CalendarContext, lesson: LessonDTO, week?: number): string {
   const type = lesson.type === "LECTURE" ? "лекція" : "практичне";
-  const marks = overlapsForLesson(source, lesson.id).some(isMarkedOverlap) ? ", є перетин варіантів" : "";
-  return `${disciplineName(ctx, lesson.disciplineId)}, ${type}, ${groupsLabel(ctx, lesson)}, ${lessonTimeLabel(lesson)}${marks}`;
+  const tone = lessonTone(source, ctx, lesson, week);
+  return `${disciplineName(ctx, lesson.disciplineId)}, ${type}, ${groupsLabel(ctx, lesson)}, ${lessonTimeLabel(lesson)}${TONE_ARIA[tone]}`;
 }
 
 /** Усі заняття групи (будь-якого розміщення й тижня), впорядковані за днем і часом; без дублювання спільних лекцій. */

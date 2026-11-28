@@ -37,29 +37,29 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
   const [week, setWeek] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const weekCount = Math.max(1, context.effectiveWeekCount);
+  const w = Math.min(week, weekCount);
 
   const view = useMemo(() => {
     const days = visibleDays(source.lessons);
-    const inWeek = lessonsForWeek(source.lessons, week);
+    const inWeek = lessonsForWeek(source.lessons, w);
     const byDay = days.map((day) => ({ day, clusters: layoutClusters(inWeek.filter((l) => l.day === day)) }));
     const rows = [...new Set(byDay.flatMap((d) => d.clusters.map((c) => toMinutes(c[0].event.startTime))))].sort((a, b) => a - b);
     return { days, inWeek, byDay, rows, axis: timeAxis(inWeek) };
-  }, [source.lessons, week]);
+  }, [source.lessons, w]);
 
   const selected = source.lessons.find((l) => l.id === selectedId) ?? null;
   const focusedHasLessons = focusedGroupId !== null && view.inWeek.some((l) => l.groupIds.includes(focusedGroupId));
 
-  const renderEvent = (lesson: PlacedLesson, showTime = false) => (
+  const renderEvent = (lesson: PlacedLesson) => (
     <LessonEvent
       key={lesson.id}
       lesson={lesson}
       title={disciplineName(context, lesson.disciplineId)}
       subtitle={groupsLabel(context, lesson)}
-      ariaLabel={eventAriaLabel(source, context, lesson)}
-      tone={lessonTone(source, context, lesson)}
+      ariaLabel={eventAriaLabel(source, context, lesson, w)}
+      tone={lessonTone(source, context, lesson, w)}
       focused={focusedGroupId !== null && lesson.groupIds.includes(focusedGroupId)}
       selected={selectedId === lesson.id}
-      showTime={showTime}
       onOpen={() => setSelectedId(lesson.id)}
     />
   );
@@ -71,7 +71,7 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
           Усі заняття
         </h2>
         <WeekSwitcher
-          week={Math.min(week, weekCount)}
+          week={w}
           weekCount={weekCount}
           onChange={(w) => setWeek(Math.min(Math.max(1, w), weekCount))}
         />
@@ -102,7 +102,7 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
 
       {view.axis ? (
         <p className="text-small text-muted">
-          Тиждень {week}: {view.inWeek.length} занять, {minutesLabel(view.axis.startMinutes)}–{minutesLabel(view.axis.endMinutes)}.
+          Тиждень {w}: {view.inWeek.length} занять, {minutesLabel(view.axis.startMinutes)}–{minutesLabel(view.axis.endMinutes)}.
         </p>
       ) : (
         <p className="text-small text-muted">У цьому тижні немає занять із підтвердженими днем, часом і тижнями.</p>
@@ -133,7 +133,7 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
           .map(({ day, clusters }) => (
             <div key={day} className="space-y-1.5">
               <h3 className="text-[13px] font-semibold text-muted">{DAY_LABELS[day]}</h3>
-              {clusters.flat().map((p) => renderEvent(p.event, true))}
+              {clusters.flat().map((p) => renderEvent(p.event))}
             </div>
           ))}
       </div>
@@ -148,7 +148,7 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
           lesson={selected}
           source={source}
           ctx={context}
-          onFocusGroup={(id) => onFocusGroup(id)}
+          onFocusGroup={onFocusGroup}
           onOpenAlternatives={onOpenAlternatives}
           onClose={() => setSelectedId(null)}
         />
@@ -157,7 +157,7 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
       {focusedGroupId !== null && (
         <>
           {!focusedHasLessons && (
-            <p className="text-small text-muted">У групи {groupName(context, focusedGroupId)} немає занять у тижні {week}. Повний перелік — нижче.</p>
+            <p className="text-small text-muted">У групи {groupName(context, focusedGroupId)} немає занять у тижні {w}. Повний перелік — нижче.</p>
           )}
           <GroupLessonsList lessons={source.lessons} groupId={focusedGroupId} ctx={context} />
         </>
@@ -179,10 +179,10 @@ function RowCells({ start, view, renderEvent }: RowProps) {
     <>
       <div className="pt-2 font-mono text-[12px] leading-4 text-muted">{minutesLabel(start)}</div>
       {view.byDay.map(({ day, clusters }) => {
-        const cluster = clusters.find((c) => toMinutes(c[0].event.startTime) === start);
+        const here = clusters.filter((c) => toMinutes(c[0].event.startTime) === start).flat();
         return (
           <div key={day} className="flex min-h-[62px] flex-col gap-1 rounded-ctl border border-dashed border-line p-1">
-            {cluster && [...cluster].sort((a, b) => a.lane - b.lane).map((p) => renderEvent(p.event))}
+            {here.sort((a, b) => a.lane - b.lane).map((p) => renderEvent(p.event))}
           </div>
         );
       })}
