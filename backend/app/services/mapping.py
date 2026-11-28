@@ -63,6 +63,6 @@ def confirm_mapping(
 
     result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
     return (
-        MutationDTO(changed=result.changed, affected_entity_ids=result.affected_ids, result_reset=False),
+        MutationDTO(changed=result.changed, affected_entity_ids=result.affected_ids, result_reset=result.result_reset),
         response_meta,
     )

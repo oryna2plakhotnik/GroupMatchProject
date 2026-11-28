@@ -14,6 +14,7 @@ from typing import TypeVar
 from sqlalchemy.orm import Session
 
 from app.db.models import SessionRow
+from app.repositories.analysis import reset_if_exists
 from app.repositories.sessions import get_session
 from app.schemas.common import Meta
 from app.services.errors import ApiError
@@ -31,6 +32,8 @@ class Mutation:
     value: object
     changed: bool
     affected_ids: list[str]
+    # Виставляє run_mutation: чи було скинуто поточний результат аналізу (MutationDTO.resultReset).
+    result_reset: bool = False
 
 
 def now() -> datetime:
@@ -101,5 +104,7 @@ def run_mutation(
         result = action(row)
         if result.changed:
             row.input_revision += 1
+            # Єдине місце скидання результату: через run_mutation проходять усі мутації входу (Епік 3 §6.6).
+            result.result_reset = reset_if_exists(db, row.id, row.input_revision)
         touch(row)
     return result, meta(row)
