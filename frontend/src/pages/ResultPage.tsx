@@ -8,7 +8,7 @@ import { useAnalysis } from "../lib/useAnalysis";
 import { useInput } from "../lib/useInput";
 import { useRunAnalysis } from "../lib/useRunAnalysis";
 import Alert from "../ui/Alert";
-import { buttonClass } from "../ui/Button";
+import Button, { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
 import Stepper from "../ui/Stepper";
 
@@ -46,7 +46,21 @@ export default function ResultPage() {
         </div>
       ) : (
         <>
-          {runner.error && <Alert tone="err">{runner.error.message}</Alert>}
+          {runner.error && (
+            <Alert tone={runner.error.action === "OFFER_PARTIAL" || runner.error.action === "CHECK_STATE" ? "warn" : "err"}>
+              <p>{runner.error.message}</p>
+              {runner.error.action === "OFFER_PARTIAL" && (
+                <Button className="mt-2" size="sm" variant="secondary" onClick={() => runner.run("VERIFIED_SUBSET", revision)}>
+                  Запустити частковий аналіз
+                </Button>
+              )}
+              {runner.error.action === "CHECK_STATE" && (
+                <Button className="mt-2" size="sm" variant="secondary" disabled={analysis.isFetching} onClick={checkState}>
+                  Перевірити стан
+                </Button>
+              )}
+            </Alert>
+          )}
           <ResultView analysis={current} busy={runner.busy || analysis.isFetching} onRerun={rerun} onCheckState={checkState} />
         </>
       )}

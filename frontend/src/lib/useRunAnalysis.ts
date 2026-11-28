@@ -37,7 +37,8 @@ export function useRunAnalysis() {
     },
     onSuccess: (outcome) => {
       if (outcome.kind === "RESULT") {
-        queryClient.setQueryData(["analysis", sessionId], { data: outcome.analysis, meta: {} });
+        // Не кладемо в кеш підроблений конверт: `/result` перечитає запис із сервера.
+        void queryClient.invalidateQueries({ queryKey: ["analysis", sessionId] });
         void queryClient.invalidateQueries({ queryKey: ["input", sessionId] });
         navigate("/result");
         return;

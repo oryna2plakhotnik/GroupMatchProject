@@ -56,8 +56,12 @@ export async function runAnalysisFlow(scope: AnalysisScope, revision: number, de
     const view = runErrorView({ status: err.status, code: err.code });
     if (view.action !== "FETCH_ANALYSIS") return { kind: "ERROR", view };
     try {
-      const current = await deps.fetchAnalysis();
-      if (current.data) return { kind: "RESULT", analysis: current.data };
+      const current = (await deps.fetchAnalysis()).data;
+      // Лише запис цієї редакції даних і не «не розраховано»: інакше `POST` міг не дійти до сервера, і показувати
+      // старий чи порожній запис як результат запуску не можна (рев'ю PR #178).
+      if (current && current.inputRevision === revision && current.executionStatus !== "NOT_CALCULATED") {
+        return { kind: "RESULT", analysis: current };
+      }
     } catch {
       // Стан невідомий: показуємо початкову помилку, а не вигадуємо результат.
     }

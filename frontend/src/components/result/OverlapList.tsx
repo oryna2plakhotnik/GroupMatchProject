@@ -25,8 +25,8 @@ export default function OverlapList({ overlaps, catalog, coverage, overviewCompl
     <Card as="section" className="space-y-3">
       <h2 className="text-h3">Перетини занять</h2>
       <p className="text-small text-muted">
-        Перетин показує, що два заняття збігаються в часі. Це не означає конфлікту для вашого розкладу: усі показані групи не
-        потрібно відвідувати одночасно.
+        Перетин показує, що два заняття збігаються в часі. Усі показані групи не потрібно відвідувати одночасно; чи можна уникнути
+        перетину, вказано біля кожного.
       </p>
       {!overviewComplete && (
         <p className="text-small text-warn-fg">Огляд перетинів неповний: відсутність перетину тут не доведена.</p>
