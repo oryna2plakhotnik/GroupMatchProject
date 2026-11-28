@@ -1,0 +1,191 @@
+import { useMemo, useState, type ReactNode } from "react";
+import type { CalendarSource } from "../../lib/analysisView";
+import { layoutClusters, lessonsForWeek, timeAxis, toMinutes, visibleDays } from "../../lib/calendarLayout";
+import type { PlacedEvent, PlacedLesson } from "../../lib/calendarLayout";
+import {
+  disciplineName,
+  eventAriaLabel,
+  groupName,
+  groupsLabel,
+  lessonTone,
+  type CalendarContext,
+} from "../../lib/calendarView";
+import { DAY_LABELS, DAY_SHORT_LABELS } from "../../lib/labels";
+import Button from "../../ui/Button";
+import Icon from "../../ui/Icon";
+import GroupLessonsList from "./GroupLessonsList";
+import LessonDetails from "./LessonDetails";
+import LessonEvent from "./LessonEvent";
+import UnplacedList from "./UnplacedList";
+import WeekSwitcher from "./WeekSwitcher";
+
+interface Props {
+  source: CalendarSource;
+  context: CalendarContext;
+  focusedGroupId: string | null;
+  onFocusGroup: (groupId: string | null) => void;
+  onOpenAlternatives: (disciplineId: string) => void;
+}
+
+const minutesLabel = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+/**
+ * Єдиний календар «Усі заняття» (ADR-0007). Лише відображає `CalendarSource`; перемикання тижня, картка й фокус групи —
+ * локальний стан без запитів і мутацій. Одночасні події однієї комірки йдуть рядками одна під одною (дизайн 5.0).
+ */
+export default function AllLessonsCalendar({ source, context, focusedGroupId, onFocusGroup, onOpenAlternatives }: Props) {
+  const [week, setWeek] = useState(1);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const weekCount = Math.max(1, context.effectiveWeekCount);
+
+  const view = useMemo(() => {
+    const days = visibleDays(source.lessons);
+    const inWeek = lessonsForWeek(source.lessons, week);
+    const byDay = days.map((day) => ({ day, clusters: layoutClusters(inWeek.filter((l) => l.day === day)) }));
+    const rows = [...new Set(byDay.flatMap((d) => d.clusters.map((c) => toMinutes(c[0].event.startTime))))].sort((a, b) => a - b);
+    return { days, inWeek, byDay, rows, axis: timeAxis(inWeek) };
+  }, [source.lessons, week]);
+
+  const selected = source.lessons.find((l) => l.id === selectedId) ?? null;
+  const focusedHasLessons = focusedGroupId !== null && view.inWeek.some((l) => l.groupIds.includes(focusedGroupId));
+
+  const renderEvent = (lesson: PlacedLesson, showTime = false) => (
+    <LessonEvent
+      key={lesson.id}
+      lesson={lesson}
+      title={disciplineName(context, lesson.disciplineId)}
+      subtitle={groupsLabel(context, lesson)}
+      ariaLabel={eventAriaLabel(source, context, lesson)}
+      tone={lessonTone(source, context, lesson)}
+      focused={focusedGroupId !== null && lesson.groupIds.includes(focusedGroupId)}
+      selected={selectedId === lesson.id}
+      showTime={showTime}
+      onOpen={() => setSelectedId(lesson.id)}
+    />
+  );
+
+  return (
+    <section aria-labelledby="calendar-title" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="calendar-title" className="text-[20px] font-semibold leading-7">
+          Усі заняття
+        </h2>
+        <WeekSwitcher
+          week={Math.min(week, weekCount)}
+          weekCount={weekCount}
+          onChange={(w) => setWeek(Math.min(Math.max(1, w), weekCount))}
+        />
+      </div>
+
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted">
+        <li className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-3 w-3 rounded-[3px] border border-ok-bd bg-ok-bg" /> Допустима група
+        </li>
+        <li className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-3 w-3 rounded-[3px] border border-dashed border-line-strong" /> Не перевірено
+        </li>
+        <li className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-3 w-3 rounded-[3px] border border-warn-bd bg-warn-bg" /> Перетин варіантів
+        </li>
+      </ul>
+
+      {focusedGroupId !== null && (
+        <div className="flex flex-wrap items-center gap-3 rounded-ctl bg-soft px-3 py-2 text-[13px]">
+          <span>
+            Підсвічено групу <b>{groupName(context, focusedGroupId)}</b>. Решта занять лишається видимою.
+          </span>
+          <Button variant="secondary" size="sm" onClick={() => onFocusGroup(null)}>
+            Зняти підсвічування
+          </Button>
+        </div>
+      )}
+
+      {view.axis ? (
+        <p className="text-small text-muted">
+          Тиждень {week}: {view.inWeek.length} занять, {minutesLabel(view.axis.startMinutes)}–{minutesLabel(view.axis.endMinutes)}.
+        </p>
+      ) : (
+        <p className="text-small text-muted">У цьому тижні немає занять із підтвердженими днем, часом і тижнями.</p>
+      )}
+
+      {/* Широкі екрани: сітка днів × початків занять. Контейнер прокручується сам, сторінка — ні. */}
+      <div className="hidden overflow-x-auto md:block">
+        <div
+          className="grid min-w-[760px] gap-1.5 text-[12px]"
+          style={{ gridTemplateColumns: `56px repeat(${view.days.length}, minmax(130px, 1fr))` }}
+        >
+          <div />
+          {view.days.map((d) => (
+            <div key={d} className="py-1 text-center text-muted">
+              {DAY_SHORT_LABELS[d]}
+            </div>
+          ))}
+          {view.rows.map((start) => (
+            <RowCells key={start} start={start} view={view} renderEvent={renderEvent} />
+          ))}
+        </div>
+      </div>
+
+      {/* Вузькі екрани: той самий вміст переліком за днями. */}
+      <div className="space-y-3 md:hidden">
+        {view.byDay
+          .filter((d) => d.clusters.length > 0)
+          .map(({ day, clusters }) => (
+            <div key={day} className="space-y-1.5">
+              <h3 className="text-[13px] font-semibold text-muted">{DAY_LABELS[day]}</h3>
+              {clusters.flat().map((p) => renderEvent(p.event, true))}
+            </div>
+          ))}
+      </div>
+
+      <p className="flex gap-2 text-[13px] leading-5 text-muted">
+        <Icon name="info" size={15} className="mt-0.5 shrink-0" />
+        Календар не є особистим планом. Усі показані групи не потрібно відвідувати одночасно.
+      </p>
+
+      {selected && (
+        <LessonDetails
+          lesson={selected}
+          source={source}
+          ctx={context}
+          onFocusGroup={(id) => onFocusGroup(id)}
+          onOpenAlternatives={onOpenAlternatives}
+          onClose={() => setSelectedId(null)}
+        />
+      )}
+
+      {focusedGroupId !== null && (
+        <>
+          {!focusedHasLessons && (
+            <p className="text-small text-muted">У групи {groupName(context, focusedGroupId)} немає занять у тижні {week}. Повний перелік — нижче.</p>
+          )}
+          <GroupLessonsList lessons={source.lessons} groupId={focusedGroupId} ctx={context} />
+        </>
+      )}
+
+      <UnplacedList lessons={source.lessons} records={context.unresolvedRecords} ctx={context} />
+    </section>
+  );
+}
+
+interface RowProps {
+  start: number;
+  view: { byDay: { day: number; clusters: PlacedEvent<PlacedLesson>[][] }[] };
+  renderEvent: (lesson: PlacedLesson) => ReactNode;
+}
+
+function RowCells({ start, view, renderEvent }: RowProps) {
+  return (
+    <>
+      <div className="pt-2 font-mono text-[12px] leading-4 text-muted">{minutesLabel(start)}</div>
+      {view.byDay.map(({ day, clusters }) => {
+        const cluster = clusters.find((c) => toMinutes(c[0].event.startTime) === start);
+        return (
+          <div key={day} className="flex min-h-[62px] flex-col gap-1 rounded-ctl border border-dashed border-line p-1">
+            {cluster && [...cluster].sort((a, b) => a.lane - b.lane).map((p) => renderEvent(p.event))}
+          </div>
+        );
+      })}
+    </>
+  );
+}
