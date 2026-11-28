@@ -70,6 +70,7 @@ class _DocumentHandler:
         self._textbox_depth = 0
         self._pieces: list[str] | None = None
         self._in_text = False
+        self._run_depth = 0
 
     def _collecting(self) -> bool:
         """Чи потрапляє поточний абзац у результат: тіло документа або клітинка таблиці верхнього рівня."""
@@ -95,20 +96,26 @@ class _DocumentHandler:
                 self._cell = _Cell()
             elif name == "gridSpan" and self._row is not None:
                 value = _attribute(attrib, "val")
-                if value is not None and value.isdigit() and int(value) > 1:
+                if value is not None and value.isascii() and value.isdigit() and int(value) > 1:
                     self._row.has_horizontal_merge = True
             elif name == "vMerge" and self._cell is not None:
                 self._cell.vmerge = "restart" if _attribute(attrib, "val") == "restart" else "continue"
+        if name == "r":
+            self._run_depth += 1
         if name == "p" and self._collecting():
             self._pieces = []
-        elif name == "t" and self._pieces is not None:
+        elif self._pieces is None or self._textbox_depth:
+            return  # текст текстових полів (txbxContent) не належить клітинці чи абзацу (рев'ю PR #180, п. 1)
+        elif name == "t":
             self._in_text = True
-        elif name in ("br", "cr") and self._pieces is not None:
+        elif name in ("br", "cr"):
             self._pieces.append("\n")
-        elif name == "tab" and self._pieces is not None:
+        elif name == "tab" and self._run_depth:  # табуляція у властивостях абзацу (`w:tabs`) — не текст
             self._pieces.append(" ")
 
     def end(self, name: str) -> None:
+        if name == "r":
+            self._run_depth -= 1
         if name == "t":
             self._in_text = False
         elif name == "p" and self._pieces is not None and self._collecting():

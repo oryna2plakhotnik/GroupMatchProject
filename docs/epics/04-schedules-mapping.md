@@ -47,7 +47,7 @@
 | US-06 (зіставлення) | `scheduleCourses` (назва курсу), `mappingCandidates` з `matchKind`, `NEEDS_MATCHING_CONFIRMATION`, `PUT /disciplines/{id}/mapping` (`api.md` §3, §6). Дисципліни розкладу поза ІНП не потрапляють в аналіз | Обов'язково |
 | US-09.1 (частково) | Новий файл пропонує зіставлення для `NOT_FOUND_IN_SCHEDULE`. Можливий дубль групи позначено й мовчки не продубльовано | Обов'язково |
 | US-09.1 (частково) | `PUT /input/duplicate-resolution`; додавання розкладу на `/check` тим самим компонентом | Хвиля 2 (повністю, 4.6) |
-| US-04 (DOCX) | `parsers/schedule_docx.py` (`python-docx`) для того самого погодженого шаблону в DOCX: той самий `SchedulePayload`, та сама нормалізація, ті самі коди помилок. До злиття 4.7 (01.12) DOCX тимчасово відхиляється за 6.3 | Обов'язково (хвиля 2) |
+| US-04 (DOCX) | `parsers/schedule_docx.py` (власний потоковий читач `word/document.xml`, без `python-docx` у рантаймі) для того самого погодженого шаблону в DOCX: той самий `SchedulePayload`, та сама нормалізація, ті самі коди помилок | Обов'язково (хвиля 2) |
 
 Поза епіком: заміна PROCESSED-файлу й `GET /files/{id}/replacement-impact` (Епік 8, US-05.2); редагування й видалення імпортованих записів (Епік 8); `POST /input/confirm` і сама операція підтвердження групи (Епік 2); аналіз і календар (Епіки 3, 5); OCR, DOC і довільні шаблони.
 
@@ -128,7 +128,7 @@
 ### 6.3. Парсер і `POST /files`
 
 - `parsers/schedule_xlsx.py` повторює патерн `parsers/inp.py`: чиста функція `bytes → (SchedulePayload, список Warning)` (`schemaVersion 1`) і виняток із `code`/`reason`. Попередження повертаються разом із payload, бо `SchedulePayload` їх не містить (вони зберігаються в `files.warnings`); рішення зафіксовано тестами `test_parser_schedule_*`. Без БД і без логування вмісту, імен викладачів чи назв файлів.
-- `parsers/schedule_docx.py` (4.7) повторює той самий патерн: чиста функція `bytes → (SchedulePayload, список Warning)`, спільні функції розбору тижнів, часу й нормалізації (наприклад, `parsers/schedule_common.py`, виноситься з `schedule_xlsx.py` у 4.7 без зміни поведінки XLSX і без зміни зафіксованих тестів). `python-docx` — нова залежність у `backend/pyproject.toml` (діапазон версій); обґрунтування й результат перевірки на зразках — в `integrations.md` §2.
+- `parsers/schedule_docx.py` (4.7) повторює той самий патерн: чиста функція `bytes → (SchedulePayload, список Warning)`, спільні функції розбору тижнів, часу й нормалізації (наприклад, `parsers/schedule_common.py`, виноситься з `schedule_xlsx.py` у 4.7 без зміни поведінки XLSX і без зміни зафіксованих тестів). `python-docx` лише в `dev` (побудова DOCX у тестах); у рантаймі парсер його не використовує, обґрунтування — в `integrations.md` §2.
   - Тип визначається за вмістом: ZIP і `word/document.xml`. Перед відкриттям перевіряється розпакований розмір, до 50 MiB (`overview.md` §8).
 - ~~`openpyxl` — нова залежність у `backend/pyproject.toml`~~ **Замінено власним читачем** (§14 п. 16): `openpyxl` лишається лише dev-залежністю для тестів. Початкове обґрунтування (історичне): кандидат `integrations.md` §2 для XLSX, аркушів і об'єднаних клітинок; працює локально.
   - Відкривати з `data_only=True` без `read_only`: у режимі `read_only` діапазонів об'єднаних клітинок немає.
