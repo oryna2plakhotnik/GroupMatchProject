@@ -445,7 +445,9 @@ def replace_file(
                 "mapping_discipline_ids": [],
                 "duplicate_decision_count": 0,
             },
-            mutation=MutationDTO(changed=True, affected_entity_ids=mutation.affected_ids, result_reset=False),
+            mutation=MutationDTO(
+                changed=True, affected_entity_ids=mutation.affected_ids, result_reset=mutation.result_reset
+            ),
         ),
         response_meta,
     )

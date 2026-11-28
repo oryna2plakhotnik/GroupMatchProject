@@ -1,7 +1,6 @@
 """Спільні для сервісів мутацій допоміжні функції (епік 2 §6.5).
 
-`mutation_dto` — єдине місце, де `Mutation` перетворюється на `MutationDTO`: частина 3.6 (скидання результату
-аналізу, `resultReset`) змінить лише його.
+`mutation_dto` — єдине місце, де `Mutation` перетворюється на `MutationDTO`; `resultReset` виставляє `run_mutation`.
 """
 
 from app.domain.effective import Discipline
@@ -20,4 +19,6 @@ def discipline_or_404(loaded: LoadedInput, raw_discipline_id: str) -> Discipline
 
 
 def mutation_dto(result: Mutation) -> MutationDTO:
-    return MutationDTO(changed=result.changed, affected_entity_ids=result.affected_ids, result_reset=False)
+    return MutationDTO(
+        changed=result.changed, affected_entity_ids=result.affected_ids, result_reset=result.result_reset
+    )

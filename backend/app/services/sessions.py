@@ -11,6 +11,7 @@ from app.schemas.common import Meta
 from app.schemas.input import InputDTO
 from app.schemas.session import PeriodDTO, SessionCreatedDTO, SessionCreateIn, SessionStateDTO
 from app.schemas.workspace import WorkspaceChanges
+from app.services import analysis
 from app.services.access import SESSION_TTL, meta, now, run_read
 from app.services.input import input_dto, load_input, session_state_dto
 
@@ -34,7 +35,9 @@ def create_session(db: Session, body: SessionCreateIn) -> tuple[SessionCreatedDT
 
 
 def get_session_state(db: Session, raw_session_id: str | None) -> tuple[SessionStateDTO, Meta]:
-    return run_read(db, raw_session_id, lambda row: session_state_dto(row, load_input(db, row)))
+    return run_read(
+        db, raw_session_id, lambda row: session_state_dto(row, load_input(db, row), analysis.analysis_state(db, row))
+    )
 
 
 def get_input(db: Session, raw_session_id: str | None) -> tuple[InputDTO, Meta]:
