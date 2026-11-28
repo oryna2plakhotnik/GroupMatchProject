@@ -438,7 +438,7 @@ def test_successful_mutation_resets_the_result_without_running_analysis(ready, s
     assert data["inputRevision"] == _revision(s)
     assert _state(s) == "NOT_CALCULATED"
     assert len(calls) == 1, "зміна даних не запускає аналіз"
-    assert _run(s).json()["data"]["executionStatus"] == "COMPLETED", "повторний запуск явний"
+    assert _run(s, "VERIFIED_SUBSET").json()["data"]["executionStatus"] == "COMPLETED", "повторний запуск явний"
 
 
 def test_noop_and_rejected_mutations_do_not_touch_the_result(ready, stub_analyze):
