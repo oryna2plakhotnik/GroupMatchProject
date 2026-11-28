@@ -211,8 +211,8 @@ interface Catalog {
   groups: GroupDTO[];
 }
 
-const disciplineName = (c: Catalog, id: string) => c.disciplines.find((d) => d.id === id)?.name ?? "невідома дисципліна";
-const groupName = (c: Catalog, id: string) => c.groups.find((g) => g.id === id)?.name ?? "невідома група";
+export const disciplineName = (c: Catalog, id: string) => c.disciplines.find((d) => d.id === id)?.name ?? "невідома дисципліна";
+export const groupName = (c: Catalog, id: string) => c.groups.find((g) => g.id === id)?.name ?? "невідома група";
 
 /** «Дисципліна: група → група» (§6.5). */
 export function formatChange(change: GroupChange, catalog: Catalog): string {
