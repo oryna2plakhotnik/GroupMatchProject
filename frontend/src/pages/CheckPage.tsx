@@ -1,31 +1,37 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
+import { api } from "../api";
 import DisciplineCard from "../components/DisciplineCard";
 import ErrorNote from "../components/ErrorNote";
 import PlanListConfirm from "../components/PlanListConfirm";
+import AnalysisWaiting from "../components/result/AnalysisWaiting";
+import RunAnalysisPanel from "../components/RunAnalysisPanel";
 import { needsAttention, sortByAttention } from "../lib/attention";
 import { isInpReady, readinessView } from "../lib/status";
+import { chooseScope } from "../lib/runAnalysis";
 import { useInput } from "../lib/useInput";
+import { useRunAnalysis } from "../lib/useRunAnalysis";
 import Alert from "../ui/Alert";
 import { buttonClass } from "../ui/Button";
 import Card from "../ui/Card";
-import Chip from "../ui/Chip";
 import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
 import Stepper from "../ui/Stepper";
 
-const NOT_IMPLEMENTED = [
-  "Аналіз сумісності й категорії груп",
-  "Загальний календар усіх занять",
-  "Збереження HTML-звіту",
-];
+const NOT_IMPLEMENTED = ["Загальний календар усіх занять", "Збереження HTML-звіту"];
 
 type Filter = "attention" | "all";
 
 /** Крок 2: перевірка даних. Перелік дисциплін ІНП обраного семестру з групами й заняттями (US-06, US-09.2). */
 export default function CheckPage() {
   const { sessionId, input, refresh } = useInput();
+  const navigate = useNavigate();
+  const runner = useRunAnalysis();
+  const queryClient = useQueryClient();
   // Вибір студента; доки його немає, показуємо «Потребують дій», якщо такі є, інакше всі.
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState<unknown>(null);
   const [filterChoice, setFilterChoice] = useState<Filter | null>(null);
   // Початковий режим фіксується за першим відображенням: інакше після виправлення останньої дисципліни, що потребувала
   // дій, режим сам перемкнувся б на «Усі», а ключі карток змінились і всі вони перемонтувались (втрата стану форм).
@@ -57,6 +63,34 @@ export default function CheckPage() {
   const shownDisciplines =
     filter === "attention" ? sortByAttention(data.disciplines, orderSnapshot.current) : data.disciplines;
   const completeCount = data.disciplines.filter((d) => d.dataComplete).length;
+
+  if (runner.busy) {
+    return (
+      <div className="mx-auto w-full max-w-[848px] space-y-6">
+        <h1 className="sr-only">Виконуємо аналіз</h1>
+        <Stepper current={3} />
+        <div className="mx-auto w-full max-w-[576px]">
+          <AnalysisWaiting phase={runner.phase} elapsedSeconds={runner.elapsedSeconds} />
+        </div>
+      </div>
+    );
+  }
+
+  const checkState = async () => {
+    // Лише читання (`GET /analysis`); сторінка результату сама повертає сюди, якщо чинного запису немає.
+    // Невдала перевірка лишає на `/check` із повідомленням, а не переносить помилку на `/result`.
+    if (checking) return;
+    setChecking(true);
+    setCheckError(null);
+    try {
+      await queryClient.fetchQuery({ queryKey: ["analysis", sessionId], queryFn: api.getAnalysis, staleTime: 0 });
+      navigate("/result");
+    } catch (e) {
+      setCheckError(e);
+    } finally {
+      setChecking(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -191,18 +225,19 @@ export default function CheckPage() {
               Аналіз не змінює ваші дані й не використовує особистих побажань. Для дисциплін із неповними даними
               результат матиме часткове покриття: це буде позначено.
             </p>
-            <Link to="/analysis" className={buttonClass({ variant: "primary", block: true })}>
-              <Icon name="play" />
-              Запустити аналіз
-            </Link>
+            <RunAnalysisPanel
+              planListConfirmed={data.planListConfirmed}
+              scope={chooseScope(data.readiness)}
+              busy={runner.busy || checking}
+              error={runner.error}
+              onRun={(scope) => runner.run(scope ?? chooseScope(data.readiness), revision)}
+              onCheckState={() => void checkState()}
+            />
+            <ErrorNote error={checkError} />
             <Link to="/add" className={buttonClass({ variant: "secondary", block: true })}>
               <Icon name="arrow-left" />
               Додати дані
             </Link>
-            <p className="flex items-start gap-2 text-small text-muted">
-              <Chip tone="neu">Заглушка</Chip>
-              Аналіз ще не підключено: кнопка веде на екран очікування, який нічого не обчислює.
-            </p>
           </Card>
 
           <Card dashed className="space-y-2.5">
