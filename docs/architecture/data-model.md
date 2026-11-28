@@ -523,9 +523,12 @@ groupRecordIds без повторів і посилаються на групи
 {
   id: UUID,
   disciplineId: UUID,
-  name: string
+  name: string,
+  editedFields: string[]
 }
 ```
+
+`editedFields` — імена полів, виправлених через `PATCH` (порожній для нових записів); API повертає їх як `provenance.manuallyEditedFields`. Правки ручних сутностей застосовуються на місці, а не через `recordEdits` (Епік 8, §14 п. 1).
 
 ### ManualLesson
 
@@ -540,9 +543,12 @@ groupRecordIds без повторів і посилаються на групи
   endTime: Time,
   weeks: Week[],
   room: string | null,
-  teacher: string | null
+  teacher: string | null,
+  editedFields: string[]
 }
 ```
+
+`editedFields` — як у `ManualGroup`.
 
 Для LECTURE groupIds порожній: лекція спільна для дисципліни.
 Для PRACTICE groupIds непорожній.
@@ -675,7 +681,7 @@ Backend:
 3. Застосовує зіставлення.
 4. Застосовує підтверджені рішення щодо дублів.
 5. Застосовує ручні виправлення й видалення помилкових записів.
-6. Додає ручні сутності.
+6. Додає ручні сутності. Правки ручних сутностей (`PATCH`) застосовуються до них на місці; видалення ручної сутності прибирає її з `manualGroups`/`manualLessons`, `confirmedGroupIds` і `groupIds` ручних занять.
 7. Обчислює повноту груп.
 8. Визначає calendarPlacement для календарного представлення.
 
