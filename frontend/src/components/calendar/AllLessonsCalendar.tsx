@@ -131,7 +131,7 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
         {view.byDay
           .filter((d) => d.clusters.length > 0)
           .map(({ day, clusters }) => (
-            <div key={day} className="space-y-1.5">
+            <div key={day} className="flex flex-col gap-1.5">
               <h3 className="text-[13px] font-semibold text-muted">{DAY_LABELS[day]}</h3>
               {clusters.flat().map((p) => renderEvent(p.event))}
             </div>
