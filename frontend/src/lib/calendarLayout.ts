@@ -77,6 +77,19 @@ export function lessonsForWeek(lessons: readonly LessonDTO[], week: number): Pla
   return lessons.filter((l): l is PlacedLesson => isPlaceable(l) && l.weeks !== null && l.weeks.includes(week));
 }
 
+/**
+ * `PLACEABLE`-заняття, яке не можна показати в жодному тижні сітки: немає дня чи часу, `weeks` порожні/`null`
+ * або всі тижні поза `1..weekCount`. За `api.md` («Розміщення») backend таких не повертає, але заняття не має
+ * губитися непомітно, тому воно йде в секцію «Не вдалося розмістити». Частково коректні тижні заняття не виключають.
+ */
+export function placementIssues(lessons: readonly LessonDTO[], weekCount: number): LessonDTO[] {
+  return lessons.filter((l) => {
+    if (l.calendarPlacement.status !== "PLACEABLE") return false;
+    if (!isPlaceable(l)) return true;
+    return !(l.weeks ?? []).some((w) => Number.isInteger(w) && w >= 1 && w <= weekCount);
+  });
+}
+
 /** Пн–пт показуються завжди; сб і нд — лише за наявності `PLACEABLE`-заняття цього дня в будь-якому тижні. */
 export function visibleDays(lessons: readonly LessonDTO[]): number[] {
   const days = [1, 2, 3, 4, 5];

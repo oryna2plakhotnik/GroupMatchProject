@@ -163,7 +163,7 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
         </>
       )}
 
-      <UnplacedList lessons={source.lessons} records={context.unresolvedRecords} ctx={context} />
+      <UnplacedList lessons={source.lessons} records={context.unresolvedRecords} ctx={context} weekCount={weekCount} />
     </section>
   );
 }
