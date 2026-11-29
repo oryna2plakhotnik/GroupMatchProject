@@ -69,7 +69,7 @@ describe("startDemo: сесія після невдачі", () => {
   });
 });
 
-describe("fetchStatic через startDemo за замовчуванням: перевірка вмісту", () => {
+describe("fetchStatic: перевірка вмісту", () => {
   it("index.html із кодом 200 замість демо-файла відхиляється", async () => {
     vi.stubGlobal(
       "fetch",
@@ -79,6 +79,19 @@ describe("fetchStatic через startDemo за замовчуванням: пе
       const { fetchStatic } = await import("./demoData");
       await expect(fetchStatic("/demo/inp_sample_2025_2026.pdf")).rejects.toThrow("демо-файл");
       await expect(fetchStatic("/demo/schedule_sample.xlsx")).rejects.toThrow("демо-файл");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("відхиляє XLSX без сигнатури PK і приймає з нею", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<!doctype html>", { status: 200 })));
+    try {
+      const { fetchStatic } = await import("./demoData");
+      await expect(fetchStatic("/demo/schedule_sample.xlsx")).rejects.toThrow("демо-файл");
+      vi.stubGlobal("fetch", vi.fn(async () => new Response("PK\u0003\u0004rest", { status: 200 })));
+      const file = await fetchStatic("/demo/schedule_sample.xlsx");
+      expect(file.name).toBe("schedule_sample.xlsx");
     } finally {
       vi.unstubAllGlobals();
     }
