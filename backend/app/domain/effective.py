@@ -10,6 +10,7 @@ from typing import Any
 
 from app.domain.matching import MappingCandidate, mapping_candidates
 from app.domain.period import effective_week_count
+from app.domain.record_corrections import apply_record_corrections
 from app.domain.schedule_courses import ScheduleCourse, read_schedule_courses
 from app.domain.schedule_records import (
     ImportedLesson,
@@ -182,6 +183,8 @@ def build_effective_input(
     discipline_ids = {d.id for d in disciplines}
     mappings = confirmed_mappings(changes.mappings)
     records = read_schedule_records(semester, files, mappings, discipline_ids)
+    # Крок 5: правки й видалення помилкових записів — після зіставлення, до ручних сутностей і пошуку дублів.
+    records = apply_record_corrections(records, changes.record_edits, changes.suppressed_records, discipline_ids)
     duplicates = duplicate_group_ids(records.groups)
 
     groups = [
@@ -202,6 +205,7 @@ def build_effective_input(
             name=g.name,
             added_manually=False,
             sources=[SourceRef(g.file_id, g.generation, g.id, g.location)],
+            edited_fields=list(g.edited_fields),
         )
         for g in records.groups
     ]
@@ -311,7 +315,9 @@ def _imported_lessons(
     for x in records.lessons:
         is_lecture = x.type == "LECTURE"
         # Лекція розкладу — для всіх груп зіставленої дисципліни, зокрема ручних (data-model.md §6.3).
-        group_ids = list(group_ids_by_discipline.get(x.discipline_id, [])) if is_lecture else list(x.group_record_ids)
+        discipline_groups = group_ids_by_discipline.get(x.discipline_id, [])
+        # Групи практичного — з запису знімка або з правки; лише наявні групи його дисципліни (зокрема ручні).
+        group_ids = list(discipline_groups) if is_lecture else [g for g in x.group_record_ids if g in discipline_groups]
         reasons = placement_reasons(
             period_confirmed=x.period_confirmed,
             membership_known=_membership_known(x),
@@ -335,6 +341,7 @@ def _imported_lessons(
                 teacher=x.teacher,
                 added_manually=False,
                 sources=[SourceRef(x.file_id, x.generation, x.id, x.location)],
+                edited_fields=list(x.edited_fields),
                 placement_status="UNPLACED" if reasons else "PLACEABLE",
                 placement_reasons=reasons,
             )

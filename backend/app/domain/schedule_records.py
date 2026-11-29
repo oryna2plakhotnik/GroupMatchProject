@@ -31,6 +31,8 @@ class ImportedGroup:
     file_id: str
     generation: int
     location: str
+    # Імена полів, виправлених через `recordEdits` (api.md `manuallyEditedFields`); лише крок 5 ефективного набору.
+    edited_fields: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -50,6 +52,7 @@ class ImportedLesson:
     generation: int
     location: str
     period_confirmed: bool
+    edited_fields: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
