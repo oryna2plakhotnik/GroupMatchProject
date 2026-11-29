@@ -53,11 +53,16 @@ def registration_hints(
         count = discipline.admissible_group_count
         if not count:
             continue
+        candidates = feasible.get(discipline.discipline_id, [])
+        # Кількість рахується з тих самих FEASIBLE-груп (categories.py, local.py): розбіжність — помилка обчислення,
+        # а не підстава показати орієнтир з вигаданою групою чи кількістю.
+        if len(candidates) != count:
+            raise RuntimeError("Кількість допустимих груп дисципліни не збігається з її FEASIBLE-групами")
         if count == 1:
             first.append(
                 RegistrationHint(
                     discipline_id=discipline.discipline_id,
-                    group_id=feasible[discipline.discipline_id][0],
+                    group_id=candidates[0],
                     kind="FIRST_BY_LIMITED_CHOICE",
                     admissible_group_count=1,
                     reserve_types=[],
