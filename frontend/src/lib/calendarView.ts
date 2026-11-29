@@ -24,6 +24,22 @@ export interface CalendarContext {
 /** Колір події за станом групи (без «вибраної» й «альтернативної»): `warn` — перетин із `calendarOverlaps`. */
 export type EventTone = "ok" | "neu" | "warn" | "internal" | "plain";
 
+/** Іконка тону: стан не передається лише кольором (епік 5 §7). `internal` має власну, відмінну від `neu` і `warn`. */
+export function toneIcon(tone: EventTone): { name: "check-circle" | "alert" | "info" | "dashed"; className: string } | null {
+  switch (tone) {
+    case "ok":
+      return { name: "check-circle", className: "text-ok-fg" };
+    case "warn":
+      return { name: "alert", className: "text-warn-fg" };
+    case "internal":
+      return { name: "info", className: "text-warn-fg" };
+    case "neu":
+      return { name: "dashed", className: "text-muted" };
+    default:
+      return null;
+  }
+}
+
 /** Підпис допустимої групи; за часткових даних — з межею висновку (епік 5 §6.10). */
 export function feasibleLabel(coverage: "FULL" | "PARTIAL" | null): string {
   return coverage === "PARTIAL" ? "Допустима група — лише для перевіреної частини" : "Допустима група";

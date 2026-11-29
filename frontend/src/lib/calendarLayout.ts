@@ -86,8 +86,13 @@ export function placementIssues(lessons: readonly LessonDTO[], weekCount: number
   return lessons.filter((l) => {
     if (l.calendarPlacement.status !== "PLACEABLE") return false;
     if (!isPlaceable(l)) return true;
-    return !(l.weeks ?? []).some((w) => Number.isInteger(w) && w >= 1 && w <= weekCount);
+    return !hasUsableWeek(l, weekCount);
   });
+}
+
+/** Є хоча б один придатний тиждень (ціле в `1..weekCount`): єдина умова для `placementIssues` і `visibleDays`. */
+export function hasUsableWeek(l: LessonDTO, weekCount: number): boolean {
+  return (l.weeks ?? []).some((w) => Number.isInteger(w) && w >= 1 && w <= weekCount);
 }
 
 /** Обраний тиждень у межах `1..weekCount`: після зміни джерела (меншої кількості тижнів) стан не лишається поза межами. */
@@ -101,7 +106,7 @@ export function visibleDays(lessons: readonly LessonDTO[], weekCount?: number): 
   // З `weekCount` заняття, що йде в «Не вдалося розмістити» (немає придатних тижнів), порожньої колонки не створює.
   const shown = (l: LessonDTO) =>
     isPlaceable(l) &&
-    (weekCount === undefined || (l.weeks ?? []).some((w) => Number.isInteger(w) && w >= 1 && w <= weekCount));
+    (weekCount === undefined || hasUsableWeek(l, weekCount));
   for (const d of [6, 7]) {
     if (lessons.some((l) => shown(l) && l.day === d)) days.push(d);
   }
