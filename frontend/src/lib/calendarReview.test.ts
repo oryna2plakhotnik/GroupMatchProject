@@ -17,7 +17,7 @@ const a1 = lesson({ id: "l1", disciplineId: "d-А", groupIds: ["g-А1"] });
 const b1 = lesson({ id: "l2", disciplineId: "d-Б", groupIds: ["g-Б1"] });
 const ctx = (coverage: "FULL" | "PARTIAL"): CalendarContext => ({
   disciplines: [discipline("d-А", "Дисципліна А"), discipline("d-Б", "Дисципліна Б")],
-  groups: [group("g-А1", "d-А", "А1"), group("g-Б1", "d-Б", "Б1")],
+  groups: [group("g-А1", "d-А", "А1", ["l1"]), group("g-Б1", "d-Б", "Б1", ["l2"])],
   unresolvedRecords: [],
   effectiveWeekCount: 14,
   groupAnalysis: [

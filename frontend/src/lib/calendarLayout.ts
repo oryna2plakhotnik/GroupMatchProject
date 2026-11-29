@@ -96,10 +96,14 @@ export function clampWeek(week: number, weekCount: number): number {
 }
 
 /** Пн–пт показуються завжди; сб і нд — лише за наявності `PLACEABLE`-заняття цього дня в будь-якому тижні. */
-export function visibleDays(lessons: readonly LessonDTO[]): number[] {
+export function visibleDays(lessons: readonly LessonDTO[], weekCount?: number): number[] {
   const days = [1, 2, 3, 4, 5];
+  // З `weekCount` заняття, що йде в «Не вдалося розмістити» (немає придатних тижнів), порожньої колонки не створює.
+  const shown = (l: LessonDTO) =>
+    isPlaceable(l) &&
+    (weekCount === undefined || (l.weeks ?? []).some((w) => Number.isInteger(w) && w >= 1 && w <= weekCount));
   for (const d of [6, 7]) {
-    if (lessons.some((l) => isPlaceable(l) && l.day === d)) days.push(d);
+    if (lessons.some((l) => shown(l) && l.day === d)) days.push(d);
   }
   return days;
 }

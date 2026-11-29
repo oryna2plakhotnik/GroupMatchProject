@@ -7,6 +7,7 @@ import {
   groupsLabel,
   lessonTimeLabel,
   overlapsForLesson,
+  overlapKey,
   type CalendarContext,
 } from "../../lib/calendarView";
 import { DAY_LABELS, LESSON_TYPE_LABELS } from "../../lib/labels";
@@ -117,7 +118,7 @@ export default function LessonDetails({ lesson, source, ctx, onFocusGroup, onOpe
           ) : (
             <ul className="space-y-2">
               {overlaps.map((o) => (
-                <OverlapItem key={o.lessonIds.join("|")} overlap={o} lessonId={lesson.id} source={source} ctx={ctx} />
+                <OverlapItem key={overlapKey(o)} overlap={o} lessonId={lesson.id} source={source} ctx={ctx} />
               ))}
             </ul>
           )}

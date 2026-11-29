@@ -4,6 +4,7 @@ import { clampWeek, layoutClusters, lessonsForWeek, timeAxis, toMinutes, visible
 import type { PlacedEvent, PlacedLesson } from "../../lib/calendarLayout";
 import {
   disciplineName,
+  feasibleLabel,
   eventAriaLabel,
   groupName,
   groupsLabel,
@@ -42,12 +43,12 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
   if (w !== week) setWeek(w);
 
   const view = useMemo(() => {
-    const days = visibleDays(source.lessons);
+    const days = visibleDays(source.lessons, weekCount);
     const inWeek = lessonsForWeek(source.lessons, w);
     const byDay = days.map((day) => ({ day, clusters: layoutClusters(inWeek.filter((l) => l.day === day)) }));
     const rows = [...new Set(byDay.flatMap((d) => d.clusters.map((c) => toMinutes(c[0].event.startTime))))].sort((a, b) => a - b);
     return { days, inWeek, byDay, rows, axis: timeAxis(inWeek) };
-  }, [source.lessons, w]);
+  }, [source.lessons, w, weekCount]);
 
   const selected = source.lessons.find((l) => l.id === selectedId) ?? null;
   const focusedHasLessons = focusedGroupId !== null && view.inWeek.some((l) => l.groupIds.includes(focusedGroupId));
@@ -81,13 +82,16 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
 
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted">
         <li className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded-[3px] border border-ok-bd bg-ok-bg" /> Допустима група
+          <span className="inline-block h-3 w-3 rounded-[3px] border border-ok-bd bg-ok-bg" /> {feasibleLabel(context.labelCtx?.coverage ?? null)}
         </li>
         <li className="inline-flex items-center gap-1.5">
           <span className="inline-block h-3 w-3 rounded-[3px] border border-dashed border-line-strong" /> Не перевірено
         </li>
         <li className="inline-flex items-center gap-1.5">
           <span className="inline-block h-3 w-3 rounded-[3px] border border-warn-bd bg-warn-bg" /> Перетин варіантів
+        </li>
+        <li className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-3 w-3 rounded-[3px] border border-dashed border-warn-bd bg-warn-bg" /> Внутрішня накладка групи
         </li>
       </ul>
 

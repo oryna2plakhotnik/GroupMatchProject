@@ -1,7 +1,7 @@
 import type { LessonDTO, UnresolvedRecordDTO } from "../../api";
 import { placementIssues } from "../../lib/calendarLayout";
 import { disciplineName, groupsLabel, type CalendarContext } from "../../lib/calendarView";
-import { PLACEMENT_REASON_LABELS } from "../../lib/analysisLabels";
+import { PLACEABLE_UNUSABLE_TEXT, PLACEMENT_REASON_LABELS } from "../../lib/analysisLabels";
 import Chip from "../../ui/Chip";
 
 interface Props {
@@ -42,10 +42,7 @@ export default function UnplacedList({ lessons, records, ctx, weekCount }: Props
           {inconsistent.map((l) => (
             <li key={l.id} className="rounded-ctl bg-soft px-3 py-2">
               <span className="font-semibold">{disciplineName(ctx, l.disciplineId)}</span> · {groupsLabel(ctx, l)}
-              <span className="block text-muted">
-                Позначено як придатне до розміщення, але день, час або тижні відсутні чи поза межами семестру (1–{weekCount}):
-                у календарі не показується. Перевірте дані заняття.
-              </span>
+              <span className="block text-muted">{PLACEABLE_UNUSABLE_TEXT(weekCount)}</span>
             </li>
           ))}
           {records.map((r) => (

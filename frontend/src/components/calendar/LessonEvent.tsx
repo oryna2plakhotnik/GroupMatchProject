@@ -3,9 +3,10 @@ import type { EventTone } from "../../lib/calendarView";
 import Icon from "../../ui/Icon";
 
 const TONES: Record<EventTone, string> = {
-  ok: "border-ok-bd border-l-[3px] border-l-[#4ADE80] bg-soft",
+  ok: "border-ok-bd border-l-[3px] border-l-ok-fg bg-soft",
   neu: "border-dashed border-line-strong bg-soft",
-  warn: "border-warn-bd border-l-[3px] border-l-[#E6C770] bg-warn-bg",
+  warn: "border-warn-bd border-l-[3px] border-l-warn-fg bg-warn-bg",
+  internal: "border-warn-bd border-l-[3px] border-l-warn-fg border-dashed bg-warn-bg",
   plain: "border-line bg-soft",
 };
 
