@@ -8,7 +8,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import analysis, disciplines, files, groups, health, sessions
+from app.api import analysis, disciplines, files, groups, health, lessons, sessions
 from app.api.errors import install_error_handlers
 from app.config import settings
 from app.db.session import SessionLocal
@@ -95,4 +95,5 @@ app.include_router(sessions.router, prefix="/api/v1")
 app.include_router(files.router, prefix="/api/v1")
 app.include_router(disciplines.router, prefix="/api/v1")
 app.include_router(groups.router, prefix="/api/v1")
+app.include_router(lessons.router, prefix="/api/v1")
 app.include_router(analysis.router, prefix="/api/v1")

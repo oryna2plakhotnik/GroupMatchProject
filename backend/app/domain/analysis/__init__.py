@@ -2,12 +2,13 @@
 
 Сигнатуру вхідної точки зафіксовано в 3.1, щоб тести 3.2 писалися до реалізації.
 Зведено: область перевірки, пошук спільного рішення, допустимість груп і категорії (3.4); `calendarOverlaps` (3.3);
-локальний розбір П-1 за відсутності спільного рішення, `isInevitable` і таймаут (3.5). Остаточне приймання
-`analyze` — 3.8 (docs/epics/03-analysis.md §2, §10).
+локальний розбір П-1 за відсутності спільного рішення, `isInevitable` і таймаут (3.5); орієнтири запису (3.7).
+Остаточне приймання `analyze` — 3.8 (docs/epics/03-analysis.md §2, §10).
 """
 
 from app.domain.analysis.calendar_overlaps import calendar_overlaps
 from app.domain.analysis.categories import Categorization, categorize
+from app.domain.analysis.hints import registration_hints
 from app.domain.analysis.inevitability import Inevitability
 from app.domain.analysis.local import categorize_local
 from app.domain.analysis.model import AnalysisResult, AnalysisSnapshot, Deadline
@@ -92,6 +93,9 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
         overlap_overview_complete=overview_complete,
         warnings=_sorted_warnings(warnings),
         reference_selection=categorization.reference_selection + _reference_without_choice(area),
+        # Орієнтири запису лише за спільного рішення й завершеного аналізу (api.md §8): тут результат завершений
+        # (таймаути вище повертають `_timed_out`), тож умова зводиться до відсутності локального розбору П-1.
+        registration_guide=[] if local else registration_hints(area.coverage, disciplines, list(groups.values())),
     )
 
 

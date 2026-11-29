@@ -34,6 +34,7 @@ export type ResultWarning = Schemas["ResultWarning"];
 export type InputConfirmedDTO = Schemas["InputConfirmedDTO"];
 export type InputIssue = Schemas["InputIssue"];
 export type DisciplinePatchIn = Schemas["DisciplinePatchIn"];
+export type AnalysisScope = Schemas["AnalysisStartIn"]["scope"];
 export type AttendanceValue = Schemas["AttendanceIn"]["value"];
 
 const API_URL = import.meta.env.VITE_API_URL ?? "";
@@ -116,6 +117,9 @@ export const api = {
   getInput: () => request<Envelope<InputDTO>>("/input"),
   /** Поточний результат аналізу (api.md §7); `data = null`, якщо аналіз ще не запускали. */
   getAnalysis: () => request<Envelope<AnalysisDTO | null>>("/analysis"),
+  /** Запуск аналізу (api.md §7): синхронно в межах запиту; редакція даних — в `If-Match`. */
+  runAnalysis: (scope: AnalysisScope, revision: number) =>
+    request<Envelope<AnalysisDTO>>("/analysis", { method: "POST", body: { scope }, revision }),
   uploadInp: (file: File, revision: number) => {
     const clientFileId = crypto.randomUUID();
     const form = new FormData();

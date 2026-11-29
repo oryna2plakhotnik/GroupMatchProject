@@ -113,6 +113,12 @@ class Sess:
         self._track(r)
         return r
 
+    def delete(self, path: str, revision: int | None = None):
+        rev = self.revision if revision is None else revision
+        r = self.client.delete(f"{API}{path}", headers=self.headers(rev))
+        self._track(r)
+        return r
+
     def upload(self, items: list[tuple[str, str, bytes]], revision: int | None = None):
         """items: (sourceType, filename, content). Формує multipart за api.md §5."""
         import json as _json

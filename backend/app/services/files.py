@@ -23,6 +23,7 @@ from app.parsers.schedule_common import (
     ScheduleParseError,
     detect_schedule_format,
 )
+from app.parsers.schedule_docx import parse_schedule_docx
 from app.parsers.schedule_xlsx import parse_schedule_xlsx
 from app.repositories.files import add_file, get_file, list_files
 from app.schemas.common import Meta, MutationDTO
@@ -69,8 +70,7 @@ FILE_ERROR_MESSAGES = {
 # отримує текст свого коду. Тест `test_schedule_file_parsing` перевіряє, що кожна причина парсера має зрозумілий
 # студентові текст із цього набору.
 SCHEDULE_ERROR_MESSAGES = {
-    "UNSUPPORTED_FILE_FORMAT": "Формат не підтримується. Завантажте розклад у форматі XLSX.",
-    "DOCX_NOT_SUPPORTED": "DOCX поки не підтримується.",  # до злиття 4.7 (епік 4 §6.3)
+    "UNSUPPORTED_FILE_FORMAT": "Формат не підтримується. Завантажте розклад у форматі XLSX або DOCX.",
     "FILE_PARSE_FAILED": _STRUCTURE_NOT_RECOGNISED,
     "FILE_OPEN_FAILED": _OPEN_FAILED,
     "XML_ENTITIES": _OPEN_FAILED,
@@ -177,10 +177,9 @@ def parse_schedule_file(upload: UploadedFile, session_semester: str) -> ParsedFi
     def failed(code: str, reason: str | None = None) -> ParsedFile:
         return ParsedFile(content_hash, file_format, "FAILED", None, [], error_object(code, reason, "SCHEDULE"))
 
-    if file_format == "DOCX":
-        return failed("UNSUPPORTED_FILE_FORMAT", "DOCX_NOT_SUPPORTED")
+    parse_schedule = parse_schedule_docx if file_format == "DOCX" else parse_schedule_xlsx
     try:
-        payload, warnings = parse_schedule_xlsx(upload.content)
+        payload, warnings = parse_schedule(upload.content)
     except ScheduleParseError as exc:
         return failed(exc.code, exc.reason)
     except Exception as exc:  # noqa: BLE001 — збій парсера на одному файлі не має зривати весь пакет (api.md §5)

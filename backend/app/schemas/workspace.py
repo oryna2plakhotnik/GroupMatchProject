@@ -30,6 +30,8 @@ class ManualGroup(ApiModel):
     id: str
     discipline_id: str
     name: str
+    # Імена полів, виправлених через PATCH (api.md §3 `manuallyEditedFields`); для старих записів — порожній.
+    edited_fields: list[str] = Field(default_factory=list)
 
 
 class ManualLesson(ApiModel):
@@ -43,6 +45,7 @@ class ManualLesson(ApiModel):
     weeks: list[int]
     room: str | None
     teacher: str | None
+    edited_fields: list[str] = Field(default_factory=list)
 
 
 class DisciplineTypeEdit(ApiModel):

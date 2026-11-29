@@ -66,6 +66,7 @@ class Group:
     status: str = "UNCHECKED_MISSING_DATA"
     # Походження імпортованої групи; у ручної групи джерел немає.
     sources: list[SourceRef] = field(default_factory=list)
+    edited_fields: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -82,6 +83,7 @@ class Lesson:
     teacher: str | None
     added_manually: bool
     sources: list[SourceRef] = field(default_factory=list)
+    edited_fields: list[str] = field(default_factory=list)
     # calendarPlacement (api.md §3): PLACEABLE лише за порожнього переліку причин.
     placement_status: str = "PLACEABLE"
     placement_reasons: list[str] = field(default_factory=list)
@@ -128,6 +130,9 @@ class EffectiveInput:
 
     def group(self, group_id: str) -> Group | None:
         return next((g for g in self.groups if g.id == group_id), None)
+
+    def lesson(self, lesson_id: str) -> Lesson | None:
+        return next((x for x in self.lessons if x.id == lesson_id), None)
 
     def groups_of(self, discipline_id: str) -> list[Group]:
         return [g for g in self.groups if g.discipline_id == discipline_id]
@@ -180,7 +185,13 @@ def build_effective_input(
     duplicates = duplicate_group_ids(records.groups)
 
     groups = [
-        Group(id=g.id, discipline_id=g.discipline_id, name=g.name, added_manually=True)
+        Group(
+            id=g.id,
+            discipline_id=g.discipline_id,
+            name=g.name,
+            added_manually=True,
+            edited_fields=list(g.edited_fields),
+        )
         for g in changes.manual_groups
         if g.discipline_id in discipline_ids
     ]
@@ -287,6 +298,7 @@ def _manual_lessons(
                 room=m.room,
                 teacher=m.teacher,
                 added_manually=True,
+                edited_fields=list(m.edited_fields),
             )
         )
     return lessons

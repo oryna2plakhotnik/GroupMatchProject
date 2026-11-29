@@ -208,6 +208,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/groups/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Видалення помилково доданої ручної групи (reason=PARSING_ERROR, confirm=true) */
+        delete: operations["delete_group_api_v1_groups__group_id__delete"];
+        options?: never;
+        head?: never;
+        /** Виправлення назви ручної групи */
+        patch: operations["patch_group_api_v1_groups__group_id__patch"];
+        trace?: never;
+    };
     "/api/v1/groups/{group_id}/confirmation": {
         parameters: {
             query?: never;
@@ -223,6 +241,24 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{lesson_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Видалення помилково доданого ручного заняття (reason=PARSING_ERROR, confirm=true) */
+        delete: operations["delete_lesson_api_v1_lessons__lesson_id__delete"];
+        options?: never;
+        head?: never;
+        /** Виправлення ручного заняття */
+        patch: operations["patch_lesson_api_v1_lessons__lesson_id__patch"];
         trace?: never;
     };
     "/api/v1/analysis": {
@@ -715,6 +751,11 @@ export interface components {
             lessonIds: string[];
             provenance: components["schemas"]["ProvenanceDTO"];
         };
+        /** GroupPatchIn */
+        GroupPatchIn: {
+            /** Name */
+            name: string;
+        };
         /** HealthDTO */
         HealthDTO: {
             /**
@@ -852,6 +893,34 @@ export interface components {
             teacher: string | null;
             calendarPlacement: components["schemas"]["CalendarPlacementDTO"];
             provenance: components["schemas"]["ProvenanceDTO"];
+        };
+        /**
+         * LessonPatchIn
+         * @description LessonPatch: поля, яких немає в тілі, не змінюються; `room`, `teacher` і невідомі поля — 422.
+         *
+         *     Явний `null` не допускається (поле або передається значенням, або відсутнє); порожній patch — 422.
+         */
+        LessonPatchIn: {
+            /**
+             * Disciplineid
+             * Format: uuid
+             */
+            disciplineId?: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type?: "LECTURE" | "PRACTICE";
+            /** Groupids */
+            groupIds?: string[];
+            /** Day */
+            day?: number;
+            /** Starttime */
+            startTime?: string;
+            /** Endtime */
+            endTime?: string;
+            /** Weeks */
+            weeks?: number[];
         };
         /** MappingCandidateDTO */
         MappingCandidateDTO: {
@@ -1526,6 +1595,81 @@ export interface operations {
             };
         };
     };
+    delete_group_api_v1_groups__group_id__delete: {
+        parameters: {
+            query?: {
+                reason?: string | null;
+                confirm?: boolean;
+            };
+            header?: {
+                "X-Session-ID"?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_MutationDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    patch_group_api_v1_groups__group_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupPatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_MutationDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     set_group_confirmation_api_v1_groups__group_id__confirmation_put: {
         parameters: {
             query?: never;
@@ -1541,6 +1685,81 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["GroupConfirmationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_MutationDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_lesson_api_v1_lessons__lesson_id__delete: {
+        parameters: {
+            query?: {
+                reason?: string | null;
+                confirm?: boolean;
+            };
+            header?: {
+                "X-Session-ID"?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_MutationDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    patch_lesson_api_v1_lessons__lesson_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                lesson_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LessonPatchIn"];
             };
         };
         responses: {

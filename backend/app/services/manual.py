@@ -15,7 +15,7 @@ from app.schemas.manual import GroupCreatedDTO, GroupCreateIn, LessonCreatedDTO,
 from app.schemas.workspace import DisciplineSemesterEdit, DisciplineTypeEdit, ManualGroup, ManualLesson
 from app.services.access import Mutation, run_mutation
 from app.services.errors import ApiError, detail, not_found, validation_failed
-from app.services.input import load_input, save_changes
+from app.services.input import LoadedInput, load_input, save_changes
 from app.services.mutations import discipline_or_404, mutation_dto
 
 MAX_GROUP_NAME = 100
@@ -25,20 +25,28 @@ def normalize_group_name(name: str) -> str:
     return " ".join(name.split())
 
 
+def validated_group_name(
+    loaded: LoadedInput, discipline_id: str, raw_name: str, exclude_group_id: str | None = None
+) -> str:
+    """Нормалізована назва групи або 422/409; `exclude_group_id` — група, яку перейменовують (api.md §6)."""
+    name = normalize_group_name(raw_name)
+    if not name:
+        raise validation_failed([detail("/name", "REQUIRED", "Вкажіть назву групи.")])
+    if len(name) > MAX_GROUP_NAME:
+        raise validation_failed([detail("/name", "OUT_OF_RANGE", "Назва групи — до 100 символів.")])
+    key = name.casefold()
+    if any(g.name.casefold() == key and g.id != exclude_group_id for g in loaded.effective.groups_of(discipline_id)):
+        raise ApiError(409, "GROUP_NAME_CONFLICT", "Група з такою назвою вже є в дисципліні.")
+    return name
+
+
 def add_group(
     db: Session, raw_session_id: str | None, raw_if_match: str | None, discipline_id: str, body: GroupCreateIn
 ) -> tuple[GroupCreatedDTO, Meta]:
     def action(row: SessionRow) -> Mutation:
         loaded = load_input(db, row)
         discipline = discipline_or_404(loaded, discipline_id)
-        name = normalize_group_name(body.name)
-        if not name:
-            raise validation_failed([detail("/name", "REQUIRED", "Вкажіть назву групи.")])
-        if len(name) > MAX_GROUP_NAME:
-            raise validation_failed([detail("/name", "OUT_OF_RANGE", "Назва групи — до 100 символів.")])
-        key = name.casefold()
-        if any(g.name.casefold() == key for g in loaded.effective.groups_of(discipline.id)):
-            raise ApiError(409, "GROUP_NAME_CONFLICT", "Група з такою назвою вже є в дисципліні.")
+        name = validated_group_name(loaded, discipline.id, body.name)
         group = ManualGroup(id=str(uuid.uuid4()), discipline_id=discipline.id, name=name)
         loaded.changes.manual_groups.append(group)
         save_changes(loaded)
@@ -53,7 +61,8 @@ def _minutes(value: str) -> int:
     return int(hours) * 60 + int(minutes)
 
 
-def _lesson_details(body: LessonCreateIn, group_ids: list[str], week_limit: int) -> list[ErrorDetail]:
+def lesson_details(body: LessonCreateIn | ManualLesson, group_ids: list[str], week_limit: int) -> list[ErrorDetail]:
+    """Перевірка стану заняття: спільна для `POST` і `PATCH` (читає лише поля, спільні для обох типів)."""
     details = []
     if not 1 <= body.day <= 7:
         details.append(detail("/day", "OUT_OF_RANGE", "День — від 1 (понеділок) до 7 (неділя)."))
@@ -77,6 +86,18 @@ def _lesson_details(body: LessonCreateIn, group_ids: list[str], week_limit: int)
     return details
 
 
+def unconfirm_groups(loaded: LoadedInput, group_ids: set[str]) -> None:
+    """Скасовує підтвердження зачеплених груп (domain-model.md §3.4; api.md §6)."""
+    loaded.changes.confirmed_group_ids = [g for g in loaded.changes.confirmed_group_ids if g not in group_ids]
+
+
+def clear_no_scheduled_classes(loaded: LoadedInput, discipline_id: str) -> None:
+    """Заняття в дисципліні скасовує явне «немає планових занять»."""
+    loaded.changes.no_scheduled_classes_discipline_ids = [
+        d for d in loaded.changes.no_scheduled_classes_discipline_ids if d != discipline_id
+    ]
+
+
 def add_lesson(
     db: Session, raw_session_id: str | None, raw_if_match: str | None, discipline_id: str, body: LessonCreateIn
 ) -> tuple[LessonCreatedDTO, Meta]:
@@ -85,7 +106,7 @@ def add_lesson(
         discipline = discipline_or_404(loaded, discipline_id)
         group_ids = [str(g) for g in body.group_ids]
 
-        details = _lesson_details(body, group_ids, loaded.effective.effective_week_count)
+        details = lesson_details(body, group_ids, loaded.effective.effective_week_count)
         for index, group_id in enumerate(group_ids):
             group = loaded.effective.group(group_id)
             if group is None:
@@ -113,10 +134,8 @@ def add_lesson(
         affected_groups = (
             {g.id for g in loaded.effective.groups_of(discipline.id)} if body.type == "LECTURE" else set(group_ids)
         )
-        loaded.changes.confirmed_group_ids = [g for g in loaded.changes.confirmed_group_ids if g not in affected_groups]
-        loaded.changes.no_scheduled_classes_discipline_ids = [
-            d for d in loaded.changes.no_scheduled_classes_discipline_ids if d != discipline.id
-        ]
+        unconfirm_groups(loaded, affected_groups)
+        clear_no_scheduled_classes(loaded, discipline.id)
         save_changes(loaded)
         return Mutation(value=lesson.id, changed=True, affected_ids=[lesson.id, discipline.id])
 
