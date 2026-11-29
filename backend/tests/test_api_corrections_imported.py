@@ -1,10 +1,12 @@
 """Виправлення імпортованих записів розкладу (Епік 8, 8.2; `docs/epics/08-data-corrections.md` §5, §6, §11;
-api.md §6: `PATCH`/`DELETE /groups/{id}`, `PATCH`/`DELETE /lessons/{id}`; data-model.md §7 RecordEdit, SuppressedRecord, §8).
+api.md §6: `PATCH`/`DELETE /groups/{id}`, `PATCH`/`DELETE /lessons/{id}`;
+data-model.md §7 RecordEdit, SuppressedRecord, §8).
 
 Дані — еталонний ІНП (весна) і розклад із `build_xlsx`: спільна лекція в понеділок, практичні груп «1» і «2» у вівторок
 і середу; зіставлення дисципліни «Математична статистика» підтверджене. Правка імпортованого запису зберігається в
 `recordEdits`, видалення — у `suppressedRecords`; `source_files.payload` не змінюється. Тести зафіксовано до реалізації.
-Перевіряється контракт (`error.code`, `details[].code`, `path`), а не тексти повідомлень. Потребують `TEST_DATABASE_URL`.
+Перевіряється контракт (`error.code`, `details[].code`, `path`), а не тексти повідомлень.
+Потребують `TEST_DATABASE_URL`.
 """
 
 import json
@@ -228,7 +230,8 @@ def test_patch_group_ids_of_imported_practice_to_a_group_of_another_discipline_i
     other = discipline_id(data, OPTIMIZATION)
     foreign_group = s.post(f"/disciplines/{other}/groups", json={"name": "9"}).json()["data"]["groupId"]
 
-    error = error_of(s.patch(f"/lessons/{practice['id']}", json={"groupIds": [foreign_group]}), 422, "VALIDATION_FAILED")
+    response = s.patch(f"/lessons/{practice['id']}", json={"groupIds": [foreign_group]})
+    error = error_of(response, 422, "VALIDATION_FAILED")
 
     assert any(code == "INVALID_REFERENCE" for _, code in detail_codes(error))
 

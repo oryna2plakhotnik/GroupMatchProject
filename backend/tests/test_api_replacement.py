@@ -1,5 +1,6 @@
-"""Заміна опрацьованого файлу й `GET /files/{id}/replacement-impact` (Епік 8, 8.4; US-05.2; `docs/epics/08-data-corrections.md`
-§5, §6.6, §11; api.md §5; data-model.md §8, §9). Тести зафіксовано до реалізації; потребують `TEST_DATABASE_URL`.
+"""Заміна опрацьованого файлу й `GET /files/{id}/replacement-impact` (Епік 8, 8.4; US-05.2;
+`docs/epics/08-data-corrections.md` §5, §6.6, §11; api.md §5; data-model.md §8, §9).
+Тести зафіксовано до реалізації; потребують `TEST_DATABASE_URL`.
 
 Контракт, на який спираються тести (сформульовано за цитатами джерел, неоднозначні місця — у кінці модуля):
 
@@ -82,7 +83,8 @@ class Rich:
         self.opt = discipline_id(data, OPTIMIZATION)
         for disciplineid, name in ((self.math, MATH_STATISTICS), (self.opt, OPTIMIZATION)):
             course_ids = [c["id"] for c in data["scheduleCourses"] if c["name"] == name]
-            assert s.put(f"/disciplines/{disciplineid}/mapping", json={"courseRecordIds": course_ids}).status_code == 200
+            mapped = s.put(f"/disciplines/{disciplineid}/mapping", json={"courseRecordIds": course_ids})
+            assert mapped.status_code == 200
         data = s.input()
         math_course = next(c for c in data["scheduleCourses"] if c["name"] == MATH_STATISTICS)
         opt_course = next(c for c in data["scheduleCourses"] if c["name"] == OPTIMIZATION)

@@ -7,9 +7,10 @@
 import asyncio
 
 import pytest
-from app.api.files import _read_multipart
 from starlette.requests import Request
 from test_review_fixes import BOUNDARY, _manifest_body
+
+from app.api.files import _read_multipart
 
 # Байти, які Starlette декодує як latin-1: `²`, `³`, `¹`, `1²`.
 NON_ASCII_DIGITS = [b"\xb2", b"\xb3", b"\xb9", b"1\xb2"]
