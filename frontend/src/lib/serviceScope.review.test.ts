@@ -24,4 +24,12 @@ describe("AVAILABILITY за станом main", () => {
     expect(readyLabels(true)).not.toContain(manualEdit?.label);
     expect(readyLabels(false)).toContain(manualEdit?.label);
   });
+
+  it("виправлення типу й семестру дисципліни (DisciplineEditForm) подано як працююче", () => {
+    const item = AVAILABILITY.find((a) => a.key === "disciplineEdit");
+    expect(item?.ready).toBe(true);
+    expect(readyLabels(true)).toContain(item?.label);
+    expect(item?.label).toMatch(/тип/);
+    expect(item?.label).toMatch(/семестр/);
+  });
 });
