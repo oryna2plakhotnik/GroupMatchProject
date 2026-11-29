@@ -74,11 +74,9 @@ class Rich:
     def __init__(self, new_session):
         from test_parser_schedule_xlsx import row
 
-        self.s = s = session_with(
-            new_session,
-            schedule_of(LECTURE_ROW, GROUP_1_ROW, GROUP_2_ROW),
-            schedule_of(row(**OPT_ROW)),
-        )
+        # Байти B зберігаються: книга XLSX містить мітку часу, тож повторна збірка дала б інший хеш (не дубль).
+        self.b_bytes = schedule_of(row(**OPT_ROW))
+        self.s = s = session_with(new_session, schedule_of(LECTURE_ROW, GROUP_1_ROW, GROUP_2_ROW), self.b_bytes)
         data = s.input()
         self.math = discipline_id(data, MATH_STATISTICS)
         self.opt = discipline_id(data, OPTIMIZATION)
@@ -381,11 +379,8 @@ def test_failed_candidate_changes_nothing_even_with_confirmation(rich, db, fixtu
 def test_candidate_with_content_of_another_schedule_is_rejected_without_changes(rich, db):
     s = rich.s
     before, changes_before = revision(s), stored_changes(db, s)
-    from test_parser_schedule_xlsx import row
 
-    same_as_b = schedule_of(row(**OPT_ROW))
-
-    error = error_of(rich.replace(rich.file_a, same_as_b, accept=True), 422, "VALIDATION_FAILED")
+    error = error_of(rich.replace(rich.file_a, rich.b_bytes, accept=True), 422, "VALIDATION_FAILED")
 
     assert ("/file", "INCONSISTENT_VALUE") in {(d["path"], d["code"]) for d in error["details"]}
     assert revision(s) == before and stored_changes(db, s) == changes_before
@@ -400,9 +395,14 @@ def test_replace_of_a_foreign_file_is_404(rich, new_session):
     assert file_of(rich.s, rich.file_a["id"]) == rich.file_a
 
 
-def test_lecture_of_replaced_schedule_is_not_left_behind_for_the_old_groups(rich):
-    """Після заміни спільна лекція нового знімка належить групам нового знімка, а не старим id."""
+def test_lecture_of_replaced_schedule_belongs_to_the_groups_of_the_new_snapshot(rich):
+    """Зіставлення курсів файлу A після заміни прибрано; після нового підтвердження лекція нового знімка належить
+    групам нового знімка, а не старим id."""
     assert rich.replace(rich.file_a, new_schedule_a(), accept=True).status_code == 200
+    data = rich.s.input()
+    assert not [x for x in data["lessons"] if x["type"] == "LECTURE" and x["disciplineId"] == rich.math]
+    courses = [c["id"] for c in data["scheduleCourses"] if c["name"] == MATH_STATISTICS]
+    assert rich.s.put(f"/disciplines/{rich.math}/mapping", json={"courseRecordIds": courses}).status_code == 200
 
     data = rich.s.input()
     lecture = lesson_on(data, MONDAY)
