@@ -114,8 +114,25 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Заміна файлу в стані FAILED (ІНП або розклад) */
+        /** Заміна файлу (ІНП або розклад); для опрацьованого файлу з підтвердженням втрати правок */
         put: operations["replace_file_api_v1_files__file_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/files/{file_id}/replacement-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Наслідки заміни файлу: залежні правки, ручні сутності, зіставлення */
+        get: operations["replacement_impact_api_v1_files__file_id__replacement_impact_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -583,6 +600,11 @@ export interface components {
             data: components["schemas"]["MutationDTO"];
             meta: components["schemas"]["Meta"];
         };
+        /** Envelope[ReplacementImpactDTO] */
+        Envelope_ReplacementImpactDTO_: {
+            data: components["schemas"]["ReplacementImpactDTO"];
+            meta: components["schemas"]["Meta"];
+        };
         /** Envelope[SessionCreatedDTO] */
         Envelope_SessionCreatedDTO_: {
             data: components["schemas"]["SessionCreatedDTO"];
@@ -1041,6 +1063,24 @@ export interface components {
             /** Duplicatedecisioncount */
             duplicateDecisionCount: number;
         };
+        /**
+         * ReplacementImpactDTO
+         * @description Наслідки заміни файлу (api.md §5 `GET /files/{id}/replacement-impact`); нічого не змінює.
+         */
+        ReplacementImpactDTO: {
+            /** Fileid */
+            fileId: string;
+            /** Generation */
+            generation: number;
+            /** Affectededitcount */
+            affectedEditCount: number;
+            /** Affectedmanualentityids */
+            affectedManualEntityIds: string[];
+            /** Affectedmappingdisciplineids */
+            affectedMappingDisciplineIds: string[];
+            /** Affectedduplicatedecisioncount */
+            affectedDuplicateDecisionCount: number;
+        };
         /** ResultWarning */
         ResultWarning: {
             /**
@@ -1392,6 +1432,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_FileReplacedDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    replacement_impact_api_v1_files__file_id__replacement_impact_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+            };
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ReplacementImpactDTO_"];
                 };
             };
             /** @description ErrorObject (api.md §10) */

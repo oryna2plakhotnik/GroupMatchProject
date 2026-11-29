@@ -13,7 +13,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.api.common import ERROR_RESPONSES, IfMatchHeader, SessionHeader, envelope
 from app.db.session import get_db
 from app.schemas.common import Envelope
-from app.schemas.files import FileReplacedDTO, FilesUploadedDTO
+from app.schemas.files import FileReplacedDTO, FilesUploadedDTO, ReplacementImpactDTO
 from app.services import files
 from app.services.errors import ApiError
 
@@ -125,7 +125,7 @@ async def upload_files(
 @router.put(
     "/files/{file_id}",
     response_model=Envelope[FileReplacedDTO],
-    summary="Заміна файлу в стані FAILED (ІНП або розклад)",
+    summary="Заміна файлу (ІНП або розклад); для опрацьованого файлу з підтвердженням втрати правок",
     openapi_extra=_MULTIPART_BODY,
 )
 async def replace_file(
@@ -149,4 +149,19 @@ async def replace_file(
         fields.get("acceptDependentChangesLoss"),
         parts.get("file"),
     )
+    return envelope(response, data, meta)
+
+
+@router.get(
+    "/files/{file_id}/replacement-impact",
+    response_model=Envelope[ReplacementImpactDTO],
+    summary="Наслідки заміни файлу: залежні правки, ручні сутності, зіставлення",
+)
+async def replacement_impact(
+    file_id: str,
+    response: Response,
+    x_session_id: SessionHeader = None,
+    db: Session = Depends(get_db),
+):
+    data, meta = await run_in_threadpool(files.replacement_impact, db, x_session_id, file_id)
     return envelope(response, data, meta)

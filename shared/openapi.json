@@ -310,7 +310,7 @@
     },
     "/api/v1/files/{file_id}": {
       "put": {
-        "summary": "Заміна файлу в стані FAILED (ІНП або розклад)",
+        "summary": "Заміна файлу (ІНП або розклад); для опрацьованого файлу з підтвердженням втрати правок",
         "operationId": "replace_file_api_v1_files__file_id__put",
         "parameters": [
           {
@@ -384,6 +384,61 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/files/{file_id}/replacement-impact": {
+      "get": {
+        "summary": "Наслідки заміни файлу: залежні правки, ручні сутності, зіставлення",
+        "operationId": "replacement_impact_api_v1_files__file_id__replacement_impact_get",
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "X-Session-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_ReplacementImpactDTO_"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "ErrorObject (api.md §10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
               }
             }
           }
@@ -2279,6 +2334,23 @@
         ],
         "title": "Envelope[MutationDTO]"
       },
+      "Envelope_ReplacementImpactDTO_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ReplacementImpactDTO"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[ReplacementImpactDTO]"
+      },
       "Envelope_SessionCreatedDTO_": {
         "properties": {
           "data": {
@@ -3639,6 +3711,52 @@
           "duplicateDecisionCount"
         ],
         "title": "RemovedDependentChangesDTO"
+      },
+      "ReplacementImpactDTO": {
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "title": "Fileid"
+          },
+          "generation": {
+            "type": "integer",
+            "title": "Generation"
+          },
+          "affectedEditCount": {
+            "type": "integer",
+            "title": "Affectededitcount"
+          },
+          "affectedManualEntityIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Affectedmanualentityids"
+          },
+          "affectedMappingDisciplineIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Affectedmappingdisciplineids"
+          },
+          "affectedDuplicateDecisionCount": {
+            "type": "integer",
+            "title": "Affectedduplicatedecisioncount"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fileId",
+          "generation",
+          "affectedEditCount",
+          "affectedManualEntityIds",
+          "affectedMappingDisciplineIds",
+          "affectedDuplicateDecisionCount"
+        ],
+        "title": "ReplacementImpactDTO",
+        "description": "Наслідки заміни файлу (api.md §5 `GET /files/{id}/replacement-impact`); нічого не змінює."
       },
       "ResultWarning": {
         "properties": {

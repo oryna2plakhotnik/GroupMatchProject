@@ -45,3 +45,14 @@ class FileReplacedDTO(ApiModel):
     file: FileDTO
     removed_dependent_changes: RemovedDependentChangesDTO
     mutation: MutationDTO
+
+
+class ReplacementImpactDTO(ApiModel):
+    """Наслідки заміни файлу (api.md §5 `GET /files/{id}/replacement-impact`); нічого не змінює."""
+
+    file_id: str
+    generation: int
+    affected_edit_count: int
+    affected_manual_entity_ids: list[str]
+    affected_mapping_discipline_ids: list[str]
+    affected_duplicate_decision_count: int
