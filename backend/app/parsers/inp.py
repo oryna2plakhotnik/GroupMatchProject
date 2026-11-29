@@ -23,11 +23,12 @@ SECTION_TYPES = {
     "1.2": "MANDATORY",
     "2.1": "ELECTIVE_PROFESSIONAL",
     "2.2": "ELECTIVE_FREE_CHOICE",
+    "3.1": "MANDATORY",  # атестація — нормативна складова (data-model.md §6.2)
 }
 
 _SECTION_RE = re.compile(r"^\s*(\d+\.\d+)\.?\s")
 _ROW_NUMBER_RE = re.compile(r"^\s*\d+\s*$")
-_HOURS_CREDITS_RE = re.compile(r"^\s*\d+(?:[.,]\d+)?\s*/\s*\d+(?:[.,]\d+)?\s*$")
+_HOURS_CREDITS_RE = re.compile(r"^\s*(\d+(?:[.,]\d+)?)\s*/\s*(\d+(?:[.,]\d+)?)\s*$")
 
 
 class InpParseError(Exception):
@@ -50,6 +51,13 @@ def is_pdf(content: bytes) -> bool:
 
 def _clean(cell: Any) -> str:
     return " ".join(str(cell).split()) if cell is not None else ""
+
+
+def _is_filled(cell: Any) -> bool:
+    """Комірка семестру заповнена, якщо це «години/кредити» з ненульовим значенням: `0/0` — дисципліни в цьому
+    семестрі немає (data-model.md §6.2)."""
+    match = _HOURS_CREDITS_RE.match(_clean(cell))
+    return match is not None and any(float(part.replace(",", ".")) > 0 for part in match.groups())
 
 
 def _semester_columns(row: list[Any]) -> dict[int, str]:
@@ -102,7 +110,7 @@ def parse_inp(content: bytes) -> dict[str, Any]:
                 semesters: list[str | None] = [
                     semester
                     for index, semester in semester_columns.items()
-                    if index < len(row) and _HOURS_CREDITS_RE.match(_clean(row[index]))
+                    if index < len(row) and _is_filled(row[index])
                 ]
                 for semester in semesters or [None]:
                     disciplines.append(

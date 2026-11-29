@@ -1665,6 +1665,7 @@ ALTERNATIVE_GROUPS:
 При TIMED_OUT registrationGuide = [].
 
 ONLY_VERIFIED_OPTION не отримує безумовної позначки FIRST_BY_LIMITED_CHOICE для всього ІНП.
+За PARTIAL така дисципліна може мати FIRST_BY_LIMITED_CHOICE лише з proofScope = VERIFIED_SUBSET і позначкою «лише для перевіреної частини» в message (рішення Епіку 3 §14 п. 7).
 
 Орієнтир не приховує інші групи календаря.
 
