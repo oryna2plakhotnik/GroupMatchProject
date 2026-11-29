@@ -1,9 +1,13 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "./Layout";
 import AddDataPage from "./pages/AddDataPage";
 import CheckPage from "./pages/CheckPage";
 import ResultPage from "./pages/ResultPage";
 import StartPage from "./pages/StartPage";
+
+// Лише dev-збірка: у production `import.meta.env.DEV` — false, фікстури не потрапляють у бандл.
+const ResultPreviewPage = import.meta.env.DEV ? lazy(() => import("./dev/ResultPreviewPage")) : null;
 
 export default function App() {
   return (
@@ -18,6 +22,16 @@ export default function App() {
         <Route path="/result" element={<ResultPage />} />
         {/* Раніше обидва кроки були однією сторінкою /plan. */}
         <Route path="/plan" element={<Navigate to="/check" replace />} />
+        {ResultPreviewPage && (
+          <Route
+            path="/dev/result-preview"
+            element={
+              <Suspense fallback={null}>
+                <ResultPreviewPage />
+              </Suspense>
+            }
+          />
+        )}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
