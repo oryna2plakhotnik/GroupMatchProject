@@ -386,10 +386,10 @@ def test_time_change_of_an_imported_lesson_unconfirms_its_group_but_rename_does_
     group = group_id(data, "1")
     practice = lesson_on(data, TUESDAY)
     assert confirm_group(s, group).status_code == 200
-    assert find_group(s, group)["status"] == "CONFIRMED"
+    assert find_group(s, group)["status"] == "COMPLETE"
 
     assert s.patch(f"/groups/{group}", json={"name": "1А"}).status_code == 200
-    assert find_group(s, group)["status"] == "CONFIRMED", "перейменування підтвердження не знімає"
+    assert find_group(s, group)["status"] == "COMPLETE", "перейменування підтвердження не знімає"
 
     assert s.patch(f"/lessons/{practice['id']}", json={"startTime": "10:00", "endTime": "11:20"}).status_code == 200
     assert find_group(s, group)["status"] == "UNCHECKED_MISSING_DATA"
@@ -405,7 +405,7 @@ def test_deleting_an_imported_lesson_unconfirms_the_group_of_the_lesson(new_sess
     assert s.delete(f"/lessons/{practice['id']}{CONFIRMED}").status_code == 200
 
     assert find_group(s, group)["status"] == "UNCHECKED_MISSING_DATA"
-    assert find_group(s, other_group)["status"] == "CONFIRMED", "групи інших занять не зачеплено"
+    assert find_group(s, other_group)["status"] == "COMPLETE", "групи інших занять не зачеплено"
 
 
 def test_imported_corrections_do_not_reset_the_confirmed_plan_list(new_session):
