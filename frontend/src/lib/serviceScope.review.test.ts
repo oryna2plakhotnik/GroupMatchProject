@@ -20,6 +20,8 @@ describe("AVAILABILITY за станом main", () => {
     const by = Object.fromEntries(AVAILABILITY.map((a) => [a.key, a.ready]));
     expect(by.manual).toBe(true);
     expect(by.manualEdit).toBe(false);
-    expect(readyLabels(true).join(" ")).not.toMatch(/виправлення|редагування|видалення/);
+    const manualEdit = AVAILABILITY.find((a) => a.key === "manualEdit");
+    expect(readyLabels(true)).not.toContain(manualEdit?.label);
+    expect(readyLabels(false)).toContain(manualEdit?.label);
   });
 });
