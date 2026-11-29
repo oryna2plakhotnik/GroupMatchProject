@@ -15,4 +15,11 @@ describe("AVAILABILITY за станом main", () => {
     expect(readyLabels(false).join(" ")).not.toMatch(/категор|заміни/);
     expect(readyLabels(true).join(" ")).toMatch(/категор/);
   });
+
+  it("ручне додавання працює, а редагування й видалення груп і занять (UI 8.3) ще не подані як робочі", () => {
+    const by = Object.fromEntries(AVAILABILITY.map((a) => [a.key, a.ready]));
+    expect(by.manual).toBe(true);
+    expect(by.manualEdit).toBe(false);
+    expect(readyLabels(true).join(" ")).not.toMatch(/виправлення|редагування|видалення/);
+  });
 });
