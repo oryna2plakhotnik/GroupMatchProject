@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { CalendarSource } from "../../lib/analysisView";
-import { layoutClusters, lessonsForWeek, timeAxis, toMinutes, visibleDays } from "../../lib/calendarLayout";
+import { clampWeek, layoutClusters, lessonsForWeek, timeAxis, toMinutes, visibleDays } from "../../lib/calendarLayout";
 import type { PlacedEvent, PlacedLesson } from "../../lib/calendarLayout";
 import {
   disciplineName,
@@ -37,7 +37,9 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
   const [week, setWeek] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const weekCount = Math.max(1, context.effectiveWeekCount);
-  const w = Math.min(week, weekCount);
+  // Кількість тижнів може зменшитися зі зміною джерела: стан тижня теж стискається, а не лише вивід.
+  const w = clampWeek(week, weekCount);
+  if (w !== week) setWeek(w);
 
   const view = useMemo(() => {
     const days = visibleDays(source.lessons);
@@ -73,7 +75,7 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
         <WeekSwitcher
           week={w}
           weekCount={weekCount}
-          onChange={(w) => setWeek(Math.min(Math.max(1, w), weekCount))}
+          onChange={(next) => setWeek(clampWeek(next, weekCount))}
         />
       </div>
 

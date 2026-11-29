@@ -90,6 +90,11 @@ export function placementIssues(lessons: readonly LessonDTO[], weekCount: number
   });
 }
 
+/** Обраний тиждень у межах `1..weekCount`: після зміни джерела (меншої кількості тижнів) стан не лишається поза межами. */
+export function clampWeek(week: number, weekCount: number): number {
+  return Math.min(Math.max(1, Math.trunc(week) || 1), Math.max(1, weekCount));
+}
+
 /** Пн–пт показуються завжди; сб і нд — лише за наявності `PLACEABLE`-заняття цього дня в будь-якому тижні. */
 export function visibleDays(lessons: readonly LessonDTO[]): number[] {
   const days = [1, 2, 3, 4, 5];
