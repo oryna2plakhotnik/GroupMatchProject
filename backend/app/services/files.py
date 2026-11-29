@@ -16,6 +16,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.db.models import SessionRow, SourceFileRow
+from app.domain.replacement import ReplacementPlan, apply_replacement, plan_replacement
 from app.parsers.inp import InpParseError, is_pdf, parse_inp
 from app.parsers.schedule_common import (
     MAX_GROUP_RECORDS,
@@ -34,6 +35,8 @@ from app.schemas.files import (
     FileReplacedDTO,
     FilesUploadedDTO,
     ManifestItem,
+    RemovedDependentChangesDTO,
+    ReplacementImpactDTO,
 )
 from app.services.access import (
     Mutation,
@@ -42,9 +45,10 @@ from app.services.access import (
     parse_session_id,
     require_if_match,
     run_mutation,
+    run_read,
 )
 from app.services.errors import ApiError, detail, not_found, validation_failed
-from app.services.input import file_dto
+from app.services.input import file_dto, load_input, save_changes
 
 logger = logging.getLogger(__name__)
 
@@ -121,7 +125,7 @@ def _invalid_multipart(message: str = "Некоректний запит із ф
 
 
 # Лише ASCII-цифри: `int()` приймав би ще пробіли, знак, `_` і нелатинські цифри (`\d` теж не підходить).
-_UNSIGNED_INTEGER = re.compile(r"[0-9]+")
+UNSIGNED_INTEGER = re.compile(r"[0-9]+")
 
 
 def error_object(code: str, reason: str | None = None, source_type: str = "INP") -> dict[str, Any]:
@@ -372,7 +376,7 @@ def replace_file(
         _check_session_and_revision(db, session_id, raw_if_match)
     if content is None or raw_expected_generation is None or raw_accept_loss not in ("true", "false"):
         raise _invalid_multipart()
-    if _UNSIGNED_INTEGER.fullmatch(raw_expected_generation) is None:
+    if UNSIGNED_INTEGER.fullmatch(raw_expected_generation) is None:
         raise _invalid_multipart()
     try:
         expected_generation = int(raw_expected_generation)
@@ -386,13 +390,6 @@ def replace_file(
             raise not_found()
         if file_row.generation != expected_generation:
             raise ApiError(409, "FILE_GENERATION_CONFLICT", "Файл уже змінено. Оновіть сторінку.")
-        if file_row.status != "FAILED":
-            # Заміна опрацьованого файлу з правилами залежних правок — Епік 8 (епік 4 §3, «Поза епіком»).
-            what = "розкладу" if file_row.source_type == "SCHEDULE" else "ІНП"
-            raise validation_failed(
-                [detail("/file", "INCONSISTENT_VALUE", "Замінити можна лише файл, який не вдалося опрацювати.")],
-                f"Заміна опрацьованого {what} поки не підтримується.",
-            )
         return file_row
 
     with db.begin():
@@ -408,8 +405,13 @@ def replace_file(
         code = parsed.error["code"]
         raise ApiError(FILE_ERROR_STATUS[code], code, parsed.error["message"])
 
+    removed: list[ReplacementPlan] = []
+
     def action(row: SessionRow) -> Mutation:
         file_row = check(row)
+        # Залежні зміни рахуються до будь-якої зміни файлу й за ефективним набором до заміни (data-model.md §9).
+        loaded = load_input(db, row)
+        plan = plan_replacement(next(f for f in loaded.sources if f.id == str(file_row.id)), loaded.changes)
         if file_row.source_type == "SCHEDULE":
             siblings = [f for f in list_files(db, row.id) if f.source_type == "SCHEDULE" and f.id != file_row.id]
             # Як у POST (`known`): дубль визначає вміст серед усіх розкладів сесії, включно з FAILED. Перевірка тут,
@@ -422,6 +424,16 @@ def replace_file(
                 error = error_object("IMPORT_LIMIT_EXCEEDED", None, "SCHEDULE")
                 raise ApiError(FILE_ERROR_STATUS["IMPORT_LIMIT_EXCEEDED"], error["code"], error["message"])
             file_row.filename = schedule_filename(file_row.slot_number, parsed.format)
+        # Невдалий кандидат і дубль відхилено вище; підтвердження потрібне лише для успішної заміни (api.md §5).
+        if plan.has_dependents and raw_accept_loss != "true":
+            raise ApiError(
+                409,
+                "REPLACEMENT_CONFIRMATION_REQUIRED",
+                "Заміна файлу видалить залежні від нього правки. Підтвердіть втрату правок.",
+            )
+        apply_replacement(plan, loaded.changes, loaded.effective, str(file_row.id))
+        save_changes(loaded)
+        removed.append(plan)
         file_row.format = parsed.format
         file_row.content_hash = parsed.content_hash
         file_row.status = parsed.status
@@ -437,16 +449,40 @@ def replace_file(
     return (
         FileReplacedDTO(
             file=mutation.value,  # type: ignore[arg-type]
-            # У FAILED-файлу немає записів, тож залежних правок не буває.
-            removed_dependent_changes={
-                "edit_count": 0,
-                "manual_entity_ids": [],
-                "mapping_discipline_ids": [],
-                "duplicate_decision_count": 0,
-            },
+            removed_dependent_changes=RemovedDependentChangesDTO(
+                edit_count=removed[0].edit_count,
+                manual_entity_ids=removed[0].manual_entity_ids,
+                mapping_discipline_ids=removed[0].mapping_discipline_ids,
+                duplicate_decision_count=removed[0].duplicate_decision_count,
+            ),
             mutation=MutationDTO(
                 changed=True, affected_entity_ids=mutation.affected_ids, result_reset=mutation.result_reset
             ),
         ),
         response_meta,
     )
+
+
+def replacement_impact(db: Session, raw_session_id: str | None, raw_file_id: str) -> tuple[ReplacementImpactDTO, Meta]:
+    """Що втратиться за заміни файлу (api.md §5, data-model.md §9). Нічого не змінює; ревізія не потрібна."""
+
+    def action(row: SessionRow) -> ReplacementImpactDTO:
+        try:
+            file_id = uuid.UUID(raw_file_id)
+        except ValueError:
+            raise not_found() from None
+        file_row = get_file(db, row.id, file_id)
+        if file_row is None:
+            raise not_found()
+        loaded = load_input(db, row)
+        plan = plan_replacement(next(f for f in loaded.sources if f.id == str(file_row.id)), loaded.changes)
+        return ReplacementImpactDTO(
+            file_id=str(file_row.id),
+            generation=file_row.generation,
+            affected_edit_count=plan.edit_count,
+            affected_manual_entity_ids=plan.manual_entity_ids,
+            affected_mapping_discipline_ids=plan.mapping_discipline_ids,
+            affected_duplicate_decision_count=plan.duplicate_decision_count,
+        )
+
+    return run_read(db, raw_session_id, action)

@@ -155,15 +155,25 @@ def test_replace_with_wrong_generation(new_session):
     assert r.json()["error"]["code"] == "FILE_GENERATION_CONFLICT"
 
 
-def test_replace_processed_inp_is_not_supported_yet(session_with_inp):
+def test_replace_processed_inp_without_dependents_applies_the_new_file(session_with_inp):
+    """Епік 8, 8.4: заміна опрацьованого ІНП без залежних правок не потребує підтвердження."""
+    s = session_with_inp()
+    file = s.input()["files"][0]
+    r = s.replace(file["id"], "inp.pdf", fixture_bytes("inp_with_attestation.pdf"), expected_generation=1)
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["file"]["generation"] == 2
+    stored = s.input()["files"][0]
+    assert stored["generation"] == 2 and stored["status"] in ("PROCESSED", "PROCESSED_WITH_WARNINGS")
+
+
+def test_replace_processed_inp_with_bad_candidate_keeps_the_current_file(session_with_inp):
     s = session_with_inp()
     file = s.input()["files"][0]
     r = s.replace(file["id"], "inp.pdf", fixture_bytes("not_an_inp.pdf"), expected_generation=1)
     assert r.status_code == 422
-    error = r.json()["error"]
-    assert error["code"] == "VALIDATION_FAILED"
-    assert any(d["code"] == "INCONSISTENT_VALUE" for d in error["details"])
-    assert s.input()["files"][0]["status"] == "PROCESSED"
+    assert r.json()["error"]["code"] == "FILE_PARSE_FAILED"
+    stored = s.input()["files"][0]
+    assert stored["status"] == "PROCESSED" and stored["generation"] == 1
 
 
 def test_upload_requires_multipart(new_session):

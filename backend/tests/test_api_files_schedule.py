@@ -430,15 +430,15 @@ def test_replace_schedule_with_wrong_generation(new_session):
     assert r.status_code == 409 and r.json()["error"]["code"] == "FILE_GENERATION_CONFLICT"
 
 
-def test_replace_processed_schedule_is_not_supported_yet(new_session):
-    """Заміна опрацьованого файлу з правилами залежних правок — Епік 8."""
+def test_replace_processed_schedule_without_dependents_applies_the_new_file(new_session):
+    """Епік 8, 8.4: заміна опрацьованого розкладу без залежних правок не потребує підтвердження."""
     s = new_session("SPRING")
     file = items(s.upload([("SCHEDULE", "a.xlsx", SCHEDULE)]))[0]["file"]
     r = s.replace(file["id"], "b.xlsx", other_schedule(), expected_generation=1)
-    assert r.status_code == 422
-    error = r.json()["error"]
-    assert error["code"] == "VALIDATION_FAILED" and any(d["code"] == "INCONSISTENT_VALUE" for d in error["details"])
-    assert s.input()["files"][0]["status"] == "PROCESSED"
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["file"]["generation"] == 2
+    stored = s.input()["files"][0]
+    assert stored["generation"] == 2 and stored["status"] == "PROCESSED"
 
 
 def test_replace_does_not_reach_files_of_another_session(new_session):
@@ -547,18 +547,16 @@ def test_replace_is_limited_by_total_records(new_session, db):
     assert revision(s) == before
 
 
-def test_replace_processed_files_messages_name_the_source(session_with_inp, new_session):
-    inp_session = session_with_inp("SPRING")
-    inp_file = inp_session.input()["files"][0]
-    r = inp_session.replace(inp_file["id"], "x.pdf", INP, expected_generation=1)
-    assert r.status_code == 422
-    assert r.json()["error"]["message"] == "Заміна опрацьованого ІНП поки не підтримується."
-
-    s = new_session("SPRING")
-    file = items(s.upload([("SCHEDULE", "a.xlsx", SCHEDULE)]))[0]["file"]
-    r = s.replace(file["id"], "b.xlsx", other_schedule(), expected_generation=1)
-    assert r.status_code == 422
-    assert r.json()["error"]["message"] == "Заміна опрацьованого розкладу поки не підтримується."
+def test_replace_processed_files_with_dependents_requires_confirmation(session_with_inp):
+    """Ручна група дисципліни ІНП залежить від ІНП: без `acceptDependentChangesLoss=true` — 409, файл не змінюється."""
+    s = session_with_inp("SPRING")
+    inp_file = s.input()["files"][0]
+    discipline = s.input()["disciplines"][0]
+    assert s.post(f"/disciplines/{discipline['id']}/groups", json={"name": "1"}).status_code == 201
+    r = s.replace(inp_file["id"], "x.pdf", INP, expected_generation=1)
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "REPLACEMENT_CONFIRMATION_REQUIRED"
+    assert s.input()["files"][0]["generation"] == 1
 
 
 # ---------------------------------------------------------------------------------------------------------------
