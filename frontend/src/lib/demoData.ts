@@ -86,3 +86,20 @@ export async function startDemo(deps: DemoDeps = defaultDeps): Promise<void> {
     throw error;
   }
 }
+
+/** Знімок файлів сесії (`id@покоління`): будь-яка заміна, додавання чи видалення файла його змінює. */
+export function fileSnapshot(files: readonly { id: string; generation: number }[]): string {
+  return files
+    .map((f) => `${f.id}@${f.generation}`)
+    .sort()
+    .join("|");
+}
+
+/** Банер «це демо-дані» лишається, лише поки файли такі, як одразу після завантаження демо (знімок ще не зроблено — показуємо). */
+export function demoBannerVisible(
+  isDemo: boolean,
+  snapshot: string | null,
+  files: readonly { id: string; generation: number }[],
+): boolean {
+  return isDemo && (snapshot === null || snapshot === fileSnapshot(files));
+}

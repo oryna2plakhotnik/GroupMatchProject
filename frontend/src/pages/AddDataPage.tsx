@@ -5,6 +5,7 @@ import ErrorNote from "../components/ErrorNote";
 import InpUpload from "../components/InpUpload";
 import PrivacyNote from "../components/PrivacyNote";
 import ScheduleUpload from "../components/ScheduleUpload";
+import { demoBannerVisible, fileSnapshot } from "../lib/demoData";
 import { isInpReady } from "../lib/status";
 import { useInput } from "../lib/useInput";
 import Alert from "../ui/Alert";
@@ -22,6 +23,12 @@ export default function AddDataPage() {
   useEffect(() => {
     if (isDemo) navigate(location.pathname, { replace: true, state: null });
   }, [isDemo, location.pathname, navigate]);
+  // Знімок файлів одразу після демо: після заміни чи видалення файла банер ховається.
+  const [demoSnapshot, setDemoSnapshot] = useState<string | null>(null);
+  const loadedFiles = input.data?.data.files;
+  useEffect(() => {
+    if (isDemo && demoSnapshot === null && loadedFiles) setDemoSnapshot(fileSnapshot(loadedFiles));
+  }, [isDemo, demoSnapshot, loadedFiles]);
 
   if (!sessionId) return <Navigate to="/" replace />;
   if (input.isPending) return <p className="text-muted">Завантажуємо дані…</p>;
@@ -43,7 +50,7 @@ export default function AddDataPage() {
         </p>
       </div>
 
-      {isDemo && (
+      {demoBannerVisible(isDemo, demoSnapshot, data.files) && (
         <Alert tone="info" title="Завантажено демо-дані">
           Це знеособлені зразки ІНП і розкладу, а не ваші дані. Перевірте розпізнане й запустіть аналіз самостійно.
         </Alert>
