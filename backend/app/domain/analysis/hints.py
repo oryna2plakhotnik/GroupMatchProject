@@ -75,6 +75,10 @@ def registration_hints(
             )
         else:
             types = tuple(t for t in _RESERVE_ORDER if t in reserve.get(discipline.discipline_id, set()))
+            # Кожна допустима група, крім опорної, має тип заміни (categories.py, local.py): за двох і більше груп
+            # порожній резерв — помилка обчислення, а не підстава подати орієнтир без резерву.
+            if not types:
+                raise RuntimeError("Дисципліна з кількома допустимими групами не має альтернатив")
             overview.append(
                 RegistrationHint(
                     discipline_id=discipline.discipline_id,
