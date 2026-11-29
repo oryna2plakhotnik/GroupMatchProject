@@ -4,10 +4,14 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { api, ApiError, LOST_SESSION_CODES, sessionStore, type Semester } from "../api";
 import ErrorNote from "../components/ErrorNote";
 import HealthCheck from "../HealthCheck";
+import DataPrepGuide from "../components/DataPrepGuide";
+import { startDemo } from "../lib/demoData";
 import { SEMESTER_NAMES, SEMESTER_QUALIFIERS, STANDARD_WEEKS_HINT } from "../lib/labels";
+import { readyLabels, SERVICE_DOES, SERVICE_DOES_NOT, SERVICE_LIMITS, STUDENT_DOES } from "../lib/serviceScope";
 import Alert from "../ui/Alert";
 import Button from "../ui/Button";
 import Card from "../ui/Card";
+import ConfirmDialog from "../ui/ConfirmDialog";
 import { Field } from "../ui/Field";
 import Icon from "../ui/Icon";
 
@@ -16,11 +20,6 @@ const SEMESTER_OPTIONS = Object.entries(SEMESTER_NAMES).map(([value, name]) => (
   name,
   qualifier: SEMESTER_QUALIFIERS[value],
 }));
-const HOW_IT_WORKS = [
-  "Завантажте ІНП (PDF) і розклади (XLSX).",
-  "Перевірте розпізнані групи й додайте відсутні вручну.",
-  "Отримайте календар і статичний HTML-звіт (буде доступно згодом).",
-];
 const WEEKS_MIN = 1;
 const WEEKS_MAX = 30;
 
@@ -30,6 +29,7 @@ export default function StartPage() {
   const location = useLocation();
   const [semester, setSemester] = useState<Semester>("AUTUMN");
   const [weekCount, setWeekCount] = useState("");
+  const [confirmDemo, setConfirmDemo] = useState(false);
   const [lostMessage, setLostMessage] = useState<string | null>(
     (location.state as { lost?: string } | null)?.lost ?? null,
   );
@@ -53,6 +53,12 @@ export default function StartPage() {
       navigate("/add");
     },
   });
+
+  const demo = useMutation({
+    mutationFn: () => startDemo(),
+    onSuccess: () => navigate("/add", { state: { demo: true } }),
+  });
+  const askDemo = () => (sessionStore.get() ? setConfirmDemo(true) : demo.mutate());
 
   if (storedId && existing.isPending) {
     return (
@@ -172,27 +178,64 @@ export default function StartPage() {
         <ErrorNote error={create.error} />
       </Card>
 
+      <Card className="space-y-2.5">
+        <h2 className="text-h3">Спробувати без власних файлів</h2>
+        <p className="text-small">
+          Демо-дані — знеособлені зразки ІНП і розкладу (весняний семестр). Кнопка створить нову сесію й завантажить їх
+          так само, як ви завантажили б власні файли. Перевірку даних і запуск аналізу ви виконуєте самі.
+        </p>
+        <Button type="button" variant="secondary" loading={demo.isPending} onClick={askDemo}>
+          Спробувати на демо-даних
+        </Button>
+        <ErrorNote error={demo.error} />
+      </Card>
+      <ConfirmDialog
+        open={confirmDemo}
+        title="Почати демо замість поточної роботи?"
+        confirmLabel="Почати демо"
+        onConfirm={() => {
+          setConfirmDemo(false);
+          demo.mutate();
+        }}
+        onCancel={() => setConfirmDemo(false)}
+      >
+        У цьому браузері вже є сесія. Демо створить нову, а доступ до поточної в цьому браузері буде втрачено.
+      </ConfirmDialog>
+
       <div className="grid gap-4 md:grid-cols-2 md:gap-6">
         <Card className="space-y-2.5">
-          <h2 className="text-h3">Як це працює</h2>
-          <ol className="space-y-2 text-small">
-            {HOW_IT_WORKS.map((item, i) => (
-              <li key={item}>
-                {i + 1}. {item}
-              </li>
+          <h2 className="text-h3">Що робить сервіс</h2>
+          <ul className="list-disc space-y-2 pl-5 text-small">
+            {SERVICE_DOES.map((item) => (
+              <li key={item}>{item}</li>
             ))}
-          </ol>
-          <p className="flex gap-2 pt-1 text-small font-medium text-info-fg">
-            <Icon name="info" className="mt-0.5" />
-            Поки доступно: імпорт ІНП і розкладів XLSX, ручне додавання груп
-          </p>
+          </ul>
+          <h3 className="pt-1 text-small font-semibold">Що залишається за вами</h3>
+          <ul className="list-disc space-y-2 pl-5 text-small">
+            {STUDENT_DOES.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
         </Card>
         <Card className="space-y-2.5">
-          <h2 className="text-h3">Межі сервісу</h2>
-          <p className="text-small">GroupMatch не записує в САЗ, не знає про вільні місця та не ранжує плани.</p>
-          <p className="text-small">Якщо дані неповні, висновки стосуються лише перевіреної частини.</p>
+          <h2 className="text-h3">Чого сервіс не робить</h2>
+          <ul className="list-disc space-y-2 pl-5 text-small">
+            {[...SERVICE_DOES_NOT, ...SERVICE_LIMITS].map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+          <p className="flex gap-2 pt-1 text-small font-medium text-info-fg">
+            <Icon name="info" className="mt-0.5 shrink-0" />
+            <span>
+              Поки доступно: {readyLabels(true).join(", ")}. Найближчим часом: {readyLabels(false).join(", ")}.
+            </span>
+          </p>
         </Card>
       </div>
+
+      <Card>
+        <DataPrepGuide />
+      </Card>
 
       {import.meta.env.DEV && <HealthCheck />}
     </div>

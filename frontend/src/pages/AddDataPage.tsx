@@ -1,10 +1,14 @@
-import { Link, Navigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import DataPrepGuide from "../components/DataPrepGuide";
 import ErrorNote from "../components/ErrorNote";
 import InpUpload from "../components/InpUpload";
 import PrivacyNote from "../components/PrivacyNote";
 import ScheduleUpload from "../components/ScheduleUpload";
+import { demoBannerVisible, fileSnapshot } from "../lib/demoData";
 import { isInpReady } from "../lib/status";
 import { useInput } from "../lib/useInput";
+import Alert from "../ui/Alert";
 import Button, { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
 import Stepper from "../ui/Stepper";
@@ -12,6 +16,19 @@ import Stepper from "../ui/Stepper";
 /** Крок 1: додавання даних — ІНП і розклади (US-04, US-05.1). Перехід до перевірки залежить лише від ІНП (US-05.2). */
 export default function AddDataPage() {
   const { sessionId, input, refresh } = useInput();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Банер показується один раз: стан історії переживає перезавантаження, тому після показу його очищено.
+  const [isDemo] = useState(() => (location.state as { demo?: boolean } | null)?.demo === true);
+  useEffect(() => {
+    if (isDemo) navigate(location.pathname, { replace: true, state: null });
+  }, [isDemo, location.pathname, navigate]);
+  // Знімок файлів одразу після демо: після заміни чи видалення файла банер ховається.
+  const [demoSnapshot, setDemoSnapshot] = useState<string | null>(null);
+  const loadedFiles = input.data?.data.files;
+  useEffect(() => {
+    if (isDemo && demoSnapshot === null && loadedFiles) setDemoSnapshot(fileSnapshot(loadedFiles));
+  }, [isDemo, demoSnapshot, loadedFiles]);
 
   if (!sessionId) return <Navigate to="/" replace />;
   if (input.isPending) return <p className="text-muted">Завантажуємо дані…</p>;
@@ -33,7 +50,14 @@ export default function AddDataPage() {
         </p>
       </div>
 
+      {demoBannerVisible(isDemo, demoSnapshot, data.files) && (
+        <Alert tone="info" title="Завантажено демо-дані">
+          Це знеособлені зразки ІНП і розкладу, а не ваші дані. Перевірте розпізнане й запустіть аналіз самостійно.
+        </Alert>
+      )}
+
       {!inpFile && <PrivacyNote />}
+      <DataPrepGuide collapsible />
 
       <div className="mb-6 grid items-start gap-5 md:grid-cols-2">
         <InpUpload file={inpFile} revision={meta.inputRevision} onChanged={refresh} />
