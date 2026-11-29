@@ -9,7 +9,8 @@ export const AVAILABILITY: { key: string; label: string; ready: boolean }[] = [
   { key: "docx", label: "розклади DOCX", ready: true },
   { key: "manual", label: "ручне додавання й виправлення груп і занять", ready: true },
   { key: "run", label: "запуск аналізу", ready: true },
-  { key: "result", label: "перегляд календаря, категорій і замін", ready: false },
+  { key: "result", label: "перегляд категорій груп, замін і перетинів", ready: true },
+  { key: "calendar", label: "календар «Усі заняття» (не персональний план)", ready: false },
   { key: "report", label: "збереження HTML-звіту", ready: false },
 ];
 

@@ -31,5 +31,5 @@ def test_demo_file_matches_fixture(name: str) -> None:
 
 
 def test_demo_dir_has_no_extra_files() -> None:
-    extra = sorted(p.name for p in DEMO.iterdir() if p.name not in DEMO_FILES)
+    extra = sorted(p.name for p in DEMO.iterdir() if p.name not in DEMO_FILES and not p.name.startswith("."))
     assert extra == [], f"зайві файли в frontend/public/demo/: {extra}"

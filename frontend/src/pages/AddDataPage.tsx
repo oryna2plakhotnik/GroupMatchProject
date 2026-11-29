@@ -1,4 +1,5 @@
-import { Link, Navigate, useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import DataPrepGuide from "../components/DataPrepGuide";
 import ErrorNote from "../components/ErrorNote";
 import InpUpload from "../components/InpUpload";
@@ -14,7 +15,13 @@ import Stepper from "../ui/Stepper";
 /** Крок 1: додавання даних — ІНП і розклади (US-04, US-05.1). Перехід до перевірки залежить лише від ІНП (US-05.2). */
 export default function AddDataPage() {
   const { sessionId, input, refresh } = useInput();
-  const isDemo = (useLocation().state as { demo?: boolean } | null)?.demo === true;
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Банер показується один раз: стан історії переживає перезавантаження, тому після показу його очищено.
+  const [isDemo] = useState(() => (location.state as { demo?: boolean } | null)?.demo === true);
+  useEffect(() => {
+    if (isDemo) navigate(location.pathname, { replace: true, state: null });
+  }, [isDemo, location.pathname, navigate]);
 
   if (!sessionId) return <Navigate to="/" replace />;
   if (input.isPending) return <p className="text-muted">Завантажуємо дані…</p>;
