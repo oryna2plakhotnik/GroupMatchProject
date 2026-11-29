@@ -14,10 +14,11 @@
   заміна ІНП скидає підтвердження переліку (api.md §6 `POST /input/confirm`).
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass, field
 
 from app.domain.effective import EffectiveInput, SourceFile
-from app.schemas.workspace import WorkspaceChanges
+from app.schemas.workspace import LessonPatch, WorkspaceChanges
 
 
 @dataclass
@@ -28,6 +29,7 @@ class ReplacementPlan:
     duplicate_decision_count: int = 0
     # Внутрішнє: що саме прибрати.
     record_ids: set[str] = field(default_factory=set)  # id записів знімка розкладу (групи, заняття, курси)
+    dependent_edit_ids: set[str] = field(default_factory=set)  # записи, чия правка втрачається
     group_record_ids: set[str] = field(default_factory=set)
     course_record_ids: set[str] = field(default_factory=set)
     inp_discipline_ids: set[str] = field(default_factory=set)
@@ -64,7 +66,11 @@ def _plan_schedule(plan: ReplacementPlan, payload: dict, changes: WorkspaceChang
         | {r["id"] for r in payload.get("unresolvedRecords", [])}
     )
     editable = plan.group_record_ids | lesson_ids
-    plan.edit_count = sum(1 for e in changes.record_edits if e.record_id in editable) + sum(
+    # Правка залежить від файлу, якщо стосується його запису або посилається на його групи (`groupIds` недійсні).
+    plan.dependent_edit_ids = {e.record_id for e in changes.record_edits if e.record_id in editable} | _edits_with(
+        changes, group_ids=plan.group_record_ids
+    )
+    plan.edit_count = len(plan.dependent_edit_ids) + sum(
         1 for s in changes.suppressed_records if s.record_id in editable
     )
     # Ручне заняття залежить від файлу, якщо всі його групи — групи цього файлу (інакше воно лишається з іншими).
@@ -83,10 +89,26 @@ def _plan_inp(plan: ReplacementPlan, payload: dict, changes: WorkspaceChanges) -
     plan.edit_count = sum(1 for e in changes.discipline_type_edits if e.discipline_id in ids) + sum(
         1 for e in changes.discipline_semester_edits if e.discipline_id in ids
     )
-    plan.manual_entity_ids = [m.id for m in changes.manual_groups if m.discipline_id in ids] + [
-        m.id for m in changes.manual_lessons if m.discipline_id in ids
-    ]
+    removed_groups = [m.id for m in changes.manual_groups if m.discipline_id in ids]
+    plan.manual_entity_ids = [*removed_groups, *(m.id for m in changes.manual_lessons if m.discipline_id in ids)]
+    # Правка заняття з новою дисципліною ІНП або з видаленою ручною групою посилається на недійсний id.
+    plan.dependent_edit_ids = _edits_with(changes, discipline_ids=ids, group_ids=removed_groups)
+    plan.edit_count += len(plan.dependent_edit_ids)
     plan.mapping_discipline_ids = [m.discipline_id for m in changes.mappings if m.discipline_id in ids]
+
+
+def _edits_with(
+    changes: WorkspaceChanges, *, group_ids: Collection[str] = (), discipline_ids: Collection[str] = ()
+) -> set[str]:
+    """Записи, чия правка заняття посилається на дисципліну чи групу зі списків."""
+    result = set()
+    for edit in changes.record_edits:
+        patch = edit.patch
+        if not isinstance(patch, LessonPatch):
+            continue
+        if patch.discipline_id in discipline_ids or set(group_ids) & set(patch.group_ids or []):
+            result.add(edit.record_id)
+    return result
 
 
 def _touches(decision: dict, record_ids: set[str]) -> bool:
@@ -119,9 +141,12 @@ def apply_replacement(
         changes.no_scheduled_classes_discipline_ids = [
             d for d in changes.no_scheduled_classes_discipline_ids if d not in plan.inp_discipline_ids
         ]
+        changes.record_edits = [e for e in changes.record_edits if e.record_id not in plan.dependent_edit_ids]
         changes.plan_list_confirmed = False
     else:
-        changes.record_edits = [e for e in changes.record_edits if e.record_id not in plan.record_ids]
+        changes.record_edits = [
+            e for e in changes.record_edits if e.record_id not in plan.record_ids | plan.dependent_edit_ids
+        ]
         changes.suppressed_records = [s for s in changes.suppressed_records if s.record_id not in plan.record_ids]
         changes.duplicate_decisions = [d for d in changes.duplicate_decisions if not _touches(d, plan.record_ids)]
     changes.period_confirmations = [p for p in changes.period_confirmations if p.get("fileId") != file_id]

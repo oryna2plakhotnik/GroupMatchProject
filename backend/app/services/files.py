@@ -125,7 +125,7 @@ def _invalid_multipart(message: str = "Некоректний запит із ф
 
 
 # Лише ASCII-цифри: `int()` приймав би ще пробіли, знак, `_` і нелатинські цифри (`\d` теж не підходить).
-_UNSIGNED_INTEGER = re.compile(r"[0-9]+")
+UNSIGNED_INTEGER = re.compile(r"[0-9]+")
 
 
 def error_object(code: str, reason: str | None = None, source_type: str = "INP") -> dict[str, Any]:
@@ -376,7 +376,7 @@ def replace_file(
         _check_session_and_revision(db, session_id, raw_if_match)
     if content is None or raw_expected_generation is None or raw_accept_loss not in ("true", "false"):
         raise _invalid_multipart()
-    if _UNSIGNED_INTEGER.fullmatch(raw_expected_generation) is None:
+    if UNSIGNED_INTEGER.fullmatch(raw_expected_generation) is None:
         raise _invalid_multipart()
     try:
         expected_generation = int(raw_expected_generation)

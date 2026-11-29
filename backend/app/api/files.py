@@ -1,7 +1,6 @@
 """Файли ІНП і розкладів: multipart читається тут, правила обробки — у services.files (api.md §5)."""
 
 import hashlib
-import re
 from collections.abc import AsyncGenerator
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -23,7 +22,6 @@ MAX_REQUEST_BYTES = 50 * 1024 * 1024  # overview.md §8
 MAX_FILES_PER_REQUEST = 10
 MAX_FIELDS_PER_REQUEST = 5  # manifest / expectedGeneration / acceptDependentChangesLoss із запасом
 _READ_CHUNK = 1024 * 1024
-_UNSIGNED_INTEGER = re.compile(r"[0-9]+")
 
 _MULTIPART_BODY = {
     "requestBody": {
@@ -71,7 +69,7 @@ async def _read_multipart(request: Request) -> tuple[dict[str, str], dict[str, f
         raise ApiError(415, "UNSUPPORTED_MEDIA_TYPE", "Очікується multipart/form-data.")
     declared = request.headers.get("content-length")
     # Лише ASCII-цифри: `str.isdigit()` пропускає `²`, а `int()` на них кидає ValueError (#159).
-    if declared and _UNSIGNED_INTEGER.fullmatch(declared) and int(declared) > MAX_REQUEST_BYTES:
+    if declared and files.UNSIGNED_INTEGER.fullmatch(declared) and int(declared) > MAX_REQUEST_BYTES:
         raise ApiError(413, "PAYLOAD_TOO_LARGE", "Запит завеликий.")
     limited = _LimitedRequest(request.scope, request.receive)
     try:

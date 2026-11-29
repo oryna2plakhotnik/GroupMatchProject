@@ -36,6 +36,8 @@ def apply_record_corrections(
         lesson = _edited_lesson(lesson, lesson_patches.get(lesson.id))
         member_ids = tuple(g for g in lesson.group_record_ids if g not in removed_groups)
         if lesson.type == "PRACTICE" and lesson.group_record_ids and not member_ids:
+            # Сервіс уже записує таке заняття в `suppressedRecords` явно; тут це захист для даних, збережених іншим
+            # шляхом (наприклад, групу видалено, а правку складу груп збережено раніше).
             continue  # практичне без груп видаляється разом із ними
         if member_ids != lesson.group_record_ids:
             lesson = replace(lesson, group_record_ids=member_ids)

@@ -244,7 +244,13 @@ def patch_lesson(
         if manual is None and before.sources:
             source = before.sources[0]
             week_limit = max(week_limit, _source_max_week(loaded, source.file_id, source.record_id))
-        details += lesson_details(candidate, group_ids, week_limit)
+        found = lesson_details(candidate, group_ids, week_limit)
+        # Заглушки невідомого часу не є фактичними значеннями: пару часу перевіряємо, лише коли відомі обидва.
+        start_known = ("start_time" in sent and body.start_time is not None) or before.start_time is not None
+        end_known = ("end_time" in sent and body.end_time is not None) or before.end_time is not None
+        if not (start_known and end_known):
+            found = [d for d in found if d.path != "/endTime"]
+        details += found
         if "group_ids" in sent:
             for index, group_id in enumerate(group_ids):
                 group = effective.group(group_id)

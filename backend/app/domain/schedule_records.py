@@ -192,7 +192,12 @@ _TIME_FORMAT_LENGTH = 5
 
 
 def _valid_time(value: str) -> bool:
-    if len(value) != _TIME_FORMAT_LENGTH or value[2] != ":" or not (value[:2] + value[3:]).isdigit():
+    if (
+        len(value) != _TIME_FORMAT_LENGTH
+        or value[2] != ":"
+        or not (value[:2] + value[3:]).isascii()
+        or not (value[:2] + value[3:]).isdigit()
+    ):
         return False
     return int(value[:2]) <= 23 and int(value[3:]) <= 59
 
