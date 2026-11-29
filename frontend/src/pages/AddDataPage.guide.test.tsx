@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import addPage from "./AddDataPage.tsx?raw";
+import app from "../App.tsx?raw";
 
 // US-01: перелік доступний повторно на `/add` як згортуваний блок, без нових кроків індикатора й маршрутів.
 // AddDataPage залежить від сесії й запитів, тому перевіряємо підключення в коді, а розмітку — у DataPrepGuide.test.tsx.
-const addPage = readFileSync(new URL("./AddDataPage.tsx", import.meta.url), "utf8");
-const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
 
 describe("AddDataPage: довідка «Які файли потрібні»", () => {
   it("підключає той самий DataPrepGuide у згортуваному вигляді", () => {
