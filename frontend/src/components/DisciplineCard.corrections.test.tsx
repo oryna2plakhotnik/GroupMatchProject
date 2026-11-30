@@ -1,0 +1,97 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import type { DisciplineDTO, GroupDTO, LessonDTO } from "../api";
+import DisciplineCard from "./DisciplineCard";
+
+// 8.3: «Змінити» й «Видалити» для груп і занять, «Змінено вручну»; для дисципліни ІНП видалення немає.
+
+const clean: { sources: never[]; addedManually: boolean; manuallyEditedFields: string[] } = {
+  sources: [],
+  addedManually: false,
+  manuallyEditedFields: [],
+};
+const discipline = {
+  id: "d1",
+  name: "Алгебра",
+  type: "MANDATORY",
+  semester: "AUTUMN",
+  status: "NEEDS_CONFIRMATION",
+  dataComplete: false,
+  provenance: clean,
+} as unknown as DisciplineDTO;
+const lesson = (id: string, type: string, provenance = clean) =>
+  ({
+    id,
+    disciplineId: "d1",
+    type,
+    day: 2,
+    startTime: "10:00",
+    endTime: "11:20",
+    weeks: [1],
+    groupIds: ["g1"],
+    room: null,
+    teacher: null,
+    calendarPlacement: { status: "PLACED", reasons: [] },
+    provenance,
+  }) as unknown as LessonDTO;
+const group = (provenance = clean) =>
+  ({ id: "g1", name: "1", status: "INCOMPLETE", lessonIds: ["p1", "lec"], provenance }) as unknown as GroupDTO;
+
+function render(g: GroupDTO, lessons: LessonDTO[]) {
+  return renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <DisciplineCard
+        discipline={discipline}
+        groups={[g]}
+        lessons={lessons}
+        candidates={[]}
+        courses={[]}
+        files={[]}
+        unresolved={[]}
+        revision={1}
+        weekLimit={14}
+        onChanged={() => {}}
+      />
+    </QueryClientProvider>,
+  );
+}
+
+const lessons = [lesson("p1", "PRACTICE"), lesson("lec", "LECTURE")];
+
+describe("DisciplineCard: виправлення й видалення", () => {
+  it("група має «Змінити» і «Видалити» з доступною назвою", () => {
+    const html = render(group(), lessons);
+    expect(html).toContain('aria-label="Змінити групу 1: Алгебра"');
+    expect(html).toContain('aria-label="Видалити групу 1: Алгебра"');
+  });
+
+  it("практичне заняття й спільна лекція мають «Змінити» і «Видалити»", () => {
+    const html = render(group(), lessons);
+    expect(html.match(/aria-label="Змінити заняття/g)).toHaveLength(2);
+    expect(html.match(/aria-label="Видалити заняття/g)).toHaveLength(2);
+  });
+
+  it("дисципліну ІНП видалити не можна: кнопки немає, є пояснення", () => {
+    const html = render(group(), lessons);
+    expect(html).not.toMatch(/Видалити дисципліну/);
+    expect(html).toContain("Дисципліну ІНП видалити не можна");
+  });
+
+  it("діалог видалення пояснює, що це для помилок розпізнавання, а не для виключення групи", () => {
+    const html = render(group(), lessons);
+    expect(html).toContain("помилково розпізнан");
+  });
+});
+
+describe("DisciplineCard: «Змінено вручну»", () => {
+  it("група й заняття з manuallyEditedFields мають позначку", () => {
+    const edited = { ...clean, manuallyEditedFields: ["weeks"] };
+    const html = render(group({ ...clean, manuallyEditedFields: ["name"] }), [lesson("p1", "PRACTICE", edited), lesson("lec", "LECTURE")]);
+    expect(html.match(/Змінено вручну/g)).toHaveLength(2);
+  });
+
+  it("без правок позначки немає", () => {
+    expect(render(group(), lessons)).not.toContain("Змінено вручну");
+  });
+});
