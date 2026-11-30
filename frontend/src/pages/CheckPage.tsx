@@ -1,3 +1,4 @@
+import SessionWeekCount from "../components/SessionWeekCount";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
@@ -155,6 +156,7 @@ export default function CheckPage() {
               </ul>
             </Alert>
           )}
+          <SessionWeekCount period={data.period} revision={revision} onChanged={refresh} />
           {data.period.effectiveWeekCount > data.period.weekCount && (
             <Alert tone="warn">
               Заняття сягають {data.period.effectiveWeekCount}-го тижня, а навчальних тижнів у семестрі —{" "}

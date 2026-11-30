@@ -52,7 +52,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Зміна кількості тижнів */
+        patch: operations["patch_session_api_v1_session_patch"];
         trace?: never;
     };
     "/api/v1/input": {
@@ -610,6 +611,11 @@ export interface components {
             data: components["schemas"]["SessionCreatedDTO"];
             meta: components["schemas"]["Meta"];
         };
+        /** Envelope[SessionPatchedDTO] */
+        Envelope_SessionPatchedDTO_: {
+            data: components["schemas"]["SessionPatchedDTO"];
+            meta: components["schemas"]["Meta"];
+        };
         /** Envelope[SessionStateDTO] */
         Envelope_SessionStateDTO_: {
             data: components["schemas"]["SessionStateDTO"];
@@ -1127,6 +1133,19 @@ export interface components {
             sessionId: string;
             period: components["schemas"]["PeriodDTO"];
         };
+        /**
+         * SessionPatchIn
+         * @description `PATCH /session` змінює лише `weekCount` (api.md §2); семестр не змінюється.
+         */
+        SessionPatchIn: {
+            /** Weekcount */
+            weekCount: number;
+        };
+        /** SessionPatchedDTO */
+        SessionPatchedDTO: {
+            period: components["schemas"]["PeriodDTO"];
+            mutation: components["schemas"]["MutationDTO"];
+        };
         /** SessionStateDTO */
         SessionStateDTO: {
             period: components["schemas"]["PeriodDTO"];
@@ -1287,6 +1306,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_SessionStateDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    patch_session_api_v1_session_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+                "If-Match"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionPatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_SessionPatchedDTO_"];
                 };
             };
             /** @description ErrorObject (api.md §10) */
