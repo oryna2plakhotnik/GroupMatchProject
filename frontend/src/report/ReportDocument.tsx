@@ -8,13 +8,14 @@ import {
   PLACEMENT_REASON_LABELS,
   PROOF_SCOPE_VIEWS,
   QUALIFICATION_VIEWS,
-  REPORT_LIMIT_NOTES,
+  PLACEABLE_UNUSABLE_TEXT,
   type LabelContext,
 } from "../lib/analysisLabels";
 import { disciplineName, formatChange, formatCondition, groupName, overallStatus, type CalendarSource } from "../lib/analysisView";
-import { clampWeek } from "../lib/calendarLayout";
+import { clampWeek, placementIssues } from "../lib/calendarLayout";
 import { overlapsForLesson } from "../lib/calendarView";
 import { DAY_LABELS, GROUP_STATUS_LABELS, LESSON_TYPE_LABELS, SEMESTER_NAMES } from "../lib/labels";
+import { REPORT_NOTES, SERVICE_DOES_NOT, SERVICE_LIMITS } from "../lib/serviceScope";
 import { MANUAL_VIEW, manuallyEditedView } from "../lib/status";
 import { formatWeeks } from "../lib/weeks";
 
@@ -71,6 +72,8 @@ export default function ReportDocument({ analysis, week, generatedAt }: Props) {
     (l) => l.calendarPlacement.status === "PLACEABLE" && l.day !== null && l.startTime !== null && l.weeks?.includes(shownWeek),
   );
   const unplaced = catalog.lessons.filter((l) => l.calendarPlacement.status === "UNPLACED");
+  // `PLACEABLE`, але без придатних днів/часу/тижнів у межах семестру: у календар не потрапляють, причина — як на /result.
+  const inconsistent = placementIssues(catalog.lessons, weekCount);
 
   const conflictItem = (r: ConflictDTO) => (
     <li key={r.lessonIds.join("|")}>
@@ -187,7 +190,7 @@ export default function ReportDocument({ analysis, week, generatedAt }: Props) {
         </ul>
       )}
       <ul>
-        {REPORT_LIMIT_NOTES.map((n) => (
+        {[...REPORT_NOTES, ...SERVICE_DOES_NOT, ...SERVICE_LIMITS].map((n) => (
           <li key={n}>{n}</li>
         ))}
       </ul>
@@ -324,14 +327,19 @@ export default function ReportDocument({ analysis, week, generatedAt }: Props) {
       ))}
 
       <h2>Не вдалося розмістити в календарі</h2>
-      {unplaced.length === 0 && catalog.unresolvedRecords.length === 0 && <p>Таких записів немає.</p>}
-      {(unplaced.length > 0 || catalog.unresolvedRecords.length > 0) && (
+      {unplaced.length === 0 && inconsistent.length === 0 && catalog.unresolvedRecords.length === 0 && <p>Таких записів немає.</p>}
+      {(unplaced.length > 0 || inconsistent.length > 0 || catalog.unresolvedRecords.length > 0) && (
         <p className="muted">Невідомі день, час чи тижні не означають проведення щотижня або відсутність занять.</p>
       )}
       <ul>
         {unplaced.map((l) => (
           <li key={l.id}>
             {lessonLabel(l.id)}: {l.calendarPlacement.reasons.map((r) => PLACEMENT_REASON_LABELS[r]).join("; ")}
+          </li>
+        ))}
+        {inconsistent.map((l) => (
+          <li key={l.id}>
+            {lessonLabel(l.id)}: {PLACEABLE_UNUSABLE_TEXT(weekCount)}
           </li>
         ))}
         {catalog.unresolvedRecords.map((r) => (

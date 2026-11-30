@@ -72,7 +72,8 @@ export default function ResultPage() {
           <Icon name="arrow-left" />
           Повернутися до перевірки даних
         </Link>
-        {/* Звіт доступний лише для завершеного аналізу чинної редакції (api.md §14). */}
+        {/* Звіт доступний лише для завершеного аналізу чинної редакції (api.md §14).
+            TODO: коли AllLessonsCalendar підключать до /result, передати обраний тиждень: `state={{ week }}` (/report його читає; без стану — тиждень 1, epics/06 §6.6). */}
         {exportState.available ? (
           <Link to="/report" className={buttonClass({ variant: "primary" })}>
             Перейти до збереження звіту
