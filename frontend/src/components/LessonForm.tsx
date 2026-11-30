@@ -41,11 +41,11 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
   const uid = useId();
   const [type, setType] = useState<LessonCreateIn["type"]>(lesson?.type ?? "PRACTICE");
   const [groupIds, setGroupIds] = useState<string[]>(lesson?.groupIds ?? []);
-  const [day, setDay] = useState(lesson?.day ?? 1);
-  const [startTime, setStartTime] = useState(lesson?.startTime ?? "08:30");
-  const [endTime, setEndTime] = useState(lesson?.endTime ?? "09:50");
+  const [day, setDay] = useState<number | null>(editing ? (lesson?.day ?? null) : 1);
+  const [startTime, setStartTime] = useState(editing ? (lesson?.startTime ?? "") : "08:30");
+  const [endTime, setEndTime] = useState(editing ? (lesson?.endTime ?? "") : "09:50");
   const [endTouched, setEndTouched] = useState(editing);
-  const [weeksText, setWeeksText] = useState(lesson?.weeks?.length ? weeksToInput(lesson.weeks) : `1-${weekLimit}`);
+  const [weeksText, setWeeksText] = useState(editing ? (lesson?.weeks?.length ? weeksToInput(lesson.weeks) : "") : `1-${weekLimit}`);
   const [room, setRoom] = useState("");
   const [teacher, setTeacher] = useState("");
   const [weeksError, setWeeksError] = useState<string | null>(null);
@@ -148,8 +148,10 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const weeks = parseWeeks(weeksText);
-    if (!weeks) {
+    // Редагування заняття з невідомими тижнями: порожнє поле — «не змінюємо», а не помилка й не вигадані тижні.
+    const skipWeeks = editing && weeksText.trim() === "";
+    const parsed = skipWeeks ? null : parseWeeks(weeksText);
+    if (!skipWeeks && !parsed) {
       setWeeksError("Вкажіть тижні діапазоном або переліком номерів, наприклад 1-14 або 1,3,5.");
       return;
     }
@@ -159,7 +161,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
         day,
         startTime,
         endTime,
-        weeks,
+        weeks: parsed,
         groupIds: lesson.type === "PRACTICE" ? existingGroupIds(groupIds, groups) : [],
       });
       // Без змін запиту немає: ревізія й підтвердження груп не чіпаються.
@@ -170,10 +172,10 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
     mutation.mutate({
       type,
       groupIds: type === "PRACTICE" ? existingGroupIds(groupIds, groups) : [],
-      day,
+      day: day ?? 1,
       startTime,
       endTime,
-      weeks,
+      weeks: parsed ?? [],
       room: room.trim() || null,
       teacher: teacher.trim() || null,
     });
@@ -263,10 +265,11 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
         <Field label="День" htmlFor={`${uid}-day`}>
           <Dropdown
             id={`${uid}-day`}
-            value={String(day)}
+            value={day === null ? "" : String(day)}
             options={DAY_OPTIONS}
             onChange={(v) => setDay(Number(v))}
             listLabel="День тижня"
+            placeholder="Не вказано"
           />
         </Field>
         <div className="grid grid-cols-2 items-start gap-3 md:contents">
@@ -278,7 +281,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
               onType={(time) => changeStart(time)}
               onPick={(time) => changeStart(time, true)}
               listLabel="Типові початки пар"
-              required
+              required={!editing}
             />
           </Field>
           <Field label="Кінець" htmlFor={`${uid}-end`}>
@@ -289,7 +292,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
                 setEndTouched(true);
                 setEndTime(time);
               }}
-              required
+              required={!editing}
             />
           </Field>
         </div>

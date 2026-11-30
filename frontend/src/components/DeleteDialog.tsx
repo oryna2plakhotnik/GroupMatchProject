@@ -6,12 +6,14 @@ import { useInvalidateAnalysis } from "../lib/useInvalidateAnalysis";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import ErrorNote from "./ErrorNote";
 
-export type DeleteTarget =
-  | { kind: "group"; group: GroupDTO; lessons: LessonDTO[] }
-  | { kind: "lesson"; lesson: LessonDTO; label: string };
+/** Ціль видалення — лише id: наслідки в тексті береться зі свіжих даних, а не зі знімка на мить кліку. */
+export type DeleteTarget = { kind: "group"; groupId: string } | { kind: "lesson"; lessonId: string; label: string };
 
 interface Props {
   target: DeleteTarget | null;
+  groups: GroupDTO[];
+  /** Усі заняття дисципліни. */
+  lessons: LessonDTO[];
   revision: number;
   onChanged: () => void | Promise<unknown>;
   /** Діалог закрито (скасування або успішне видалення). */
@@ -22,12 +24,12 @@ interface Props {
  * Підтвердження видалення помилково розпізнаної групи чи заняття (8.3, епік 8 §6.4). Видалення — лише для помилок
  * розпізнавання (`reason=PARSING_ERROR`), а не спосіб виключити небажану групу. Наслідки визначає backend.
  */
-export default function DeleteDialog({ target, revision, onChanged, onClose }: Props) {
+export default function DeleteDialog({ target, groups, lessons, revision, onChanged, onClose }: Props) {
   const busy = useBusy();
   const invalidateAnalysis = useInvalidateAnalysis();
   const mutation = useMutation({
     mutationFn: (t: DeleteTarget) =>
-      t.kind === "group" ? api.deleteGroup(t.group.id, revision) : api.deleteLesson(t.lesson.id, revision),
+      t.kind === "group" ? api.deleteGroup(t.groupId, revision) : api.deleteLesson(t.lessonId, revision),
     onSuccess: async () => {
       invalidateAnalysis();
       await onChanged();
@@ -36,10 +38,14 @@ export default function DeleteDialog({ target, revision, onChanged, onClose }: P
     onError: onChanged,
   });
 
-  const impact = target?.kind === "group" ? groupDeleteImpact(target.group.id, target.lessons) : null;
-  const title = target?.kind === "group" ? `Видалити групу ${target.group.name}?` : "Видалити заняття?";
+  const group = target?.kind === "group" ? groups.find((g) => g.id === target.groupId) : undefined;
+  const lesson = target?.kind === "lesson" ? lessons.find((l) => l.id === target.lessonId) : undefined;
+  const impact = target?.kind === "group" ? groupDeleteImpact(target.groupId, lessons) : null;
+  const title = group ? `Видалити групу ${group.name}?` : target?.kind === "group" ? "Видалити групу?" : "Видалити заняття?";
 
   function close() {
+    // Запит, що вже виконується, скасувати не можна: поки він триває, діалог не закривається.
+    if (mutation.isPending) return;
     mutation.reset();
     onClose(false);
   }
@@ -62,7 +68,7 @@ export default function DeleteDialog({ target, revision, onChanged, onClose }: P
       </p>
       {target?.kind === "group" && impact && (
         <ul className="mt-2 list-disc pl-[18px]">
-          <li>Буде видалено групу {target.group.name}.</li>
+          <li>Буде видалено групу {group?.name ?? ""}.</li>
           {impact.removedLessons.length > 0 && (
             <li>Разом із нею буде видалено практичні заняття лише цієї групи: {impact.removedLessons.length}.</li>
           )}
@@ -76,6 +82,12 @@ export default function DeleteDialog({ target, revision, onChanged, onClose }: P
       {target?.kind === "lesson" && (
         <p className="mt-2">
           Буде видалено заняття: {target.label}. Підтвердження групи буде знято, а результат аналізу очищено.
+        </p>
+      )}
+      {lesson && lesson.type === "PRACTICE" && lesson.groupIds.length > 1 && (
+        <p className="mt-2">
+          Це практичне заняття спільне для кількох груп: воно буде видалено для всіх цих груп, а не лише для тієї,
+          під якою ви його відкрили.
         </p>
       )}
       <ErrorNote error={mutation.error} />

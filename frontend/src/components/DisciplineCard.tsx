@@ -70,6 +70,7 @@ function LessonLine({
   lesson,
   files,
   label,
+  buttonId,
   busy,
   onEdit,
   onDelete,
@@ -78,6 +79,8 @@ function LessonLine({
   files: FileDTO[];
   /** Короткий опис заняття для доступних назв кнопок. */
   label: string;
+  /** Унікальний `id` кнопки «Змінити»: заняття може бути показане під кількома групами. */
+  buttonId: string;
   busy: boolean;
   onEdit: () => void;
   onDelete: () => void;
@@ -100,7 +103,7 @@ function LessonLine({
         {lesson.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
         {edited && <StatusChip view={edited} />}
         <span className="inline-flex items-center gap-3">
-          <Button id={`edit-lesson-${lesson.id}`} variant="link" busy={busy} onClick={onEdit} aria-label={`Змінити заняття: ${label}`}>
+          <Button id={buttonId} variant="link" busy={busy} onClick={onEdit} aria-label={`Змінити заняття: ${label}`}>
             Змінити
           </Button>
           <Button variant="link" busy={busy} onClick={onDelete} aria-label={`Видалити заняття: ${label}`} className="!text-err-fg">
@@ -146,7 +149,8 @@ export default function DisciplineCard({
 }: Props) {
   const [open, setOpen] = useState(false);
   const busy = useBusy();
-  const [editingLessonId, setEditingLessonId] = useState<string | null>(null);
+  // Практичне, спільне для кількох груп, показано під кожною з них: форма відкривається лише там, де натиснули.
+  const [editingKey, setEditingKey] = useState<string | null>(null);
   const [renamingGroupId, setRenamingGroupId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -238,11 +242,12 @@ export default function DisciplineCard({
                     lesson={l}
                     files={files}
                     label={lessonLabel(l)}
+                    buttonId={`edit-lesson-lecture-${l.id}`}
                     busy={busy}
-                    onEdit={() => setEditingLessonId(l.id)}
-                    onDelete={() => setDeleteTarget({ kind: "lesson", lesson: l, label: lessonLabel(l) })}
+                    onEdit={() => setEditingKey(`lecture:${l.id}`)}
+                    onDelete={() => setDeleteTarget({ kind: "lesson", lessonId: l.id, label: lessonLabel(l) })}
                   />
-                  {editingLessonId === l.id && (
+                  {editingKey === `lecture:${l.id}` && (
                     <LessonEditSlot>
                       <LessonForm
                         lesson={l}
@@ -252,8 +257,8 @@ export default function DisciplineCard({
                         weekLimit={weekLimit}
                         onChanged={onChanged}
                         onDone={() => {
-                          setEditingLessonId(null);
-                          focusAfter(`edit-lesson-${l.id}`)();
+                          setEditingKey(null);
+                          focusAfter(`edit-lesson-lecture-${l.id}`)();
                         }}
                       />
                     </LessonEditSlot>
@@ -292,7 +297,7 @@ export default function DisciplineCard({
                     <Button
                       variant="link"
                       busy={busy}
-                      onClick={() => setDeleteTarget({ kind: "group", group: g, lessons })}
+                      onClick={() => setDeleteTarget({ kind: "group", groupId: g.id })}
                       aria-label={`Видалити групу ${g.name}: ${discipline.name}`}
                       className="!text-err-fg"
                     >
@@ -318,11 +323,12 @@ export default function DisciplineCard({
                             lesson={l}
                             files={files}
                             label={lessonLabel(l)}
+                            buttonId={`edit-lesson-${g.id}-${l.id}`}
                             busy={busy}
-                            onEdit={() => setEditingLessonId(l.id)}
-                            onDelete={() => setDeleteTarget({ kind: "lesson", lesson: l, label: lessonLabel(l) })}
+                            onEdit={() => setEditingKey(`${g.id}:${l.id}`)}
+                            onDelete={() => setDeleteTarget({ kind: "lesson", lessonId: l.id, label: lessonLabel(l) })}
                           />
-                          {editingLessonId === l.id && (
+                          {editingKey === `${g.id}:${l.id}` && (
                             <LessonEditSlot>
                               <LessonForm
                                 lesson={l}
@@ -332,8 +338,8 @@ export default function DisciplineCard({
                                 weekLimit={weekLimit}
                                 onChanged={onChanged}
                                 onDone={() => {
-                                  setEditingLessonId(null);
-                                  focusAfter(`edit-lesson-${l.id}`)();
+                                  setEditingKey(null);
+                                  focusAfter(`edit-lesson-${g.id}-${l.id}`)();
                                 }}
                               />
                             </LessonEditSlot>
@@ -416,6 +422,8 @@ export default function DisciplineCard({
       </div>
       <DeleteDialog
         target={deleteTarget}
+        groups={groups}
+        lessons={lessons}
         revision={revision}
         onChanged={onChanged}
         onClose={(deleted) => {
@@ -429,5 +437,5 @@ export default function DisciplineCard({
 }
 
 function LessonEditSlot({ children }: { children: ReactNode }) {
-  return <div className="my-2">{children}</div>;
+  return <li className="my-2 list-none">{children}</li>;
 }

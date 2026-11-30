@@ -317,6 +317,7 @@ function ReplaceButton({ file, title, revision, busy, onBusyChange, onReplaced, 
   return (
     <>
       <label
+        aria-disabled={busy || undefined}
         className={`inline-flex min-h-6 shrink-0 items-center rounded text-xs font-semibold text-err-fg underline ${
           replace.isPending || busy ? "pointer-events-none opacity-60" : "cursor-pointer"
         } focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
@@ -328,11 +329,12 @@ function ReplaceButton({ file, title, revision, busy, onBusyChange, onReplaced, 
           accept={ACCEPT}
           aria-label={`Замінити файл: ${title}`}
           className="sr-only"
-          disabled={replace.isPending || busy}
           aria-describedby={waiting ? waitingId : undefined}
           onChange={(e) => {
             const chosen = e.target.files?.[0];
-            if (chosen) replace.mutate(chosen);
+            // Без `disabled`: фокус лишається на полі (WCAG 2.4.3); вибір під час іншої мутації відкидається.
+            e.target.value = "";
+            if (chosen && !busy) replace.mutate(chosen);
           }}
         />
       </label>

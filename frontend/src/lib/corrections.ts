@@ -39,11 +39,12 @@ export function weeksToInput(weeks: readonly number[]): string {
   return parts.join(",");
 }
 
+/** Значення форми редагування: `null`/порожній рядок — студент нічого не ввів (невідоме не заповнюється припущеннями). */
 export interface LessonFormValues {
-  day: number;
+  day: number | null;
   startTime: string;
   endTime: string;
-  weeks: number[];
+  weeks: number[] | null;
   groupIds: string[];
 }
 
@@ -52,10 +53,10 @@ const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.l
 /** PATCH із лише змінених полів: незмінене не надсилається, щоб не скидати підтвердження груп без потреби. */
 export function lessonPatch(lesson: LessonDTO, next: LessonFormValues): LessonPatchIn {
   const patch: LessonPatchIn = {};
-  if (next.day !== lesson.day) patch.day = next.day;
-  if (next.startTime !== lesson.startTime) patch.startTime = next.startTime;
-  if (next.endTime !== lesson.endTime) patch.endTime = next.endTime;
-  if (!sameSet(next.weeks.map(String), (lesson.weeks ?? []).map(String))) patch.weeks = next.weeks;
+  if (next.day !== null && next.day !== lesson.day) patch.day = next.day;
+  if (next.startTime !== "" && next.startTime !== lesson.startTime) patch.startTime = next.startTime;
+  if (next.endTime !== "" && next.endTime !== lesson.endTime) patch.endTime = next.endTime;
+  if (next.weeks !== null && !sameSet(next.weeks.map(String), (lesson.weeks ?? []).map(String))) patch.weeks = next.weeks;
   if (lesson.type === "PRACTICE" && !sameSet(next.groupIds, lesson.groupIds)) patch.groupIds = next.groupIds;
   return patch;
 }
