@@ -32,5 +32,6 @@ export function downloadHtml(html: string, fileName: string): void {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  // Завантаження стартує асинхронно: звільняємо URL із затримкою, щоб не обірвати його в частини браузерів.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

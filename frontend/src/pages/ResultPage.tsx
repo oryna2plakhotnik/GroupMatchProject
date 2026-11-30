@@ -2,7 +2,8 @@ import { Link, Navigate } from "react-router-dom";
 import ErrorNote from "../components/ErrorNote";
 import ResultView from "../components/result/ResultView";
 import AnalysisWaiting from "../components/result/AnalysisWaiting";
-import { resultValidity } from "../lib/analysisView";
+import { exportAvailability, resultValidity } from "../lib/analysisView";
+import { exportBlockedMessage } from "../report/reportFlow";
 import { chooseScope } from "../lib/runAnalysis";
 import { useAnalysis } from "../lib/useAnalysis";
 import { useInput } from "../lib/useInput";
@@ -29,6 +30,7 @@ export default function ResultPage() {
   // Немає чинного результату для поточних даних: повертаємо на перевірку, де аналіз запускають явно.
   if (!current || validity === "NONE" || validity === "STALE" || validity === "NOT_CALCULATED") return <Navigate to="/check" replace />;
 
+  const exportState = exportAvailability(current, revision);
   const rerun = () => runner.run(chooseScope(input.data.data.readiness), revision);
   // Один `GET /analysis` за раз: поки запит триває, кнопка неактивна (`busy`).
   const checkState = () => {
@@ -70,12 +72,17 @@ export default function ResultPage() {
           <Icon name="arrow-left" />
           Повернутися до перевірки даних
         </Link>
-        {/* Звіт доступний лише для завершеного аналізу чинної редакції; причину недоступності показує /report. */}
-        <Link to="/report" className={buttonClass({ variant: "primary" })}>
-          Перейти до збереження звіту
-          <Icon name="arrow-right" />
-        </Link>
+        {/* Звіт доступний лише для завершеного аналізу чинної редакції (api.md §14). */}
+        {exportState.available ? (
+          <Link to="/report" className={buttonClass({ variant: "primary" })}>
+            Перейти до збереження звіту
+            <Icon name="arrow-right" />
+          </Link>
+        ) : (
+          <Button disabled>Перейти до збереження звіту</Button>
+        )}
       </div>
+      {!exportState.available && <p className="text-small text-muted">{exportBlockedMessage(exportState.reason)}</p>}
     </div>
   );
 }

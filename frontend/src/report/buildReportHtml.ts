@@ -11,8 +11,6 @@ export interface ReportOptions {
   generatedAt: Date;
 }
 
-const escapeText = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
 /**
  * Самодостатній HTML звіту з одного `AnalysisDTO` (`api.md` §14). Оболонка — рядок, вміст — `renderToStaticMarkup`
  * (React екранує текст). Викликати лише для результату, що пройшов `exportAvailability`.
@@ -26,7 +24,7 @@ export function buildReportHtml(analysis: AnalysisDTO, { week, generatedAt }: Re
     `<!doctype html><html lang="uk"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">` +
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">` +
-    `<title>${escapeText(`Звіт GroupMatch — ${semester} семестр`)}</title>` +
+    renderToStaticMarkup(createElement("title", null, `Звіт GroupMatch — ${semester} семестр`)) +
     `<style>${REPORT_CSS}</style></head><body>${body}</body></html>`
   );
 }

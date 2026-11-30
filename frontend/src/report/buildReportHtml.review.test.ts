@@ -1,0 +1,23 @@
+import { describe, expect, it } from "vitest";
+import { compatible } from "../dev/fixtures/analysis";
+import { buildReportHtml } from "./buildReportHtml";
+
+// Додано за рев'ю PR #189 (наявні тести не змінюються).
+const at = new Date(2026, 10, 30, 12, 0);
+
+describe("рев'ю PR #189", () => {
+  it("некоректний calculatedAt не друкується як Invalid Date", () => {
+    const html = buildReportHtml({ ...compatible, calculatedAt: "не-дата" }, { generatedAt: at });
+    expect(html).not.toContain("Invalid Date");
+    expect(html).not.toContain("Аналіз завершено");
+  });
+
+  it("тиждень поза межами обмежується періодом, а не дає порожній заголовок", () => {
+    expect(buildReportHtml(compatible, { week: 99, generatedAt: at })).toContain("Тиждень 14 з 14");
+    expect(buildReportHtml(compatible, { week: 0, generatedAt: at })).toContain("Тиждень 1 з 14");
+  });
+
+  it("заголовок сторінки має семестр і не потрапляє у розмітку сирим", () => {
+    expect(buildReportHtml(compatible, { generatedAt: at })).toMatch(/<title>Звіт GroupMatch — Осінній семестр<\/title>/);
+  });
+});

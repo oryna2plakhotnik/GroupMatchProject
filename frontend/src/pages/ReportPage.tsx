@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import ErrorNote from "../components/ErrorNote";
 import { exportAvailability, resultValidity } from "../lib/analysisView";
+import { clampWeek } from "../lib/calendarLayout";
 import { useAnalysis } from "../lib/useAnalysis";
 import { useInput } from "../lib/useInput";
 import { downloadHtml, exportBlockedMessage, isSameResult, REPORT_CHANGED_MESSAGE, reportFileName } from "../report/reportFlow";
@@ -34,7 +35,9 @@ export default function ReportPage() {
 
   const availability = exportAvailability(current, revision);
   const stateWeek = (location.state as { week?: number } | null)?.week;
-  const week = Number.isInteger(stateWeek) && (stateWeek as number) >= 1 ? (stateWeek as number) : 1;
+  const weekCount = current.details?.period.effectiveWeekCount ?? 1;
+  // Той самий тиждень, що потрапить у файл (звіт обмежує його теж).
+  const week = clampWeek(typeof stateWeek === "number" ? stateWeek : 1, weekCount);
 
   const save = async () => {
     setBusy(true);

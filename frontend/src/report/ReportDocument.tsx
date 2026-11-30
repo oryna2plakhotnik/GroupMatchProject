@@ -12,6 +12,7 @@ import {
   type LabelContext,
 } from "../lib/analysisLabels";
 import { disciplineName, formatChange, formatCondition, groupName, overallStatus, type CalendarSource } from "../lib/analysisView";
+import { clampWeek } from "../lib/calendarLayout";
 import { overlapsForLesson } from "../lib/calendarView";
 import { DAY_LABELS, GROUP_STATUS_LABELS, LESSON_TYPE_LABELS, SEMESTER_NAMES } from "../lib/labels";
 import { MANUAL_VIEW, manuallyEditedView } from "../lib/status";
@@ -28,6 +29,13 @@ interface Props {
 
 const formatDateTime = (d: Date) => d.toLocaleString("uk-UA", { dateStyle: "long", timeStyle: "short" });
 
+/** Час завершення аналізу; некоректна мітка не друкується як «Invalid Date». */
+const calculatedAtLabel = (value: string | null): string | null => {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : formatDateTime(d);
+};
+
 const Chip = ({ tone, children }: { tone?: "ok" | "warn" | "man"; children: ReactNode }) => (
   <span className={tone ? `chip ${tone}` : "chip"}>{children}</span>
 );
@@ -43,7 +51,7 @@ export default function ReportDocument({ analysis, week, generatedAt }: Props) {
   const partial = analysis.coverage === "PARTIAL";
   const semester = SEMESTER_NAMES[period.semester] ?? period.semester;
   const weekCount = Math.max(1, period.effectiveWeekCount);
-  const shownWeek = Math.min(Math.max(1, week), weekCount);
+  const shownWeek = clampWeek(week, weekCount);
   const modeOf = (disciplineId: string): LabelContext["mode"] =>
     details.disciplineAnalysis.find((d) => d.disciplineId === disciplineId)?.classificationMode ?? "GLOBAL";
   const ctxFor = (disciplineId: string): LabelContext => ({ mode: modeOf(disciplineId), coverage: analysis.coverage });
@@ -161,7 +169,7 @@ export default function ReportDocument({ analysis, week, generatedAt }: Props) {
       <h1>Звіт GroupMatch</h1>
       <p>
         {semester} семестр · {period.effectiveWeekCount} тижнів · Сформовано: {formatDateTime(generatedAt)}
-        {analysis.calculatedAt && <> · Аналіз завершено: {formatDateTime(new Date(analysis.calculatedAt))}</>}
+        {calculatedAtLabel(analysis.calculatedAt) && <> · Аналіз завершено: {calculatedAtLabel(analysis.calculatedAt)}</>}
       </p>
 
       <h2>Межі висновків</h2>
