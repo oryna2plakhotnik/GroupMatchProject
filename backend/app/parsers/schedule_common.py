@@ -21,6 +21,7 @@ MAX_WEEK = 30
 
 DAY_PREFIXES = (("пон", 1), ("вів", 2), ("сер", 3), ("чет", 4), ("пят", 5), ("суб", 6), ("нед", 7))
 _APOSTROPHES = "'’ʼ`"
+_APOSTROPHE_GAP_RE = re.compile(rf"\s*[{_APOSTROPHES}]\s*")  # апостроф із пробілами навколо: «П `ятниця»
 # Тире, які Word і веб підставляють замість дефіса: U+2010 і U+2011 (нерозривний дефіс), цифрове U+2012, en/em U+2013,
 # U+2014, горизонтальна лінія U+2015, мінус U+2212, мале U+FE63 і повноширинне U+FF0D. Нерозпізнане тире — втрата даних.
 _DASHES = "-\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe63\uff0d"
@@ -181,7 +182,9 @@ def detect_period(lines: Iterable[str]) -> dict[str, int | str | None]:
 def parse_day(text: str | None) -> int | None:
     if text is None:
         return None
-    norm = "".join(ch for ch in text.lower() if ch not in _APOSTROPHES).strip()
+    norm = _APOSTROPHE_GAP_RE.sub("", text.lower()).strip()
+    if norm.startswith("c"):  # латинська «c» на початку слова — двійник кириличної «с» (Середа, Субота)
+        norm = "с" + norm[1:]
     for prefix, day in DAY_PREFIXES:
         if norm.startswith(prefix):
             return day
@@ -207,9 +210,16 @@ def parse_weeks(text: str | None) -> list[int] | None:
     """Діапазони `a-b` і числа через кому в межах 1..30; рядки клітинки об'єднуються комою. Нерозпізнане → None."""
     if text is None:
         return None
-    parts = [part.strip() for line in text.splitlines() if line.strip() for part in line.split(",")]
-    if not parts:
+    lines = [line for line in text.splitlines() if line.strip()]
+    if not lines:
         return None
+    parts: list[str] = []
+    for index, line in enumerate(lines):
+        pieces = [piece.strip() for piece in line.split(",")]
+        # Кома наприкінці рядка перед розривом — продовження списку в наступному рядку; інша порожня частина — помилка.
+        if index < len(lines) - 1 and len(pieces) > 1 and not pieces[-1]:
+            pieces.pop()
+        parts.extend(pieces)
     weeks: set[int] = set()
     for part in parts:
         range_match = _WEEKS_RANGE_RE.match(part)
