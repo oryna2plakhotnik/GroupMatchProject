@@ -27,13 +27,11 @@ interface Props {
   generatedAt: Date;
 }
 
-const formatDateTime = (d: Date) => d.toLocaleString("uk-UA", { dateStyle: "long", timeStyle: "short" });
-
-/** Час завершення аналізу; некоректна мітка не друкується як «Invalid Date». */
-const calculatedAtLabel = (value: string | null): string | null => {
-  if (!value) return null;
+/** Дата й час; недійсна дата не друкується як «Invalid Date». */
+const dateLabel = (value: Date | string | null): string | null => {
+  if (value === null) return null;
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? null : formatDateTime(d);
+  return Number.isNaN(d.getTime()) ? null : d.toLocaleString("uk-UA", { dateStyle: "long", timeStyle: "short" });
 };
 
 const Chip = ({ tone, children }: { tone?: "ok" | "warn" | "man"; children: ReactNode }) => (
@@ -168,8 +166,9 @@ export default function ReportDocument({ analysis, week, generatedAt }: Props) {
     <main>
       <h1>Звіт GroupMatch</h1>
       <p>
-        {semester} семестр · {period.effectiveWeekCount} тижнів · Сформовано: {formatDateTime(generatedAt)}
-        {calculatedAtLabel(analysis.calculatedAt) && <> · Аналіз завершено: {calculatedAtLabel(analysis.calculatedAt)}</>}
+        {semester} семестр · {period.effectiveWeekCount} тижнів
+        {dateLabel(generatedAt) && <> · Сформовано: {dateLabel(generatedAt)}</>}
+        {dateLabel(analysis.calculatedAt) && <> · Аналіз завершено: {dateLabel(analysis.calculatedAt)}</>}
       </p>
 
       <h2>Межі висновків</h2>

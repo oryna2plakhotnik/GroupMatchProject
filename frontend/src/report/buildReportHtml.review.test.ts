@@ -20,4 +20,10 @@ describe("рев'ю PR #189", () => {
   it("заголовок сторінки має семестр і не потрапляє у розмітку сирим", () => {
     expect(buildReportHtml(compatible, { generatedAt: at })).toMatch(/<title>Звіт GroupMatch — Осінній семестр<\/title>/);
   });
+
+  it("недійсний generatedAt не друкується як Invalid Date", () => {
+    const html = buildReportHtml(compatible, { generatedAt: new Date("не-дата") });
+    expect(html).not.toContain("Invalid Date");
+    expect(html).not.toContain("Сформовано");
+  });
 });
