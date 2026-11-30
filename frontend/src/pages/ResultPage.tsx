@@ -2,7 +2,8 @@ import { Link, Navigate } from "react-router-dom";
 import ErrorNote from "../components/ErrorNote";
 import ResultView from "../components/result/ResultView";
 import AnalysisWaiting from "../components/result/AnalysisWaiting";
-import { resultValidity } from "../lib/analysisView";
+import { exportAvailability, resultValidity } from "../lib/analysisView";
+import { exportBlockedMessage } from "../report/reportFlow";
 import { chooseScope } from "../lib/runAnalysis";
 import { useAnalysis } from "../lib/useAnalysis";
 import { useInput } from "../lib/useInput";
@@ -29,6 +30,7 @@ export default function ResultPage() {
   // Немає чинного результату для поточних даних: повертаємо на перевірку, де аналіз запускають явно.
   if (!current || validity === "NONE" || validity === "STALE" || validity === "NOT_CALCULATED") return <Navigate to="/check" replace />;
 
+  const exportState = exportAvailability(current, revision);
   const rerun = () => runner.run(chooseScope(input.data.data.readiness), revision);
   // Один `GET /analysis` за раз: поки запит триває, кнопка неактивна (`busy`).
   const checkState = () => {
@@ -65,10 +67,23 @@ export default function ResultPage() {
         </>
       )}
 
-      <Link to="/check" className={buttonClass({ variant: "secondary" })}>
-        <Icon name="arrow-left" />
-        Повернутися до перевірки даних
-      </Link>
+      <div className="flex flex-wrap gap-3">
+        <Link to="/check" className={buttonClass({ variant: "secondary" })}>
+          <Icon name="arrow-left" />
+          Повернутися до перевірки даних
+        </Link>
+        {/* Звіт доступний лише для завершеного аналізу чинної редакції (api.md §14).
+            TODO: коли AllLessonsCalendar підключать до /result, передати обраний тиждень: `state={{ week }}` (/report його читає; без стану — тиждень 1, epics/06 §6.6). */}
+        {exportState.available ? (
+          <Link to="/report" className={buttonClass({ variant: "primary" })}>
+            Перейти до збереження звіту
+            <Icon name="arrow-right" />
+          </Link>
+        ) : (
+          <Button disabled>Перейти до збереження звіту</Button>
+        )}
+      </div>
+      {!exportState.available && <p className="text-small text-muted">{exportBlockedMessage(exportState.reason)}</p>}
     </div>
   );
 }

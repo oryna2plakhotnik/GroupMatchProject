@@ -6,3 +6,4 @@ export { catalog as partialCatalog, partial } from "./partial";
 export { catalog as nonOverlappingWeeksCatalog, nonOverlappingWeeks } from "./nonOverlappingWeeks";
 export { failedInternal, failedInterrupted, notCalculated, running, timedOut, timedOutSetFound, timedOutSetFoundPartial } from "./states";
 export { partialNoSolution } from "./partialNoSolution";
+export { catalog as escapingCatalog, escaping, EVIL } from "./escaping";
