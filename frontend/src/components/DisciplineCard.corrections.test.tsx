@@ -95,3 +95,30 @@ describe("DisciplineCard: «Змінено вручну»", () => {
     expect(render(group(), lessons)).not.toContain("Змінено вручну");
   });
 });
+
+describe("DisciplineCard: практичне, спільне для кількох груп", () => {
+  it("id кнопок «Змінити» унікальні: заняття під двома групами не дублює ідентифікатори", () => {
+    const shared = { ...lesson("p1", "PRACTICE"), groupIds: ["g1", "g2"] } as LessonDTO;
+    const g1 = { ...group(), lessonIds: ["p1"] } as GroupDTO;
+    const g2 = { ...group(), id: "g2", name: "2", lessonIds: ["p1"] } as GroupDTO;
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <DisciplineCard
+          discipline={discipline}
+          groups={[g1, g2]}
+          lessons={[shared]}
+          candidates={[]}
+          courses={[]}
+          files={[]}
+          unresolved={[]}
+          revision={1}
+          weekLimit={14}
+          onChanged={() => {}}
+        />
+      </QueryClientProvider>,
+    );
+    const ids = [...html.matchAll(/id="(edit-lesson-[^"]+)"/g)].map((m) => m[1]);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+  });
+});
