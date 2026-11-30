@@ -65,10 +65,17 @@ export default function ResultPage() {
         </>
       )}
 
-      <Link to="/check" className={buttonClass({ variant: "secondary" })}>
-        <Icon name="arrow-left" />
-        Повернутися до перевірки даних
-      </Link>
+      <div className="flex flex-wrap gap-3">
+        <Link to="/check" className={buttonClass({ variant: "secondary" })}>
+          <Icon name="arrow-left" />
+          Повернутися до перевірки даних
+        </Link>
+        {/* Звіт доступний лише для завершеного аналізу чинної редакції; причину недоступності показує /report. */}
+        <Link to="/report" className={buttonClass({ variant: "primary" })}>
+          Перейти до збереження звіту
+          <Icon name="arrow-right" />
+        </Link>
+      </div>
     </div>
   );
 }

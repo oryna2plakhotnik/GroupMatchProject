@@ -19,7 +19,7 @@ import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
 import Stepper from "../ui/Stepper";
 
-const NOT_IMPLEMENTED = ["Загальний календар усіх занять", "Збереження HTML-звіту"];
+const NOT_IMPLEMENTED = ["Загальний календар усіх занять"];
 
 type Filter = "attention" | "all";
 
