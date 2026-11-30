@@ -307,12 +307,13 @@ def test_discipline_with_only_a_lessonless_group_is_unaccounted():
     example, result = EMPTY_GROUP_ONLY, run(EMPTY_GROUP_ONLY)
     assert_no_solution(result, "PARTIAL")
     assert result.scope.unaccounted_discipline_ids == [example.d("Ж")]
-    assert example.d("Ж") not in {d for d in result.scope.included_discipline_ids}
+    assert example.d("Ж") not in result.scope.included_discipline_ids
     analysis = discipline(result, example, "Ж")
     assert (analysis.classification_mode, analysis.category, analysis.qualification) == ("NONE", None, "UNVERIFIED")
     assert analysis.found_group_count == 1 and analysis.admissible_group_count is None
     assert group(result, example, "Ж1").compatibility == "UNCHECKED"
-    assert any(i.discipline_id == example.d("Ж") and i.reason == "UNACCOUNTED" for i in result.reference_selection)
+    items = [i for i in result.reference_selection if i.discipline_id == example.d("Ж")]
+    assert [(i.group_id, i.reason) for i in items] == [(None, "UNACCOUNTED")]
 
 
 @pytest.mark.parametrize("example", [EMPTY_GROUP_ALONGSIDE_COMPLETE, EMPTY_GROUP_ONLY], ids=lambda e: e.name)
