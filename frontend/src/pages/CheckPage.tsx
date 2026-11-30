@@ -1,3 +1,4 @@
+import AddDisciplineForm from "../components/AddDisciplineForm";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
@@ -201,6 +202,8 @@ export default function CheckPage() {
               </ul>
             </section>
           )}
+
+          <AddDisciplineForm revision={revision} onChanged={refresh} />
         </div>
 
         {/* Закріплена колонка не вище вікна: довгий вміст прокручується всередині, а не зникає за краєм екрана. */}

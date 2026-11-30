@@ -11,14 +11,28 @@ from app.db.models import SessionRow
 from app.schemas.common import Meta, MutationDTO
 from app.schemas.confirmation import DisciplinePatchIn
 from app.schemas.errors import ErrorDetail
-from app.schemas.manual import GroupCreatedDTO, GroupCreateIn, LessonCreatedDTO, LessonCreateIn
-from app.schemas.workspace import DisciplineSemesterEdit, DisciplineTypeEdit, ManualGroup, ManualLesson
+from app.schemas.manual import (
+    DisciplineCreatedDTO,
+    DisciplineCreateIn,
+    GroupCreatedDTO,
+    GroupCreateIn,
+    LessonCreatedDTO,
+    LessonCreateIn,
+)
+from app.schemas.workspace import (
+    DisciplineSemesterEdit,
+    DisciplineTypeEdit,
+    ManualDiscipline,
+    ManualGroup,
+    ManualLesson,
+)
 from app.services.access import Mutation, run_mutation
 from app.services.errors import ApiError, detail, not_found, validation_failed
 from app.services.input import LoadedInput, load_input, save_changes
 from app.services.mutations import discipline_or_404, mutation_dto
 
 MAX_GROUP_NAME = 100
+MAX_DISCIPLINE_NAME = 200
 
 
 def normalize_group_name(name: str) -> str:
@@ -38,6 +52,40 @@ def validated_group_name(
     if any(g.name.casefold() == key and g.id != exclude_group_id for g in loaded.effective.groups_of(discipline_id)):
         raise ApiError(409, "GROUP_NAME_CONFLICT", "Група з такою назвою вже є в дисципліні.")
     return name
+
+
+def validated_discipline_name(loaded: LoadedInput, raw_name: str) -> str:
+    """Нормалізована назва дисципліни або 422 (api.md §6 POST /disciplines; рішення Т1 від 22.11)."""
+    name = normalize_group_name(raw_name)
+    if not name:
+        raise validation_failed([detail("/name", "REQUIRED", "Вкажіть назву дисципліни.")])
+    if len(name) > MAX_DISCIPLINE_NAME:
+        raise validation_failed([detail("/name", "OUT_OF_RANGE", "Назва дисципліни — до 200 символів.")])
+    key = name.casefold()
+    # Дубль шукається лише в ефективному наборі обраного семестру (відомий наслідок MVP, api.md §6).
+    if any(d.name.casefold() == key for d in loaded.effective.disciplines):
+        raise validation_failed([detail("/name", "INCONSISTENT_VALUE", "Дисципліна з такою назвою вже є в переліку.")])
+    return name
+
+
+def add_discipline(
+    db: Session, raw_session_id: str | None, raw_if_match: str | None, body: DisciplineCreateIn
+) -> tuple[DisciplineCreatedDTO, Meta]:
+    """Ручне відновлення пропущеного пункту ІНП: змінює склад переліку, тому скидає `planListConfirmed`."""
+
+    def action(row: SessionRow) -> Mutation:
+        loaded = load_input(db, row)
+        name = validated_discipline_name(loaded, body.name)
+        discipline = ManualDiscipline(
+            id=str(uuid.uuid4()), name=name, type=body.type, semester=row.semester, confirmed_present_in_inp=True
+        )
+        loaded.changes.manual_disciplines.append(discipline)
+        loaded.changes.plan_list_confirmed = False
+        save_changes(loaded)
+        return Mutation(value=discipline.id, changed=True, affected_ids=[discipline.id])
+
+    result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
+    return DisciplineCreatedDTO(discipline_id=str(result.value), mutation=mutation_dto(result)), response_meta
 
 
 def add_group(
@@ -166,6 +214,15 @@ def patch_discipline(
             changes.discipline_type_edits.append(DisciplineTypeEdit(discipline_id=discipline.id, type=body.type))
             changed = True
         if "semester" in body.model_fields_set and body.semester != discipline.semester:
+            if discipline.added_manually:
+                # Ручна дисципліна лише відновлює пункт ІНП цього семестру: інший семестр не дозволено (api.md §6).
+                raise validation_failed(
+                    [
+                        detail(
+                            "/semester", "INCONSISTENT_VALUE", "Семестр ручної дисципліни збігається з семестром сесії."
+                        )
+                    ]
+                )
             changes.discipline_semester_edits = [
                 e for e in changes.discipline_semester_edits if e.discipline_id != discipline.id
             ]

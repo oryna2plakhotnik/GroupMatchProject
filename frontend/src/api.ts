@@ -174,6 +174,13 @@ export const api = {
       body: patch,
       revision,
     }),
+  /** Відновлення пропущеного пункту ІНП (api.md §6): семестр бере сервер; підтвердження — завжди `true`. */
+  addDiscipline: (name: string, type: DisciplineDTO["type"], revision: number) =>
+    request<Envelope<Schemas["DisciplineCreatedDTO"]>>("/disciplines", {
+      method: "POST",
+      body: { name, type, confirmedPresentInInp: true },
+      revision,
+    }),
   /** Підтвердження переліку дисциплін; `periodConfirmations` у Епіку 2 лише `[]` (епік 2 §6.3). */
   confirmPlanList: (revision: number) =>
     request<Envelope<InputConfirmedDTO>>("/input/confirm", {

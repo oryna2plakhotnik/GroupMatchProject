@@ -5,10 +5,35 @@ from app.api.common import ERROR_RESPONSES, IfMatchHeader, SessionHeader, envelo
 from app.db.session import get_db
 from app.schemas.common import Envelope, MutationDTO
 from app.schemas.confirmation import AttendanceIn, DisciplinePatchIn
-from app.schemas.manual import GroupCreatedDTO, GroupCreateIn, LessonCreatedDTO, LessonCreateIn, MappingIn
+from app.schemas.manual import (
+    DisciplineCreatedDTO,
+    DisciplineCreateIn,
+    GroupCreatedDTO,
+    GroupCreateIn,
+    LessonCreatedDTO,
+    LessonCreateIn,
+    MappingIn,
+)
 from app.services import confirmation, manual, mapping
 
 router = APIRouter(responses=ERROR_RESPONSES)
+
+
+@router.post(
+    "/disciplines",
+    status_code=201,
+    response_model=Envelope[DisciplineCreatedDTO],
+    summary="Ручне додавання пропущеної дисципліни ІНП",
+)
+def add_discipline(
+    body: DisciplineCreateIn,
+    response: Response,
+    x_session_id: SessionHeader = None,
+    if_match: IfMatchHeader = None,
+    db: Session = Depends(get_db),
+):
+    data, meta = manual.add_discipline(db, x_session_id, if_match, body)
+    return envelope(response, data, meta)
 
 
 @router.post(
