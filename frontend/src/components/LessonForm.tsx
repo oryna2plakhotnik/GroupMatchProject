@@ -1,11 +1,15 @@
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
-import { api, type GroupDTO, type LessonCreateIn } from "../api";
+import { api, type GroupDTO, type LessonCreateIn, type LessonDTO, type LessonPatchIn } from "../api";
+import { lessonPatch, missingGroupIds, weeksToInput } from "../lib/corrections";
 import { enterAction } from "../lib/formNav";
 import { DAY_LABELS } from "../lib/labels";
 import { existingGroupIds } from "../lib/lessonGroups";
 import { LESSON_START_PRESETS, nextEndState } from "../lib/lessonTime";
+import { useBusy } from "../lib/useBusy";
+import { useInvalidateAnalysis } from "../lib/useInvalidateAnalysis";
 import { parseWeeks } from "../lib/weeks";
+import Alert from "../ui/Alert";
 import Button from "../ui/Button";
 import Dropdown from "../ui/Dropdown";
 import { Field, Input, Option } from "../ui/Field";
@@ -20,6 +24,10 @@ interface Props {
   weekLimit: number;
   /** Оновлення даних сесії; якщо повертає проміс, форма чекає на його завершення. */
   onChanged: () => void | Promise<unknown>;
+  /** Якщо задано, форма змінює це заняття (8.3), а не додає нове. */
+  lesson?: LessonDTO;
+  /** Форму редагування закрито: після збереження чи «Скасувати». */
+  onDone?: () => void;
 }
 
 const DAY_OPTIONS = DAY_LABELS.slice(1).map((label, i) => ({ value: String(i + 1), label }));
@@ -28,15 +36,16 @@ const DAY_OPTIONS = DAY_LABELS.slice(1).map((label, i) => ({ value: String(i + 1
  * Ручне додавання практичного або спільної лекції (US-09.2). Правила перевіряє backend.
  * Групу для практичного можна додати тут же, у рядку «Групи»: нова група з'являється відміченою.
  */
-export default function LessonForm({ disciplineId, groups, revision, weekLimit, onChanged }: Props) {
+export default function LessonForm({ disciplineId, groups, revision, weekLimit, onChanged, lesson, onDone }: Props) {
+  const editing = lesson !== undefined;
   const uid = useId();
-  const [type, setType] = useState<LessonCreateIn["type"]>("PRACTICE");
-  const [groupIds, setGroupIds] = useState<string[]>([]);
-  const [day, setDay] = useState(1);
-  const [startTime, setStartTime] = useState("08:30");
-  const [endTime, setEndTime] = useState("09:50");
-  const [endTouched, setEndTouched] = useState(false);
-  const [weeksText, setWeeksText] = useState(`1-${weekLimit}`);
+  const [type, setType] = useState<LessonCreateIn["type"]>(lesson?.type ?? "PRACTICE");
+  const [groupIds, setGroupIds] = useState<string[]>(lesson?.groupIds ?? []);
+  const [day, setDay] = useState(lesson?.day ?? 1);
+  const [startTime, setStartTime] = useState(lesson?.startTime ?? "08:30");
+  const [endTime, setEndTime] = useState(lesson?.endTime ?? "09:50");
+  const [endTouched, setEndTouched] = useState(editing);
+  const [weeksText, setWeeksText] = useState(lesson?.weeks?.length ? weeksToInput(lesson.weeks) : `1-${weekLimit}`);
   const [room, setRoom] = useState("");
   const [teacher, setTeacher] = useState("");
   const [weeksError, setWeeksError] = useState<string | null>(null);
@@ -45,14 +54,13 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
   const nameInput = useRef<HTMLInputElement>(null);
   const addGroupLink = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
-  // Окремий від `addGroup.isPending` стан: `reset()` (Esc, «Скасувати», зміна типу) обнуляє `isPending`,
-  // хоча запит ще виконується, а дані не оновлено. Доки `syncing`, заняття не надсилається зі старою ревізією.
-  const [syncing, setSyncing] = useState(false);
+  // Будь-яка мутація, зокрема додавання групи після `reset()` (Esc, «Скасувати», зміна типу), що обнуляє `isPending`,
+  // хоча запит ще виконується, а дані не оновлено. Доки busy, заняття не надсилається зі старою ревізією.
+  const syncing = useBusy();
+  const invalidateAnalysis = useInvalidateAnalysis();
 
   const addGroup = useMutation({
     mutationFn: (name: string) => api.addGroup(disciplineId, name, revision),
-    onMutate: () => setSyncing(true),
-    onSettled: () => setSyncing(false),
     // Мутація лишається в стані очікування, доки дані не оновлено: заняття не надсилається зі старою ревізією.
     onSuccess: async ({ data }) => {
       setGroupIds((ids) => [...ids, data.groupId]);
@@ -90,12 +98,26 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
 
   const mutation = useMutation({
     mutationFn: (lesson: LessonCreateIn) => api.addLesson(disciplineId, lesson, revision),
-    onSuccess: () => {
+    // Мутація лишається в очікуванні, доки дані не оновлено: наступний запит не піде зі старою ревізією.
+    onSuccess: async () => {
       setGroupIds([]);
-      onChanged();
+      await onChanged();
     },
     onError: onChanged,
   });
+
+  const edit = useMutation({
+    mutationFn: (patch: LessonPatchIn) => api.patchLesson(lesson?.id ?? "", patch, revision),
+    onSuccess: async () => {
+      invalidateAnalysis();
+      await onChanged();
+      onDone?.();
+    },
+    onError: onChanged,
+  });
+
+  // Вибрану групу могли видалити: кажемо про це, а не пропускаємо мовчки.
+  const removedGroups = missingGroupIds(groupIds, groups);
 
   /** Початок змінено: кінець підставляється як +80 хв, доки студент не змінив його вручну. */
   function changeStart(value: string, fromPreset = false) {
@@ -132,6 +154,19 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
       return;
     }
     setWeeksError(null);
+    if (lesson) {
+      const patch = lessonPatch(lesson, {
+        day,
+        startTime,
+        endTime,
+        weeks,
+        groupIds: lesson.type === "PRACTICE" ? existingGroupIds(groupIds, groups) : [],
+      });
+      // Без змін запиту немає: ревізія й підтвердження груп не чіпаються.
+      if (Object.keys(patch).length === 0) onDone?.();
+      else edit.mutate(patch);
+      return;
+    }
     mutation.mutate({
       type,
       groupIds: type === "PRACTICE" ? existingGroupIds(groupIds, groups) : [],
@@ -146,8 +181,9 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
 
   return (
     <form onSubmit={submit} onKeyDown={onFormKeyDown} className="space-y-4 rounded-ctl border border-dashed border-line-strong bg-soft p-4 md:px-5">
-      <p className="text-[14px] font-semibold leading-5">Додати заняття вручну</p>
+      <p className="text-[14px] font-semibold leading-5">{editing ? "Змінити заняття" : "Додати заняття вручну"}</p>
 
+      {!editing && (
       <div className="flex flex-wrap gap-6" role="radiogroup" aria-label="Тип заняття">
         <Option type="radio" name={`${uid}-type`} checked={type === "PRACTICE"} onChange={() => changeType("PRACTICE")}>
           Практичне
@@ -156,6 +192,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
           Спільна лекція
         </Option>
       </div>
+      )}
 
       {type === "PRACTICE" ? (
         <fieldset>
@@ -195,7 +232,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
                   className="!h-8 !w-[130px] !px-2.5"
                   invalid={Boolean(addGroup.error)}
                 />
-                <Button size="sm" loading={addGroup.isPending} disabled={syncing} onClick={() => addGroup.mutate(groupName.trim())}>
+                <Button size="sm" loading={addGroup.isPending} busy={syncing} onClick={() => addGroup.mutate(groupName.trim())}>
                   Додати групу
                 </Button>
                 <Button variant="link" onClick={closeAddGroup} className="!text-muted">
@@ -212,6 +249,11 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
             )}
           </div>
           {addingGroup && <ErrorNote error={addGroup.error} />}
+          {removedGroups.length > 0 && (
+            <Alert tone="warn" title="Вибрану групу видалено">
+              Видалених груп у запит не буде включено: перевірте вибір груп.
+            </Alert>
+          )}
         </fieldset>
       ) : (
         <p className="text-small text-muted">Лекція обов’язкова для всіх груп дисципліни.</p>
@@ -262,6 +304,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
         </Field>
       </div>
 
+      {!editing && (
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Аудиторія" htmlFor={`${uid}-room`}>
           <Input id={`${uid}-room`} value={room} onChange={(e) => setRoom(e.target.value)} placeholder="необов’язково" />
@@ -270,11 +313,25 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
           <Input id={`${uid}-teacher`} value={teacher} onChange={(e) => setTeacher(e.target.value)} placeholder="необов’язково" />
         </Field>
       </div>
+      )}
 
-      <Button id={`${uid}-submit`} type="submit" loading={mutation.isPending} disabled={syncing} className="w-full md:w-auto">
-        Додати заняття
-      </Button>
-      <ErrorNote error={mutation.error} />
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <Button
+          id={`${uid}-submit`}
+          type="submit"
+          loading={mutation.isPending || edit.isPending}
+          busy={syncing}
+          className="w-full md:w-auto"
+        >
+          {editing ? "Зберегти зміни" : "Додати заняття"}
+        </Button>
+        {editing && (
+          <Button variant="link" onClick={() => onDone?.()} className="!text-muted">
+            Скасувати
+          </Button>
+        )}
+      </div>
+      <ErrorNote error={editing ? edit.error : mutation.error} />
     </form>
   );
 }

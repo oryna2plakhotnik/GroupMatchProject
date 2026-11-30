@@ -11,6 +11,7 @@ import {
 } from "../lib/scheduleFiles";
 import { uploadResultLines, type UploadResultLine } from "../lib/uploadResults";
 import { fileStatusView } from "../lib/status";
+import { useBusy } from "../lib/useBusy";
 import Alert from "../ui/Alert";
 import { buttonClass } from "../ui/Button";
 import Card from "../ui/Card";
@@ -72,7 +73,9 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
     onSettled: onChanged,
   });
 
-  const busy = upload.isPending || replacing;
+  // Будь-яка мутація сесії (не лише завантаження) блокує вибір файлів: запит не піде зі старою ревізією.
+  const globalBusy = useBusy();
+  const busy = globalBusy || replacing;
   useEffect(() => {
     if (!busy) setIgnored(false);
   }, [busy]);
@@ -109,8 +112,9 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
       </p>
 
       <label
+        aria-disabled={busy || undefined}
         className={`${buttonClass({ variant: "tonal", block: true })} h-11 ${
-          upload.isPending || replacing ? "pointer-events-none opacity-60" : "cursor-pointer"
+          busy ? "pointer-events-none opacity-60" : "cursor-pointer"
         } focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
       >
         {upload.isPending ? <Icon name="spinner" /> : <Icon name="upload" size={18} />}
@@ -127,7 +131,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
             // а ті самі файли можна вибрати знову. Ім'я поля — видимий текст кнопки (WCAG 2.5.3).
             e.target.value = "";
             if (chosen.length === 0) return;
-            if (upload.isPending || replacing) {
+            if (busy) {
               setIgnored(true);
               return;
             }
@@ -140,7 +144,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
       </label>
       <div role="status" id="schedule-upload-limit">
         {limitMessage && <Alert tone="warn">{limitMessage}</Alert>}
-        {ignored && (upload.isPending || replacing) ? (
+        {ignored && busy ? (
           <p className="text-small text-muted">
             Зачекайте, поки завершиться обробка: вибрані файли не додано, виберіть їх ще раз.
           </p>
@@ -169,7 +173,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
               name={names[file.id]}
               revision={revision}
               inpReady={inpReady}
-              busy={upload.isPending || replacing}
+              busy={busy}
               onBusyChange={setReplacing}
               onReplaced={onReplaced}
               onChanged={onChanged}
