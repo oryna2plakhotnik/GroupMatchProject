@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, type DisciplineDTO, type MappingCandidateDTO, type ScheduleCourseDTO } from "../api";
 import { candidateCourseNames, candidatesFor, mappingErrorMessage } from "../lib/mapping";
 import { matchKindView } from "../lib/status";
+import { useBusy } from "../lib/useBusy";
 import Alert from "../ui/Alert";
 import Button from "../ui/Button";
 import StatusChip from "../ui/StatusChip";
@@ -22,6 +23,7 @@ interface Props {
  * Кандидат лише пропонує відповідник: підтверджує студент, нічого автоматично. Правила перевіряє backend.
  */
 export default function MappingBlock({ discipline, candidates, courses, revision, onChanged }: Props) {
+  const busy = useBusy();
   const shown = candidatesFor(discipline.id, candidates);
   // Кнопка, яку натиснуто: щоб підпис «Підтверджуємо…» стояв лише біля неї.
   const [pendingKind, setPendingKind] = useState<string | null>(null);
@@ -75,7 +77,7 @@ export default function MappingBlock({ discipline, candidates, courses, revision
                 size="sm"
                 icon="check-circle"
                 loading={confirm.isPending && pendingKind === candidate.matchKind}
-                disabled={confirm.isPending}
+                busy={busy}
                 onClick={() => confirm.mutate(candidate)}
                 aria-label={`Підтвердити відповідник: ${[...new Set([discipline.name, ...names])].join(" — ")}`}
               >

@@ -11,6 +11,7 @@ export type DisciplineDTO = Schemas["DisciplineDTO"];
 export type GroupDTO = Schemas["GroupDTO"];
 export type LessonDTO = Schemas["LessonDTO"];
 export type LessonCreateIn = Schemas["LessonCreateIn"];
+export type LessonPatchIn = Schemas["LessonPatchIn"];
 export type ProvenanceDTO = Schemas["ProvenanceDTO"];
 export type ScheduleCourseDTO = Schemas["ScheduleCourseDTO"];
 export type MappingCandidateDTO = Schemas["MappingCandidateDTO"];
@@ -33,6 +34,7 @@ export type RegistrationHint = Schemas["RegistrationHint"];
 export type ResultWarning = Schemas["ResultWarning"];
 export type InputConfirmedDTO = Schemas["InputConfirmedDTO"];
 export type InputIssue = Schemas["InputIssue"];
+export type ReplacementImpactDTO = Schemas["ReplacementImpactDTO"];
 export type DisciplinePatchIn = Schemas["DisciplinePatchIn"];
 export type AnalysisScope = Schemas["AnalysisStartIn"]["scope"];
 export type AttendanceValue = Schemas["AttendanceIn"]["value"];
@@ -115,6 +117,9 @@ export const api = {
     }),
   getSession: () => request<Envelope<SessionStateDTO>>("/session"),
   getInput: () => request<Envelope<InputDTO>>("/input"),
+  /** Зміна лише кількості навчальних тижнів (api.md §2); семестр сесії не змінюється. */
+  patchSession: (weekCount: number, revision: number) =>
+    request<Envelope<Schemas["SessionPatchedDTO"]>>("/session", { method: "PATCH", body: { weekCount }, revision }),
   /** Поточний результат аналізу (api.md §7); `data = null`, якщо аналіз ще не запускали. */
   getAnalysis: () => request<Envelope<AnalysisDTO | null>>("/analysis"),
   /** Запуск аналізу (api.md §7): синхронно в межах запиту; редакція даних — в `If-Match`. */
@@ -139,13 +144,20 @@ export const api = {
     const response = await request<Envelope<Schemas["FilesUploadedDTO"]>>("/files", { method: "POST", form, revision });
     return { response, clientFileIds };
   },
-  replaceFile: (fileId: string, file: File, generation: number, revision: number) => {
+  /**
+   * Заміна файлу (api.md §5). Без `acceptLoss` сервер відповідає 409 `REPLACEMENT_CONFIRMATION_REQUIRED`, якщо заміна
+   * видалить залежні правки; `true` надсилається лише після явного підтвердження студента (без автоповтору).
+   */
+  replaceFile: (fileId: string, file: File, generation: number, revision: number, acceptLoss = false) => {
     const form = new FormData();
     form.append("file", file, NEUTRAL_FILENAME);
     form.append("expectedGeneration", String(generation));
-    form.append("acceptDependentChangesLoss", "false");
+    form.append("acceptDependentChangesLoss", acceptLoss ? "true" : "false");
     return request<Envelope<Schemas["FileReplacedDTO"]>>(`/files/${fileId}`, { method: "PUT", form, revision });
   },
+  /** Що втратиться після заміни файлу (api.md §6); нічого не змінює, `If-Match` не потрібен. */
+  getReplacementImpact: (fileId: string) =>
+    request<Envelope<ReplacementImpactDTO>>(`/files/${fileId}/replacement-impact`),
   /** Підтвердження зіставлення дисципліни з курсами розкладу (api.md §6): кандидат лише пропонує, студент підтверджує. */
   confirmMapping: (disciplineId: string, courseRecordIds: string[], revision: number) =>
     request<Envelope<Schemas["MutationDTO"]>>(`/disciplines/${disciplineId}/mapping`, {
@@ -179,6 +191,23 @@ export const api = {
     request<Envelope<Schemas["DisciplineCreatedDTO"]>>("/disciplines", {
       method: "POST",
       body: { name, type, confirmedPresentInInp: true },
+      revision,
+    }),
+  /** Перейменування групи (8.3). Інших полів групи `PATCH` не змінює. */
+  patchGroup: (groupId: string, name: string, revision: number) =>
+    request<Envelope<Schemas["MutationDTO"]>>(`/groups/${groupId}`, { method: "PATCH", body: { name }, revision }),
+  /** Видалення помилково розпізнаної групи; лише `reason=PARSING_ERROR` з підтвердженням (api.md, епік 8 §6.4). */
+  deleteGroup: (groupId: string, revision: number) =>
+    request<Envelope<Schemas["MutationDTO"]>>(`/groups/${groupId}?reason=PARSING_ERROR&confirm=true`, {
+      method: "DELETE",
+      revision,
+    }),
+  /** Виправлення заняття (8.3): надсилаються лише змінені поля. */
+  patchLesson: (lessonId: string, patch: LessonPatchIn, revision: number) =>
+    request<Envelope<Schemas["MutationDTO"]>>(`/lessons/${lessonId}`, { method: "PATCH", body: patch, revision }),
+  deleteLesson: (lessonId: string, revision: number) =>
+    request<Envelope<Schemas["MutationDTO"]>>(`/lessons/${lessonId}?reason=PARSING_ERROR&confirm=true`, {
+      method: "DELETE",
       revision,
     }),
   /** Підтвердження переліку дисциплін; `periodConfirmations` у Епіку 2 лише `[]` (епік 2 §6.3). */

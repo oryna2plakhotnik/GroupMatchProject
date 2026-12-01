@@ -100,3 +100,4 @@ export const PLACEMENT_REASON_LABELS: Record<PlacementReason, string> = {
 /** `PLACEABLE`-заняття без придатних тижнів: за `api.md` backend таких не віддає, тож це захисний текст. Причини нейтральні. */
 export const PLACEABLE_UNUSABLE_TEXT = (weekCount: number): string =>
   `Заняття позначено як придатне до розміщення, але день, час або тижні відсутні чи поза межами семестру (1–${weekCount}): у календарі не показується.`;
+

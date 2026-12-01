@@ -3,11 +3,13 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "./Layout";
 import AddDataPage from "./pages/AddDataPage";
 import CheckPage from "./pages/CheckPage";
+import ReportPage from "./pages/ReportPage";
 import ResultPage from "./pages/ResultPage";
 import StartPage from "./pages/StartPage";
 
 // Лише dev-збірка: у production `import.meta.env.DEV` — false, фікстури не потрапляють у бандл.
 const ResultPreviewPage = import.meta.env.DEV ? lazy(() => import("./dev/ResultPreviewPage")) : null;
+const ReportPreviewPage = import.meta.env.DEV ? lazy(() => import("./dev/ReportPreviewPage")) : null;
 
 export default function App() {
   return (
@@ -20,6 +22,7 @@ export default function App() {
         {/* Запуск і очікування аналізу — на /check; /analysis лишено як перенаправлення. Крок «Оцінка» — /result. */}
         <Route path="/analysis" element={<Navigate to="/check" replace />} />
         <Route path="/result" element={<ResultPage />} />
+        <Route path="/report" element={<ReportPage />} />
         {/* Раніше обидва кроки були однією сторінкою /plan. */}
         <Route path="/plan" element={<Navigate to="/check" replace />} />
         {ResultPreviewPage && (
@@ -28,6 +31,16 @@ export default function App() {
             element={
               <Suspense fallback={null}>
                 <ResultPreviewPage />
+              </Suspense>
+            }
+          />
+        )}
+        {ReportPreviewPage && (
+          <Route
+            path="/dev/report-preview"
+            element={
+              <Suspense fallback={null}>
+                <ReportPreviewPage />
               </Suspense>
             }
           />

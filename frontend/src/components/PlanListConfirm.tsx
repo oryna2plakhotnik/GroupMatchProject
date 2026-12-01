@@ -138,7 +138,7 @@ export default function PlanListConfirm({ data, revision, onChanged }: Props) {
       )}
 
       <div className="space-y-2 border-t border-line pt-3">
-        <Button icon="check-circle" loading={confirm.isPending} disabled={busy} onClick={() => confirm.mutate()}>
+        <Button icon="check-circle" loading={confirm.isPending} busy={busy} onClick={() => confirm.mutate()}>
           {CONFIRM_LABELS.planList}
         </Button>
         {grouped.periodUnconfirmed.length > 0 && (
