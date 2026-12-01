@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type FileDTO } from "../api";
 import { fileStatusView } from "../lib/status";
+import { canReplace } from "../lib/replacementImpact";
 import { useReplaceFile } from "../lib/useReplaceFile";
 import { useBusy } from "../lib/useBusy";
 import Alert from "../ui/Alert";
@@ -42,7 +43,7 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
     onError: onChanged,
   });
   const replace = useReplaceFile({
-    file: file ?? ({ id: "", generation: 0 } as FileDTO),
+    file,
     revision,
     onChanged,
     onReplaced: (chosen) => setShownName(chosen.name),
@@ -96,7 +97,7 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
             <Icon name="file" size={20} className="shrink-0 text-accent" />
             <span className="min-w-0 break-words text-xs font-semibold">{shownName ?? file.filename}</span>
           </span>
-          {picker(
+          {canReplace(file) && picker(
             "inline-flex items-center gap-1.5 rounded text-xs font-semibold text-accent hover:underline",
             // FAILED — виправлення ("Замінити"); опрацьований ІНП можна замінити новим (з підтвердженням втрати правок).
             failed ? (
@@ -108,6 +109,13 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
             ),
           )}
         </div>
+      )}
+
+      {file && !failed && canReplace(file) && (
+        <p className="text-small text-muted">
+          Заміна ІНП скине підтвердження переліку дисциплін і груп зачеплених дисциплін, а поточний результат аналізу
+          очиститься. Якщо від цього файлу залежать ваші правки, перед заміною буде попередження.
+        </p>
       )}
 
       {file?.error && (

@@ -1,5 +1,6 @@
 import type { ReplacementImpactDTO } from "../api";
-import { effectsNote, impactLines } from "../lib/replacementImpact";
+import { whenIdle } from "../lib/busyGuard";
+import { effectsNote, hasLoss, impactLines } from "../lib/replacementImpact";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import ErrorNote from "./ErrorNote";
 
@@ -27,15 +28,14 @@ export default function ReplaceConfirmDialog({ impact, sourceType, busy, error, 
       title="Замінити файл?"
       confirmLabel="Замінити й втратити правки"
       confirmBusy={busy}
-      onCancel={onCancel}
-      onConfirm={() => {
-        if (!busy) onConfirm();
-      }}
+      // Запит, що вже в дорозі, не зупинити: поки він триває, діалог не закривається й не підтверджується повторно.
+      onCancel={whenIdle(busy, onCancel)}
+      onConfirm={whenIdle(busy, onConfirm)}
     >
       {impact && (
         <>
           <p>Правки, які залежать від цього файлу, буде втрачено:</p>
-          {lines.length > 0 && (
+          {hasLoss(impact) && (
             <ul className="mt-2 list-disc pl-[18px]">
               {lines.map((line) => (
                 <li key={line}>{line}</li>
@@ -43,7 +43,7 @@ export default function ReplaceConfirmDialog({ impact, sourceType, busy, error, 
             </ul>
           )}
           <p className="mt-2">{effectsNote(sourceType)}</p>
-          <p className="mt-2">Правки до інших файлів збережуться. Скасування залишає поточні дані без змін.</p>
+          <p className="mt-2">Правки, незалежні від цього файлу, збережуться. Скасування залишає поточні дані без змін.</p>
           <ErrorNote error={error} />
         </>
       )}

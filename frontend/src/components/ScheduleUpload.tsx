@@ -12,6 +12,7 @@ import {
 import { uploadResultLines, type UploadResultLine } from "../lib/uploadResults";
 import { fileStatusView } from "../lib/status";
 import { useBusy } from "../lib/useBusy";
+import { canReplace } from "../lib/replacementImpact";
 import { useReplaceFile } from "../lib/useReplaceFile";
 import Alert from "../ui/Alert";
 import { buttonClass } from "../ui/Button";
@@ -60,7 +61,6 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
   const [names, setNames] = useState<Record<string, string>>({});
   const [results, setResults] = useState<UploadResultLine[]>([]);
   // Одночасно — один запит, що змінює вхід: інакше другий отримає 412 (повторне рев'ю PR #152, дрібні 3–4).
-  const [replacing, setReplacing] = useState(false);
 
   const upload = useMutation({
     mutationFn: (chosen: File[]) => api.uploadSchedules(chosen, revision),
@@ -77,7 +77,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
 
   // Будь-яка мутація сесії (не лише завантаження) блокує вибір файлів: запит не піде зі старою ревізією.
   const globalBusy = useBusy();
-  const busy = globalBusy || replacing;
+  const busy = globalBusy;
   useEffect(() => {
     if (!busy) setIgnored(false);
   }, [busy]);
@@ -151,7 +151,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
             Зачекайте, поки завершиться обробка: вибрані файли не додано, виберіть їх ще раз.
           </p>
         ) : (
-          replacing && <p className="text-small text-muted">Зачекайте, поки завершиться заміна файлу.</p>
+          busy && <p className="text-small text-muted">Зачекайте, поки завершиться заміна файлу.</p>
         )}
       </div>
       <div role="status">
@@ -176,7 +176,6 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
               revision={revision}
               inpReady={inpReady}
               busy={busy}
-              onBusyChange={setReplacing}
               onReplaced={onReplaced}
               onChanged={onChanged}
             />
@@ -221,12 +220,11 @@ interface RowProps {
   inpReady: boolean;
   /** Триває інше завантаження чи заміна: ревізія ось-ось зміниться, тож заміна чекає (рев'ю PR #152). */
   busy: boolean;
-  onBusyChange: (busy: boolean) => void;
   onReplaced: (fileId: string, name: string) => void;
   onChanged: () => void;
 }
 
-function ScheduleRow({ file, name, revision, inpReady, busy, onBusyChange, onReplaced, onChanged }: RowProps) {
+function ScheduleRow({ file, name, revision, inpReady, busy, onReplaced, onChanged }: RowProps) {
   const title = scheduleTitle(file.filename, name);
   const failed = file.status === "FAILED";
   // «Не опрацьовано» — червоне (помилка), «Опрацьовано з попередженнями» — жовте: кольори не повинні зливатися.
@@ -253,7 +251,6 @@ function ScheduleRow({ file, name, revision, inpReady, busy, onBusyChange, onRep
             title={title}
             revision={revision}
             busy={busy}
-            onBusyChange={onBusyChange}
             onReplaced={onReplaced}
             onChanged={onChanged}
           />
@@ -273,14 +270,13 @@ function ScheduleRow({ file, name, revision, inpReady, busy, onBusyChange, onRep
         </div>
       )}
 
-      {!failed && (
+      {!failed && canReplace(file) && (
         <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
           <ReplaceButton
             file={file}
             title={title}
             revision={revision}
             busy={busy}
-            onBusyChange={onBusyChange}
             onReplaced={onReplaced}
             onChanged={onChanged}
             processed
@@ -309,7 +305,6 @@ interface ReplaceProps {
   title: string;
   revision: number;
   busy: boolean;
-  onBusyChange: (busy: boolean) => void;
   onReplaced: (fileId: string, name: string) => void;
   onChanged: () => void;
   /** Опрацьований файл: підпис «Завантажити новий файл» і нейтральний колір (для FAILED — «Замінити файл», червоний). */
@@ -320,20 +315,13 @@ interface ReplaceProps {
  * Заміна розкладу (PUT /files/{id}); сервер не перевіряє, що це «той самий» розклад (§6.5). Для опрацьованого файлу,
  * від якого залежать правки, сервер вимагає підтвердження втрати (8.4): діалог показує наслідки, повтор — лише за явною дією.
  */
-function ReplaceButton({ file, title, revision, busy, onBusyChange, onReplaced, onChanged, processed = false }: ReplaceProps) {
-  const [pickerKey, setPickerKey] = useState(0);
+function ReplaceButton({ file, title, revision, busy, onReplaced, onChanged, processed = false }: ReplaceProps) {
   const replace = useReplaceFile({
     file,
     revision,
     onChanged,
     onReplaced: (chosen) => onReplaced(file.id, chosen.name),
-    // Поле скидається й після помилки, щоб той самий файл можна було вибрати знову (повтор після 412).
-    onSettled: () => setPickerKey((k) => k + 1),
   });
-  useEffect(() => {
-    onBusyChange(replace.isPending);
-    return () => onBusyChange(false);
-  }, [replace.isPending, onBusyChange]);
   const waiting = busy && !replace.isPending;
   const waitingId = `replace-wait-${file.id}`;
 
@@ -349,7 +337,6 @@ function ReplaceButton({ file, title, revision, busy, onBusyChange, onReplaced, 
       >
         {replace.isPending ? "Обробляємо…" : processed ? "Завантажити новий файл" : "Замінити файл"}
         <input
-          key={pickerKey}
           type="file"
           accept={ACCEPT}
           aria-label={`${processed ? "Завантажити новий файл" : "Замінити файл"}: ${title}`}
