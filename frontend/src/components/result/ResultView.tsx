@@ -60,8 +60,11 @@ export default function ResultView({ analysis, busy, onRerun, onCheckState, cale
           в один стовпчик, календар першим. Без результату (`details = null`) лишається лише календар із `InputDTO`. */}
       <div className={`grid items-start gap-4 ${details ? "lg:grid-cols-[minmax(0,1fr)_340px]" : ""}`}>
         {/* На широкому екрані календар закріплений: перелік дисциплін справа прокручується, календар лишається в полі зору.
-            Якщо він вищий за екран, прокручується сам (як бічна колонка на /check). */}
-        <Card as="section" className="min-w-0 space-y-3 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
+            Якщо він вищий за екран, прокручується сам (як бічна колонка на /check). Без правої колонки закріплювати нічого. */}
+        <Card
+          as="section"
+          className={`min-w-0 space-y-3 ${details ? "lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto" : ""}`}
+        >
           {/* Календар сам містить застереження НП-9; без нього (слот порожній) застереження лишається тут. */}
           {!calendar && (
             <p className="text-small text-muted">Календар не є особистим планом: усі показані групи не потрібно відвідувати одночасно.</p>
