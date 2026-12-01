@@ -19,10 +19,14 @@ interface Props {
   onCheckState: () => void;
   /** Календар «Усі заняття» (`ResultCalendar`): його джерело — результат або `InputDTO`, тому слот не залежить від `details`. */
   calendar?: ReactNode;
+  /** Дії над результатом (кнопка звіту): перші в правій колонці, дизайн 5.0. */
+  actions?: ReactNode;
+  /** «Не вдалося розмістити в календарі»: у правій колонці після перетинів. */
+  unplaced?: ReactNode;
 }
 
 /** Вміст сторінки результату для чинного запису аналізу (epics/05 §6.4–§6.5). Тексти пояснень — дослівно з DTO. */
-export default function ResultView({ analysis, busy, onRerun, onCheckState, calendar }: Props) {
+export default function ResultView({ analysis, busy, onRerun, onCheckState, calendar, actions, unplaced }: Props) {
   const status = overallStatus(analysis);
   const details = analysis.details;
   const running = analysis.executionStatus === "RUNNING";
@@ -73,13 +77,17 @@ export default function ResultView({ analysis, busy, onRerun, onCheckState, cale
         </Card>
 
         {details && (
-          <aside className="min-w-0 space-y-4" aria-label="Перетини та категорії дисциплін">
+          <aside className="min-w-0 space-y-4" aria-label="Дії, перетини та категорії дисциплін">
+            {actions}
+
             <OverlapList
               overlaps={details.calendarOverlaps}
               catalog={details.catalog}
               coverage={analysis.coverage}
               overviewComplete={details.overlapOverviewComplete}
             />
+
+            {unplaced}
 
             <section className="space-y-3" aria-labelledby="disciplines-h">
               <h2 id="disciplines-h" className="text-h3">
@@ -99,6 +107,14 @@ export default function ResultView({ analysis, busy, onRerun, onCheckState, cale
           </aside>
         )}
       </div>
+
+      {/* Без результату правої колонки немає: дії й нерозміщені лишаються під календарем, а не зникають. */}
+      {!details && (actions || unplaced) && (
+        <div className="space-y-4">
+          {actions}
+          {unplaced}
+        </div>
+      )}
     </div>
   );
 }

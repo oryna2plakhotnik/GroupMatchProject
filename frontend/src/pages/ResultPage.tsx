@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import ErrorNote from "../components/ErrorNote";
 import ResultCalendar from "../components/result/ResultCalendar";
+import ResultUnplaced from "../components/result/ResultUnplaced";
 import ResultView from "../components/result/ResultView";
 import AnalysisWaiting from "../components/result/AnalysisWaiting";
 import { exportAvailability, resultValidity } from "../lib/analysisView";
@@ -41,6 +42,26 @@ export default function ResultPage() {
     if (!analysis.isFetching) void analysis.refetch();
   };
 
+  // Кнопка звіту — перша в правій колонці (дизайн 5.0). Звіт доступний лише для завершеного аналізу чинної редакції
+  // (api.md §14); тиждень календаря передається у стані навігації.
+  const reportAction = (
+    <div className="space-y-2">
+      {exportState.available ? (
+        <Link to="/report" state={{ week }} className={buttonClass({ variant: "primary", block: true })}>
+          Перейти до збереження звіту
+          <Icon name="arrow-right" />
+        </Link>
+      ) : (
+        <>
+          <Button block disabled>
+            Перейти до збереження звіту
+          </Button>
+          <p className="text-small text-muted">{exportBlockedMessage(exportState.reason)}</p>
+        </>
+      )}
+    </div>
+  );
+
   return (
     <div className="mx-auto w-full space-y-6">
       <h1 className="sr-only">Результат аналізу</h1>
@@ -73,26 +94,16 @@ export default function ResultPage() {
             onRerun={rerun}
             onCheckState={checkState}
             calendar={<ResultCalendar input={input.data.data} analysis={current} revision={revision} onWeekChange={setWeek} />}
+            actions={reportAction}
+            unplaced={<ResultUnplaced input={input.data.data} analysis={current} revision={revision} />}
           />
         </>
       )}
 
-      <div className="flex flex-wrap gap-3">
-        <Link to="/check" className={buttonClass({ variant: "secondary" })}>
-          <Icon name="arrow-left" />
-          Повернутися до перевірки даних
-        </Link>
-        {/* Звіт доступний лише для завершеного аналізу чинної редакції (api.md §14). Тиждень календаря — у стані навігації. */}
-        {exportState.available ? (
-          <Link to="/report" state={{ week }} className={buttonClass({ variant: "primary" })}>
-            Перейти до збереження звіту
-            <Icon name="arrow-right" />
-          </Link>
-        ) : (
-          <Button disabled>Перейти до збереження звіту</Button>
-        )}
-      </div>
-      {!exportState.available && <p className="text-small text-muted">{exportBlockedMessage(exportState.reason)}</p>}
+      <Link to="/check" className={buttonClass({ variant: "secondary" })}>
+        <Icon name="arrow-left" />
+        Повернутися до перевірки даних
+      </Link>
     </div>
   );
 }

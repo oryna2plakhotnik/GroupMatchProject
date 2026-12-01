@@ -35,6 +35,7 @@ export default function ResultCalendar({ input, analysis, revision, onWeekChange
       onFocusGroup={setFocusedGroupId}
       onOpenAlternatives={source.kind === "ANALYSIS" ? openAlternatives : undefined}
       onWeekChange={onWeekChange}
+      showUnplaced={false}
     />
   );
 }

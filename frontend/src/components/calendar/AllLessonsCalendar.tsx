@@ -28,6 +28,8 @@ interface Props {
   onOpenAlternatives?: (disciplineId: string) => void;
   /** Повідомляє сторінку про показаний тиждень (з урахуванням стискання), щоб передати його у звіт. Лише подання. */
   onWeekChange?: (week: number) => void;
+  /** За замовчуванням `true`. На `/result` секція «Не вдалося розмістити» стоїть у правій колонці (`ResultUnplaced`). */
+  showUnplaced?: boolean;
 }
 
 const minutesLabel = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -36,7 +38,7 @@ const minutesLabel = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0
  * Єдиний календар «Усі заняття» (ADR-0007). Лише відображає `CalendarSource`; перемикання тижня, картка й фокус групи —
  * локальний стан без запитів і мутацій. Одночасні події однієї комірки йдуть рядками одна під одною (дизайн 5.0).
  */
-export default function AllLessonsCalendar({ source, context, focusedGroupId, onFocusGroup, onOpenAlternatives, onWeekChange }: Props) {
+export default function AllLessonsCalendar({ source, context, focusedGroupId, onFocusGroup, onOpenAlternatives, onWeekChange, showUnplaced = true }: Props) {
   const [week, setWeek] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const weekCount = Math.max(1, context.effectiveWeekCount);
@@ -174,7 +176,9 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
         </>
       )}
 
-      <UnplacedList lessons={source.lessons} records={context.unresolvedRecords} ctx={context} weekCount={weekCount} />
+      {showUnplaced && (
+        <UnplacedList lessons={source.lessons} records={context.unresolvedRecords} ctx={context} weekCount={weekCount} />
+      )}
     </section>
   );
 }
