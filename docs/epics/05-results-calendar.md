@@ -211,6 +211,7 @@
   - кнопки «Показати групу в календарі» і «Альтернативи дисципліни» (прокручування до картки дисципліни на `/result`).
 - Перемикання тижня, картка й фокус не виконують мутацій і не запускають аналіз (`api.md` §12).
 - Календар не залежить від сторінки: він отримує `CalendarSource`, `focusedGroupId`, `onFocusGroup`, `onOpenAlternatives`. Інтерфейс компонента Р1 і Р2 погоджують у PR 5.1.
+- Підключення на `/result` (5.5, issue #196): `ResultCalendar` збирає `CalendarSource` (`toCalendarSource`) і контекст (`buildCalendarContext` у `lib/calendarView.ts`) з `GET /input` і `GET /analysis`, а `ResultView` лише розміщує його у слоті `calendar` незалежно від `details` (за TIMED_OUT, FAILED і RUNNING календар будується з `InputDTO`). Розкладка за дизайном 5.0 (#87): календар у картці зліва, праворуч колонка 340 px (перетини, картки дисциплін), нижче 1024 px — один стовпчик із календарем першим; без `details` лише календар. `onWeekChange` передає показаний тиждень у `/report` через стан навігації. `onOpenAlternatives` необов'язковий: за джерела `INPUT` карток дисциплін на сторінці немає, тому кнопки «Альтернативи дисципліни» теж немає.
 
 ### 6.7. Перетини (Р1 — у картці, Р2 — перелік на сторінці)
 
@@ -354,7 +355,7 @@
 | Хуки | `frontend/src/lib/useAnalysis.ts`, `useRunAnalysis.ts` | Ключ `["analysis", sessionId]`, обробка втраченої сесії, запуск і помилки §6.1 | Р2 |
 | Логіка подання | `frontend/src/lib/analysisLabels.ts`, `analysisView.ts`, `calendarLayout.ts` | §6.9; `layoutDay` і групування подій за днями | Р2 / Р1 |
 | Календар | `frontend/src/components/calendar/` (`AllLessonsCalendar`, `WeekSwitcher`, `LessonEvent`, `LessonDetails`, `UnplacedList`, `GroupLessonsList`) | §6.6–§6.7 | Р1 |
-| Результат | `frontend/src/components/result/` (`AnalysisWaiting`, `ResultStatus`, `DisciplineResultCard`, `ReplacementContext`, `ChangePackageCard`, `OverlapList`, `RegistrationGuide`) | §6.2, §6.4–§6.5 | Р2 |
+| Результат | `frontend/src/components/result/` (`AnalysisWaiting`, `ResultStatus`, `DisciplineResultCard`, `ReplacementContext`, `ChangePackageCard`, `OverlapList`, `RegistrationGuide`, `ResultCalendar`) | §6.2, §6.4–§6.5 | Р2 |
 | Сторінки | `frontend/src/pages/ResultPage.tsx` (`/result`, `Stepper current={4}`). Зміни в `CheckPage.tsx`: кнопка, очікування, видалення пунктів «Аналіз…» і «Загальний календар…» з `NOT_IMPLEMENTED` після інтеграції | Р2 |
 | Dev | `frontend/src/dev/` (фікстури, `ResultPreviewPage`), маршрут у `App.tsx` під `import.meta.env.DEV` | Р2, Р1 |
 | UI-примітиви | `ui/Alert`, `Card`, `Chip`, `StatusChip`, `Button`, `Stepper`, `ConfirmDialog`, `Icon` (нові іконки додавати в `PATHS`) | — |

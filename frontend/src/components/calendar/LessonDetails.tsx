@@ -22,7 +22,8 @@ interface Props {
   source: CalendarSource;
   ctx: CalendarContext;
   onFocusGroup: (groupId: string) => void;
-  onOpenAlternatives: (disciplineId: string) => void;
+  /** Без значення кнопки «Альтернативи дисципліни» немає: на сторінці немає картки, до якої можна перейти. */
+  onOpenAlternatives?: (disciplineId: string) => void;
   onClose: () => void;
 }
 
@@ -136,9 +137,11 @@ export default function LessonDetails({ lesson, source, ctx, onFocusGroup, onOpe
             Показати групу {lesson.groupIds.length > 1 ? `${groupName(ctx, id)} ` : ""}в календарі
           </Button>
         ))}
-        <Button variant="secondary" size="sm" onClick={() => onOpenAlternatives(lesson.disciplineId)}>
-          Альтернативи дисципліни
-        </Button>
+        {onOpenAlternatives && (
+          <Button variant="secondary" size="sm" onClick={() => onOpenAlternatives(lesson.disciplineId)}>
+            Альтернативи дисципліни
+          </Button>
+        )}
       </div>
     </section>
   );
