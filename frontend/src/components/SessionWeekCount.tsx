@@ -2,12 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { api, type PeriodDTO } from "../api";
 import { useBusy } from "../lib/useBusy";
+import { parseWeekCount, weekCountError, MAX_WEEK_COUNT, MIN_WEEK_COUNT } from "../lib/weekCount";
 import Button from "../ui/Button";
 import { Field, Input } from "../ui/Field";
 import ErrorNote from "./ErrorNote";
-
-const MIN_WEEKS = 1;
-const MAX_WEEKS = 30;
 
 interface Props {
   period: PeriodDTO;
@@ -35,12 +33,13 @@ export default function SessionWeekCount({ period, revision, onChanged }: Props)
     onError: onChanged,
   });
 
-  const parsed = Number(text);
-  const valid = /^\d{1,2}$/.test(text.trim()) && parsed >= MIN_WEEKS && parsed <= MAX_WEEKS;
-  const blocked = busy || mutation.isPending;
+  const parsed = parseWeekCount(text);
+  const error = weekCountError(text);
+  const hintId = `${uid}-hint`;
+  const blocked = busy || mutation.isPending || parsed === null;
 
   function save() {
-    if (blocked || !valid || parsed === period.weekCount) return;
+    if (blocked || parsed === null || parsed === period.weekCount) return;
     mutation.mutate(parsed);
   }
 
@@ -52,8 +51,10 @@ export default function SessionWeekCount({ period, revision, onChanged }: Props)
             id={`${uid}-weeks`}
             type="number"
             inputMode="numeric"
-            min={MIN_WEEKS}
-            max={MAX_WEEKS}
+            min={MIN_WEEK_COUNT}
+            max={MAX_WEEK_COUNT}
+            aria-describedby={hintId}
+            aria-invalid={error !== null}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
@@ -75,12 +76,10 @@ export default function SessionWeekCount({ period, revision, onChanged }: Props)
           Зберегти
         </Button>
       </div>
-      {period.effectiveWeekCount > period.weekCount && (
-        <p className="text-small text-muted">
-          Ручні заняття сягають {period.effectiveWeekCount}-го тижня: календар показує їх попри меншу кількість
-          навчальних тижнів.
-        </p>
-      )}
+      {/* Повідомлення про розбіжність effectiveWeekCount і weekCount показує CheckPage (одне, за api.md §2). */}
+      <p id={hintId} className={`text-small ${error ? "text-err-fg" : "text-muted"}`}>
+        {error ?? `Допустимо від ${MIN_WEEK_COUNT} до ${MAX_WEEK_COUNT} тижнів.`}
+      </p>
       <ErrorNote error={mutation.error} />
     </div>
   );
