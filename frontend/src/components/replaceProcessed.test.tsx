@@ -1,0 +1,62 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it } from "vitest";
+import type { FileDTO } from "../api";
+import InpUpload from "./InpUpload";
+import ScheduleUpload from "./ScheduleUpload";
+
+// 8.4: опрацьований файл можна замінити (підтвердження втрати правок — у діалозі). Підпис відрізняється від
+// «Замінити файл» для FAILED (наявні тести ScheduleUpload вимагають, щоб той підпис був лише біля FAILED).
+const file = (over: Partial<FileDTO>): FileDTO => ({
+  id: "f1",
+  filename: "plan.pdf",
+  sourceType: "INP",
+  format: "PDF",
+  generation: 1,
+  status: "PROCESSED",
+  periodConfirmed: true,
+  warnings: [],
+  error: null,
+  ...over,
+});
+
+function busyClient(): QueryClient {
+  const client = new QueryClient();
+  void client.getMutationCache().build(client, { mutationFn: () => new Promise<void>(() => {}) }).execute(undefined);
+  return client;
+}
+
+const render = (ui: ReactElement, client = new QueryClient()) =>
+  renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+describe("заміна опрацьованого ІНП", () => {
+  it.each(["PROCESSED", "PROCESSED_WITH_WARNINGS"] as const)("%s: є «Завантажити новий ІНП»", (status) => {
+    const html = render(<InpUpload file={file({ status })} revision={1} onChanged={() => {}} />);
+    expect(html).toContain("Завантажити новий ІНП");
+  });
+
+  it("під час мутації вибір нового файлу aria-disabled", () => {
+    const html = render(<InpUpload file={file({})} revision={1} onChanged={() => {}} />, busyClient());
+    expect(html).toContain('aria-disabled="true"');
+  });
+});
+
+describe("заміна опрацьованого розкладу", () => {
+  const schedule = (status: FileDTO["status"]) => file({ id: "s1", filename: "Розклад.xlsx", sourceType: "SCHEDULE", format: "XLSX", status });
+
+  it.each(["PROCESSED", "PROCESSED_WITH_WARNINGS"] as const)("%s: є «Завантажити новий файл»", (status) => {
+    const html = render(<ScheduleUpload files={[schedule(status)]} revision={1} inpReady onChanged={() => {}} />);
+    expect(html).toContain("Завантажити новий файл");
+  });
+
+  it("підпис «Замінити файл» лишається лише для FAILED", () => {
+    const html = render(<ScheduleUpload files={[schedule("PROCESSED")]} revision={1} inpReady onChanged={() => {}} />);
+    expect(html).not.toMatch(/>Замінити файл<input/);
+  });
+});
