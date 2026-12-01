@@ -94,3 +94,20 @@ def test_lesson_decision_is_stored_without_effect_on_group_duplicates(new_sessio
     [stored] = stored_changes(db, s)["duplicateDecisions"]
     assert stored["recordType"] == "LESSON" and set(stored["recordIds"]) == set(lessons)
     assert flagged(s) == set(ids), "дублі груп лишаються: дублі занять не виявляються (п. 24 §14)"
+
+
+def test_late_fourth_file_is_resolved_by_decision_for_whole_cluster(new_session):
+    """Група з нового розкладу знову позначена дублем; рішення для всього кластера знімає позначку з усіх."""
+    s, ids = three_files(new_session)
+    assert decide(s, ids).status_code == 200
+    assert flagged(s) == set()
+    fourth = schedule_of(row(course=COURSE, group="1", weeks="2-11", day="Четвер", room="4-404"))
+    assert s.upload([("SCHEDULE", "s3.xlsx", fourth)]).status_code in (200, 201, 207)
+    data = map_math(s)
+    all_ids = [g["id"] for g in data["groups"] if g["name"] == "1"]
+    assert len(all_ids) == 4
+    assert flagged(s) == set(all_ids) - set(ids), "позначена лише нова група: решта вже вирішена"
+
+    assert decide(s, all_ids).status_code == 200
+
+    assert flagged(s) == set()
