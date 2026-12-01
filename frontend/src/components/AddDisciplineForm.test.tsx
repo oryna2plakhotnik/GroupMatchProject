@@ -34,4 +34,10 @@ describe("AddDisciplineForm", () => {
     expect(html).toContain('aria-disabled="true"');
     expect(html).not.toContain('disabled=""');
   });
+
+  it("поле назви обмежене 200 символами (як backend) і не підсвічується без помилки", () => {
+    const html = render(<AddDisciplineForm revision={1} onChanged={() => {}} defaultOpen />);
+    expect(html).toContain('maxLength="200"');
+    expect(html).not.toContain("aria-invalid=\"true\"");
+  });
 });
