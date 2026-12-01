@@ -21,10 +21,18 @@ describe("SessionWeekCount", () => {
     expect(html).toContain('max="30"');
   });
 
-  it("пояснює розбіжність, коли заняття виходять за weekCount (не помилка)", () => {
+  it("не дублює повідомлення про розбіжність: його показує лише CheckPage (api.md §2 вимагає одне)", () => {
     const html = render(<SessionWeekCount period={period({ weekCount: 5, effectiveWeekCount: 12 })} revision={1} onChanged={() => {}} />);
-    expect(html).toContain("12");
-    expect(html).toContain("заняття");
+    expect(html).not.toContain("сягають");
+    expect(html).not.toContain("12-го");
+  });
+
+  it("підказка про межі 1–30 пов'язана з полем через aria-describedby", () => {
+    const html = render(<SessionWeekCount period={period()} revision={1} onChanged={() => {}} />);
+    const described = /aria-describedby="([^"]+)"/.exec(html)?.[1];
+    expect(described).toBeTruthy();
+    expect(html).toContain(`id="${described}"`);
+    expect(html).toContain("від 1 до 30");
   });
 
   it("під час будь-якої мутації кнопка збереження aria-disabled, а не disabled", () => {
