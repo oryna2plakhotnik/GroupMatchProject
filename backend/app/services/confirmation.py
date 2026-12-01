@@ -66,7 +66,7 @@ def resolve_duplicate(
     Записи мають існувати в ефективному вході сесії (інакше 404, чужі не розкриваються). Для груп — це імпортовані
     групи однієї дисципліни з однаковою назвою з різних файлів: збіг назви сам по собі записи не об'єднує
     (422 `INCONSISTENT_VALUE`). Записи не видаляються й не зливаються: `MERGE_SAME` лишає всі джерела й різні заняття.
-    Рішення для тієї самої множини записів замінює попереднє; повтор — no-op.
+    Нове рішення замінює попередні, що перетинаються з ним за записами; повтор — no-op.
     """
 
     def action(row: SessionRow) -> Mutation:
@@ -106,8 +106,12 @@ def resolve_duplicate(
         existing = next((d for d in decisions if d.record_type == body.record_type and set(d.record_ids) == key), None)
         if existing is not None and existing.decision == body.decision:
             return Mutation(value=None, changed=False, affected_ids=[])
-        loaded.changes.duplicate_decisions = [d for d in decisions if d is not existing] + [
-            DuplicateDecision(record_type=body.record_type, record_ids=ids, decision=body.decision)
+        # Нове рішення замінює попередні, що перетинаються з ним за записами: суперечливі рішення
+        # (наприклад, `MERGE_SAME{A,B}` і `KEEP_DISTINCT{A,B,C}`) не зберігаються разом (data-model.md §7).
+        kept = [d for d in decisions if not (d.record_type == body.record_type and key & set(d.record_ids))]
+        loaded.changes.duplicate_decisions = [
+            *kept,
+            DuplicateDecision(record_type=body.record_type, record_ids=ids, decision=body.decision),
         ]
         save_changes(loaded)
         return Mutation(value=None, changed=True, affected_ids=ids)
