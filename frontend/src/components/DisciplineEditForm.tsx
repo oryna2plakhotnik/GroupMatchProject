@@ -64,7 +64,7 @@ export default function DisciplineEditForm({ discipline, sessionSemester, revisi
             options={TYPE_OPTIONS}
             listLabel="Тип дисципліни"
             placeholder="Не вказано"
-            disabled={busy}
+            busy={busy}
             onChange={chooseType}
           />
         </Field>
@@ -75,7 +75,7 @@ export default function DisciplineEditForm({ discipline, sessionSemester, revisi
             options={SEMESTER_OPTIONS}
             listLabel="Семестр"
             placeholder="Не вказано"
-            disabled={busy}
+            busy={busy}
             onChange={chooseSemester}
           />
         </Field>

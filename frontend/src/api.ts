@@ -11,6 +11,7 @@ export type DisciplineDTO = Schemas["DisciplineDTO"];
 export type GroupDTO = Schemas["GroupDTO"];
 export type LessonDTO = Schemas["LessonDTO"];
 export type LessonCreateIn = Schemas["LessonCreateIn"];
+export type LessonPatchIn = Schemas["LessonPatchIn"];
 export type ProvenanceDTO = Schemas["ProvenanceDTO"];
 export type ScheduleCourseDTO = Schemas["ScheduleCourseDTO"];
 export type MappingCandidateDTO = Schemas["MappingCandidateDTO"];
@@ -172,6 +173,23 @@ export const api = {
     request<Envelope<Schemas["MutationDTO"]>>(`/disciplines/${disciplineId}`, {
       method: "PATCH",
       body: patch,
+      revision,
+    }),
+  /** Перейменування групи (8.3). Інших полів групи `PATCH` не змінює. */
+  patchGroup: (groupId: string, name: string, revision: number) =>
+    request<Envelope<Schemas["MutationDTO"]>>(`/groups/${groupId}`, { method: "PATCH", body: { name }, revision }),
+  /** Видалення помилково розпізнаної групи; лише `reason=PARSING_ERROR` з підтвердженням (api.md, епік 8 §6.4). */
+  deleteGroup: (groupId: string, revision: number) =>
+    request<Envelope<Schemas["MutationDTO"]>>(`/groups/${groupId}?reason=PARSING_ERROR&confirm=true`, {
+      method: "DELETE",
+      revision,
+    }),
+  /** Виправлення заняття (8.3): надсилаються лише змінені поля. */
+  patchLesson: (lessonId: string, patch: LessonPatchIn, revision: number) =>
+    request<Envelope<Schemas["MutationDTO"]>>(`/lessons/${lessonId}`, { method: "PATCH", body: patch, revision }),
+  deleteLesson: (lessonId: string, revision: number) =>
+    request<Envelope<Schemas["MutationDTO"]>>(`/lessons/${lessonId}?reason=PARSING_ERROR&confirm=true`, {
+      method: "DELETE",
       revision,
     }),
   /** Підтвердження переліку дисциплін; `periodConfirmations` у Епіку 2 лише `[]` (епік 2 §6.3). */

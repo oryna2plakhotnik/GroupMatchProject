@@ -5,3 +5,8 @@
 export function existingGroupIds(selected: readonly string[], groups: readonly { id: string }[]): string[] {
   return selected.filter((id) => groups.some((g) => g.id === id));
 }
+
+/** Вибрані групи, яких уже немає в картці (їх видалили): форма каже про це, а не пропускає мовчки. */
+export function missingGroupIds(selected: readonly string[], groups: readonly { id: string }[]): string[] {
+  return selected.filter((id) => !groups.some((g) => g.id === id));
+}

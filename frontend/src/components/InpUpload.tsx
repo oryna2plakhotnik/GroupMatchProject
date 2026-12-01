@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type FileDTO } from "../api";
 import { fileStatusView } from "../lib/status";
+import { useBusy } from "../lib/useBusy";
 import Alert from "../ui/Alert";
 import { buttonClass } from "../ui/Button";
 import Card from "../ui/Card";
@@ -26,6 +27,8 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
   const [shownName, setShownName] = useState<string | null>(null);
   // Вибір, зроблений під час триваючої обробки, відкидається: кажемо про це, а не мовчимо.
   const [ignored, setIgnored] = useState(false);
+  // Будь-яка мутація сесії (не лише завантаження): вибір файлу не надсилає запит зі старою ревізією.
+  const busy = useBusy();
 
   const mutation = useMutation({
     mutationFn: async (chosen: File): Promise<void> => {
@@ -40,14 +43,15 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
   });
 
   useEffect(() => {
-    if (!mutation.isPending) setIgnored(false);
-  }, [mutation.isPending]);
+    if (!busy) setIgnored(false);
+  }, [busy]);
 
   const canUpload = !file || file.status === "FAILED";
 
   const picker = (className: string, label: ReactNode) => (
     <label
-      className={`${className} ${PICKER_FOCUS} ${mutation.isPending ? "pointer-events-none opacity-60" : "cursor-pointer"}`}
+      aria-disabled={busy || undefined}
+      className={`${className} ${PICKER_FOCUS} ${busy ? "pointer-events-none opacity-60" : "cursor-pointer"}`}
     >
       {mutation.isPending && <Icon name="spinner" />}
       {mutation.isPending ? "Обробляємо…" : label}
@@ -61,7 +65,7 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
           // а той самий файл можна вибрати знову (повтор після помилки). Ім'я поля — видимий текст кнопки (WCAG 2.5.3).
           e.target.value = "";
           if (!chosen) return;
-          if (mutation.isPending) setIgnored(true);
+          if (busy) setIgnored(true);
           else mutation.mutate(chosen);
         }}
       />

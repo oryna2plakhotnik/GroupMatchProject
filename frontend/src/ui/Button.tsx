@@ -13,9 +13,10 @@ interface StyleOptions {
 
 const BASE =
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-ctl border font-semibold " +
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed";
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed aria-disabled:cursor-not-allowed";
 
-const DISABLED = "disabled:border-line disabled:bg-soft disabled:text-[#6F7389]";
+const DISABLED =
+  "disabled:border-line disabled:bg-soft disabled:text-[#6F7389] aria-disabled:border-line aria-disabled:bg-soft aria-disabled:text-[#6F7389]";
 
 const VARIANTS: Record<ButtonVariant, string> = {
   // Колір межі задає сам варіант (border-transparent у спільній базі перебивав би border-line-strong тощо).
@@ -40,6 +41,11 @@ export function buttonClass({ variant = "primary", size = "md", block = false }:
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, StyleOptions {
   loading?: boolean;
+  /**
+   * Дію тимчасово заблоковано (триває мутація), але кнопка лишається в фокусі: `aria-disabled` замість
+   * нативного `disabled`, який скидає фокус клавіатури. Клік у цьому стані ігнорується. `loading` діє так само.
+   */
+  busy?: boolean;
   icon?: IconName;
   iconRight?: IconName;
 }
@@ -50,21 +56,26 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
     size = "md",
     block,
     loading,
+    busy,
     icon,
     iconRight,
     type = "button",
     disabled,
     className = "",
     children,
+    onClick,
     ...rest
   },
   ref,
 ) {
+  const blocked = Boolean(busy || loading);
   return (
     <button
       ref={ref}
       type={type}
-      disabled={disabled || loading}
+      disabled={disabled}
+      aria-disabled={blocked || undefined}
+      onClick={blocked ? (e) => e.preventDefault() : onClick}
       className={`${buttonClass({ variant, size, block })} ${className}`.trim()}
       {...rest}
     >

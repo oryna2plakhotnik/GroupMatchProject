@@ -8,6 +8,8 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
+  /** Дію тимчасово заблоковано (триває мутація): кнопка підтвердження `aria-disabled`, фокус не губиться. */
+  confirmBusy?: boolean;
   children: ReactNode;
 }
 
@@ -19,6 +21,7 @@ export default function ConfirmDialog({
   cancelLabel = "Скасувати",
   onConfirm,
   onCancel,
+  confirmBusy,
   children,
 }: ConfirmDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -54,7 +57,7 @@ export default function ConfirmDialog({
           <Button variant="secondary" onClick={onCancel}>
             {cancelLabel}
           </Button>
-          <Button onClick={onConfirm}>{confirmLabel}</Button>
+          <Button busy={confirmBusy} onClick={onConfirm}>{confirmLabel}</Button>
         </div>
       </div>
     </dialog>
