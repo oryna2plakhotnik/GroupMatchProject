@@ -108,13 +108,16 @@ def resolve_duplicate(
             return Mutation(value=None, changed=False, affected_ids=[])
         # Нове рішення замінює попередні, що перетинаються з ним за записами: суперечливі рішення
         # (наприклад, `MERGE_SAME{A,B}` і `KEEP_DISTINCT{A,B,C}`) не зберігаються разом (data-model.md §7).
-        kept = [d for d in decisions if not (d.record_type == body.record_type and key & set(d.record_ids))]
+        replaced = [d for d in decisions if d.record_type == body.record_type and key & set(d.record_ids)]
+        kept = [d for d in decisions if d not in replaced]
+        # Записи замінених рішень теж змінили стан (можуть знову стати нерозв'язаним дублем).
+        affected = list(dict.fromkeys([*ids, *(i for d in replaced for i in d.record_ids)]))
         loaded.changes.duplicate_decisions = [
             *kept,
             DuplicateDecision(record_type=body.record_type, record_ids=ids, decision=body.decision),
         ]
         save_changes(loaded)
-        return Mutation(value=None, changed=True, affected_ids=ids)
+        return Mutation(value=None, changed=True, affected_ids=affected)
 
     result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
     return mutation_dto(result), response_meta
