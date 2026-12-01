@@ -94,7 +94,13 @@ export default function AddDisciplineForm({ revision, onChanged, defaultOpen = f
         <Button type="submit" loading={mutation.isPending} aria-disabled={blocked || undefined}>
           Додати дисципліну
         </Button>
-        <Button variant="link" onClick={() => setOpen(false)} className="!text-muted">
+        {/* Поки зберігається, форма не закривається: запит усе одно додав би дисципліну. */}
+        <Button
+          variant="link"
+          aria-disabled={busy || mutation.isPending || undefined}
+          onClick={() => !(busy || mutation.isPending) && setOpen(false)}
+          className="!text-muted"
+        >
           Скасувати
         </Button>
       </div>
