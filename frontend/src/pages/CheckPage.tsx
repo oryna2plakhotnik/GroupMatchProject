@@ -53,6 +53,9 @@ export default function CheckPage() {
   // Записи розкладу, які не вдалося віднести до жодної дисципліни, не належать жодній картці.
   const orphanRecords = data.unresolvedRecords.filter((r) => r.disciplineId === null);
 
+  const duplicateGroupIds = new Set(
+    data.issues.filter((i) => i.code === "UNRESOLVED_DUPLICATE" && i.groupId).map((i) => i.groupId as string),
+  );
   const attentionIds = new Set(
     data.disciplines.filter((d) => needsAttention(d, data.issues, data.unresolvedRecords)).map((d) => d.id),
   );
@@ -192,6 +195,7 @@ export default function CheckPage() {
                     courses={data.scheduleCourses}
                     files={data.files}
                     unresolved={data.unresolvedRecords.filter((r) => r.disciplineId === d.id)}
+                    duplicateGroupIds={duplicateGroupIds}
                     revision={revision}
                     weekLimit={data.period.effectiveWeekCount}
                     sessionSemester={data.period.semester}

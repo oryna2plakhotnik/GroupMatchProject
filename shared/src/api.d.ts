@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/input/duplicate-resolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Рішення щодо можливого дубля */
+        put: operations["resolve_duplicate_api_v1_input_duplicate_resolution_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/files": {
         parameters: {
             query?: never;
@@ -549,6 +566,26 @@ export interface components {
              * @enum {string}
              */
             semester?: "AUTUMN" | "SPRING" | "SUMMER";
+        };
+        /**
+         * DuplicateDecision
+         * @description Рішення студента щодо можливого дубля: однакові записи чи різні (data-model.md §7; api.md §6).
+         *
+         *     `MERGE_SAME` не видаляє записів і не губить походження чи різних занять; `KEEP_DISTINCT` залишає їх окремими.
+         */
+        DuplicateDecision: {
+            /**
+             * Recordtype
+             * @enum {string}
+             */
+            recordType: "GROUP" | "LESSON";
+            /** Recordids */
+            recordIds: string[];
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "MERGE_SAME" | "KEEP_DISTINCT";
         };
         /** DuplicateWarningDTO */
         DuplicateWarningDTO: {
@@ -1354,6 +1391,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_InputConfirmedDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    resolve_duplicate_api_v1_input_duplicate_resolution_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+                "If-Match"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DuplicateDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_MutationDTO_"];
                 };
             };
             /** @description ErrorObject (api.md §10) */

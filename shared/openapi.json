@@ -235,6 +235,78 @@
         }
       }
     },
+    "/api/v1/input/duplicate-resolution": {
+      "put": {
+        "summary": "Рішення щодо можливого дубля",
+        "operationId": "resolve_duplicate_api_v1_input_duplicate_resolution_put",
+        "parameters": [
+          {
+            "name": "X-Session-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicateDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_MutationDTO_"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "ErrorObject (api.md §10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/files": {
       "post": {
         "summary": "Додавання файлів (ІНП і розклади)",
@@ -2177,6 +2249,42 @@
         "type": "object",
         "title": "DisciplinePatchIn",
         "description": "Непорожній patch без `null`: поле або відсутнє, або має значення (api.md §6).\n\nТипи полів не допускають `None`, тому явний `null` відхиляється валідацією типу; `None` лише позначає\n«поле не передано»."
+      },
+      "DuplicateDecision": {
+        "properties": {
+          "recordType": {
+            "type": "string",
+            "enum": [
+              "GROUP",
+              "LESSON"
+            ],
+            "title": "Recordtype"
+          },
+          "recordIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Recordids"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "MERGE_SAME",
+              "KEEP_DISTINCT"
+            ],
+            "title": "Decision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "recordType",
+          "recordIds",
+          "decision"
+        ],
+        "title": "DuplicateDecision",
+        "description": "Рішення студента щодо можливого дубля: однакові записи чи різні (data-model.md §7; api.md §6).\n\n`MERGE_SAME` не видаляє записів і не губить походження чи різних занять; `KEEP_DISTINCT` залишає їх окремими."
       },
       "DuplicateWarningDTO": {
         "properties": {

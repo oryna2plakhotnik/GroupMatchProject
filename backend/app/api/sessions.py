@@ -3,10 +3,11 @@ from sqlalchemy.orm import Session
 
 from app.api.common import ERROR_RESPONSES, IfMatchHeader, SessionHeader, envelope
 from app.db.session import get_db
-from app.schemas.common import Envelope
+from app.schemas.common import Envelope, MutationDTO
 from app.schemas.confirmation import InputConfirmedDTO, InputConfirmIn
 from app.schemas.input import InputDTO
 from app.schemas.session import SessionCreatedDTO, SessionCreateIn, SessionStateDTO
+from app.schemas.workspace import DuplicateDecision
 from app.services import confirmation, sessions
 
 router = APIRouter(responses=ERROR_RESPONSES)
@@ -39,4 +40,20 @@ def confirm_plan_list(
     db: Session = Depends(get_db),
 ):
     data, meta = confirmation.confirm_plan_list(db, x_session_id, if_match, body)
+    return envelope(response, data, meta)
+
+
+@router.put(
+    "/input/duplicate-resolution",
+    response_model=Envelope[MutationDTO],
+    summary="Рішення щодо можливого дубля",
+)
+def resolve_duplicate(
+    body: DuplicateDecision,
+    response: Response,
+    x_session_id: SessionHeader = None,
+    if_match: IfMatchHeader = None,
+    db: Session = Depends(get_db),
+):
+    data, meta = confirmation.resolve_duplicate(db, x_session_id, if_match, body)
     return envelope(response, data, meta)

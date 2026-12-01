@@ -185,7 +185,7 @@ def build_effective_input(
     records = read_schedule_records(semester, files, mappings, discipline_ids)
     # Крок 5: правки й видалення помилкових записів — після зіставлення, до ручних сутностей і пошуку дублів.
     records = apply_record_corrections(records, changes.record_edits, changes.suppressed_records, discipline_ids)
-    duplicates = duplicate_group_ids(records.groups)
+    duplicates = duplicate_group_ids(records.groups, changes.duplicate_decisions)
 
     groups = [
         Group(

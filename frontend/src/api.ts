@@ -15,6 +15,7 @@ export type ProvenanceDTO = Schemas["ProvenanceDTO"];
 export type ScheduleCourseDTO = Schemas["ScheduleCourseDTO"];
 export type MappingCandidateDTO = Schemas["MappingCandidateDTO"];
 export type UnresolvedRecordDTO = Schemas["UnresolvedRecordDTO"];
+export type DuplicateDecisionIn = Schemas["DuplicateDecision"];
 export type ErrorObject = Schemas["ErrorObject"];
 export type Meta = Schemas["Meta"];
 export type Semester = PeriodDTO["semester"];
@@ -158,6 +159,13 @@ export const api = {
     request<Envelope<Schemas["MutationDTO"]>>(`/groups/${groupId}/confirmation`, {
       method: "PUT",
       body: { confirmed },
+      revision,
+    }),
+  /** Рішення щодо можливого дубля (api.md §6): записи не зникають, знімається лише позначка дубля. */
+  resolveDuplicate: (decision: DuplicateDecisionIn, revision: number) =>
+    request<Envelope<Schemas["MutationDTO"]>>("/input/duplicate-resolution", {
+      method: "PUT",
+      body: decision,
       revision,
     }),
   /** «Немає планових занять» (`NO_SCHEDULED_CLASSES`) або повернення `REGULAR` (api.md §6). */

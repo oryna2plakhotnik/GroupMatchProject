@@ -14,6 +14,7 @@ from app.domain.effective import PlanListSummary, plan_list_summary
 from app.schemas.common import Meta, MutationDTO
 from app.schemas.confirmation import AttendanceIn, GroupConfirmationIn, InputConfirmedDTO, InputConfirmIn
 from app.schemas.input import InputIssue
+from app.schemas.workspace import DuplicateDecision
 from app.services.access import Mutation, run_mutation
 from app.services.errors import ApiError, detail, not_found, validation_failed
 from app.services.input import issue_dto, load_input, save_changes
@@ -52,6 +53,64 @@ def set_group_confirmation(
             confirmed_ids.remove(group.id)
         save_changes(loaded)
         return Mutation(value=None, changed=True, affected_ids=[group.id, group.discipline_id])
+
+    result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
+    return mutation_dto(result), response_meta
+
+
+def resolve_duplicate(
+    db: Session, raw_session_id: str | None, raw_if_match: str | None, body: DuplicateDecision
+) -> tuple[MutationDTO, Meta]:
+    """Рішення щодо можливого дубля (api.md §6 PUT /input/duplicate-resolution; епік 4 §6.4).
+
+    Записи мають існувати в ефективному вході сесії (інакше 404, чужі не розкриваються). Для груп — це імпортовані
+    групи однієї дисципліни з однаковою назвою з різних файлів: збіг назви сам по собі записи не об'єднує
+    (422 `INCONSISTENT_VALUE`). Записи не видаляються й не зливаються: `MERGE_SAME` лишає всі джерела й різні заняття.
+    Рішення для тієї самої множини записів замінює попереднє; повтор — no-op.
+    """
+
+    def action(row: SessionRow) -> Mutation:
+        loaded = load_input(db, row)
+        effective = loaded.effective
+        ids = list(dict.fromkeys(body.record_ids))
+        if body.record_type == "GROUP":
+            groups = [effective.group(i) for i in ids]
+            if any(g is None for g in groups):
+                raise not_found()
+            found = [g for g in groups if g is not None]
+            sources = {s.file_id for g in found for s in g.sources}
+            if (
+                len({(g.discipline_id, g.name) for g in found}) > 1
+                or any(not g.sources for g in found)
+                or len(sources) < len(found)
+            ):
+                raise validation_failed(
+                    [
+                        detail(
+                            "/recordIds",
+                            "INCONSISTENT_VALUE",
+                            "Рішення можливе лише для груп однієї дисципліни з однаковою назвою з різних файлів.",
+                        )
+                    ]
+                )
+        else:
+            lessons = [effective.lesson(i) for i in ids]
+            if any(x is None for x in lessons):
+                raise not_found()
+            if len({x.discipline_id for x in lessons if x is not None}) > 1:
+                raise validation_failed(
+                    [detail("/recordIds", "INCONSISTENT_VALUE", "Заняття мають належати одній дисципліні.")]
+                )
+        decisions = loaded.changes.duplicate_decisions
+        key = set(ids)
+        existing = next((d for d in decisions if d.record_type == body.record_type and set(d.record_ids) == key), None)
+        if existing is not None and existing.decision == body.decision:
+            return Mutation(value=None, changed=False, affected_ids=[])
+        loaded.changes.duplicate_decisions = [d for d in decisions if d is not existing] + [
+            DuplicateDecision(record_type=body.record_type, record_ids=ids, decision=body.decision)
+        ]
+        save_changes(loaded)
+        return Mutation(value=None, changed=True, affected_ids=ids)
 
     result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
     return mutation_dto(result), response_meta
