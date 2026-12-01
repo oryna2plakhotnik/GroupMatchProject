@@ -39,6 +39,9 @@ const DAY_OPTIONS = DAY_LABELS.slice(1).map((label, i) => ({ value: String(i + 1
  */
 export default function LessonForm({ disciplineId, groups, revision, weekLimit, onChanged, lesson, onDone }: Props) {
   const editing = lesson !== undefined;
+  // Невідомі день, час і тижні не заповнюються припущеннями: порожнє поле в редагуванні означає «не змінювати».
+  const unknownHint = (missing: boolean | undefined) =>
+    editing && missing ? "Невідомо. Залиште порожнім, щоб не змінювати." : undefined;
   const uid = useId();
   const [type, setType] = useState<LessonCreateIn["type"]>(lesson?.type ?? "PRACTICE");
   const [groupIds, setGroupIds] = useState<string[]>(lesson?.groupIds ?? []);
@@ -262,7 +265,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
       )}
 
       <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.25fr)]">
-        <Field label="День" htmlFor={`${uid}-day`}>
+        <Field label="День" htmlFor={`${uid}-day`} hint={unknownHint(lesson?.day == null)}>
           <Dropdown
             id={`${uid}-day`}
             value={day === null ? "" : String(day)}
@@ -273,7 +276,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
           />
         </Field>
         <div className="grid grid-cols-2 items-start gap-3 md:contents">
-          <Field label="Початок" htmlFor={`${uid}-start`}>
+          <Field label="Початок" htmlFor={`${uid}-start`} hint={unknownHint(lesson?.startTime == null)}>
             <TimeCombobox
               id={`${uid}-start`}
               value={startTime}
@@ -284,7 +287,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
               required={!editing}
             />
           </Field>
-          <Field label="Кінець" htmlFor={`${uid}-end`}>
+          <Field label="Кінець" htmlFor={`${uid}-end`} hint={unknownHint(lesson?.endTime == null)}>
             <TimeInput
               id={`${uid}-end`}
               value={endTime}
@@ -296,7 +299,12 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
             />
           </Field>
         </div>
-        <Field label={`Тижні (1–${weekLimit})`} htmlFor={`${uid}-weeks`} error={weeksError}>
+        <Field
+          label={`Тижні (1–${weekLimit})`}
+          htmlFor={`${uid}-weeks`}
+          error={weeksError}
+          hint={unknownHint(!lesson?.weeks?.length)}
+        >
           <Input
             id={`${uid}-weeks`}
             value={weeksText}

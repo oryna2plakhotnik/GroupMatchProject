@@ -77,6 +77,7 @@ export default function DeleteDialog({ target, groups, lessons, revision, onChan
           )}
           {impact.sharedLectures.length > 0 && <li>Спільні лекції залишаться.</li>}
           <li>Підтвердження змінених груп буде знято, а результат аналізу очищено.</li>
+          <li>Остаточні наслідки визначає сервер; наведене тут — за наявними даними.</li>
         </ul>
       )}
       {target?.kind === "lesson" && (
