@@ -10,7 +10,8 @@ describe("attemptReplace: без автоповтору (епік 8 §6.4)", () 
     const replace = vi.fn().mockResolvedValue({});
     const getImpact = vi.fn();
     expect(await attemptReplace({ replace, impact: getImpact }, false)).toEqual({ kind: "REPLACED" });
-    expect(replace).toHaveBeenCalledExactlyOnceWith(false);
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith(false);
     expect(getImpact).not.toHaveBeenCalled();
   });
 
@@ -26,7 +27,8 @@ describe("attemptReplace: без автоповтору (епік 8 §6.4)", () 
   it("з підтвердженням шле PUT із true один раз", async () => {
     const replace = vi.fn().mockResolvedValue({});
     expect(await attemptReplace({ replace, impact: vi.fn() }, true)).toEqual({ kind: "REPLACED" });
-    expect(replace).toHaveBeenCalledExactlyOnceWith(true);
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith(true);
   });
 
   it("повторний 409 після підтвердження — помилка, а не новий діалог", async () => {

@@ -12,6 +12,7 @@ import {
 import { uploadResultLines, type UploadResultLine } from "../lib/uploadResults";
 import { fileStatusView } from "../lib/status";
 import { useBusy } from "../lib/useBusy";
+import { useReplaceFile } from "../lib/useReplaceFile";
 import Alert from "../ui/Alert";
 import { buttonClass } from "../ui/Button";
 import Card from "../ui/Card";
@@ -19,6 +20,7 @@ import Chip from "../ui/Chip";
 import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
 import ErrorNote from "./ErrorNote";
+import ReplaceConfirmDialog from "./ReplaceConfirmDialog";
 
 /** Перелік довший за це число згортається до перших `COLLAPSED_SHOWN` файлів (макет: «Переглянути всі файли (ще 3)»). */
 const COLLAPSE_AFTER = 3;
@@ -271,6 +273,21 @@ function ScheduleRow({ file, name, revision, inpReady, busy, onBusyChange, onRep
         </div>
       )}
 
+      {!failed && (
+        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
+          <ReplaceButton
+            file={file}
+            title={title}
+            revision={revision}
+            busy={busy}
+            onBusyChange={onBusyChange}
+            onReplaced={onReplaced}
+            onChanged={onChanged}
+            processed
+          />
+        </div>
+      )}
+
       {file.warnings.length > 0 && (
         <Alert tone="warn" title="Під час опрацювання є попередження">
           <ul className="mt-1 list-disc pl-[18px]">
@@ -295,22 +312,28 @@ interface ReplaceProps {
   onBusyChange: (busy: boolean) => void;
   onReplaced: (fileId: string, name: string) => void;
   onChanged: () => void;
+  /** Опрацьований файл: підпис «Завантажити новий файл» і нейтральний колір (для FAILED — «Замінити файл», червоний). */
+  processed?: boolean;
 }
 
-/** Заміна FAILED-розкладу (PUT /files/{id}); сервер не перевіряє, що це «той самий» розклад (§6.5). */
-function ReplaceButton({ file, title, revision, busy, onBusyChange, onReplaced, onChanged }: ReplaceProps) {
+/**
+ * Заміна розкладу (PUT /files/{id}); сервер не перевіряє, що це «той самий» розклад (§6.5). Для опрацьованого файлу,
+ * від якого залежать правки, сервер вимагає підтвердження втрати (8.4): діалог показує наслідки, повтор — лише за явною дією.
+ */
+function ReplaceButton({ file, title, revision, busy, onBusyChange, onReplaced, onChanged, processed = false }: ReplaceProps) {
   const [pickerKey, setPickerKey] = useState(0);
-  const replace = useMutation({
-    mutationFn: (chosen: File) => api.replaceFile(file.id, chosen, file.generation, revision),
-    onMutate: () => onBusyChange(true),
-    onSuccess: (_, chosen) => onReplaced(file.id, chosen.name),
+  const replace = useReplaceFile({
+    file,
+    revision,
+    onChanged,
+    onReplaced: (chosen) => onReplaced(file.id, chosen.name),
     // Поле скидається й після помилки, щоб той самий файл можна було вибрати знову (повтор після 412).
-    onSettled: () => {
-      setPickerKey((k) => k + 1);
-      onBusyChange(false);
-      onChanged();
-    },
+    onSettled: () => setPickerKey((k) => k + 1),
   });
+  useEffect(() => {
+    onBusyChange(replace.isPending);
+    return () => onBusyChange(false);
+  }, [replace.isPending, onBusyChange]);
   const waiting = busy && !replace.isPending;
   const waitingId = `replace-wait-${file.id}`;
 
@@ -318,23 +341,25 @@ function ReplaceButton({ file, title, revision, busy, onBusyChange, onReplaced, 
     <>
       <label
         aria-disabled={busy || undefined}
-        className={`inline-flex min-h-6 shrink-0 items-center rounded text-xs font-semibold text-err-fg underline ${
+        className={`inline-flex min-h-6 shrink-0 items-center rounded text-xs font-semibold underline ${
+          processed ? "text-accent" : "text-err-fg"
+        } ${
           replace.isPending || busy ? "pointer-events-none opacity-60" : "cursor-pointer"
         } focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
       >
-        {replace.isPending ? "Обробляємо…" : "Замінити файл"}
+        {replace.isPending ? "Обробляємо…" : processed ? "Завантажити новий файл" : "Замінити файл"}
         <input
           key={pickerKey}
           type="file"
           accept={ACCEPT}
-          aria-label={`Замінити файл: ${title}`}
+          aria-label={`${processed ? "Завантажити новий файл" : "Замінити файл"}: ${title}`}
           className="sr-only"
           aria-describedby={waiting ? waitingId : undefined}
           onChange={(e) => {
             const chosen = e.target.files?.[0];
             // Без `disabled`: фокус лишається на полі (WCAG 2.4.3); вибір під час іншої мутації відкидається.
             e.target.value = "";
-            if (chosen && !busy) replace.mutate(chosen);
+            if (chosen && !busy) replace.start(chosen);
           }}
         />
       </label>
@@ -344,8 +369,16 @@ function ReplaceButton({ file, title, revision, busy, onBusyChange, onReplaced, 
         </p>
       )}
       <div className="basis-full empty:hidden">
-        <ErrorNote error={replace.error} />
+        <ErrorNote error={replace.pending ? null : replace.error} />
       </div>
+      <ReplaceConfirmDialog
+        impact={replace.pending?.impact ?? null}
+        sourceType="SCHEDULE"
+        busy={busy}
+        error={replace.error}
+        onConfirm={replace.confirm}
+        onCancel={replace.cancel}
+      />
     </>
   );
 }

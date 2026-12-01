@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type FileDTO } from "../api";
 import { fileStatusView } from "../lib/status";
+import { useReplaceFile } from "../lib/useReplaceFile";
 import { useBusy } from "../lib/useBusy";
 import Alert from "../ui/Alert";
 import { buttonClass } from "../ui/Button";
@@ -9,6 +10,7 @@ import Card from "../ui/Card";
 import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
 import ErrorNote from "./ErrorNote";
+import ReplaceConfirmDialog from "./ReplaceConfirmDialog";
 
 interface Props {
   file: FileDTO | undefined;
@@ -30,31 +32,36 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
   // Будь-яка мутація сесії (не лише завантаження): вибір файлу не надсилає запит зі старою ревізією.
   const busy = useBusy();
 
+  // Перше завантаження (файлу ще немає); заміну наявного файлу веде `useReplaceFile` із підтвердженням втрати правок.
   const mutation = useMutation({
-    mutationFn: async (chosen: File): Promise<void> => {
-      if (file) await api.replaceFile(file.id, chosen, file.generation, revision);
-      else await api.uploadInp(chosen, revision);
-    },
+    mutationFn: (chosen: File) => api.uploadInp(chosen, revision),
     onSuccess: (_, chosen) => {
       setShownName(chosen.name);
       onChanged();
     },
     onError: onChanged,
   });
+  const replace = useReplaceFile({
+    file: file ?? ({ id: "", generation: 0 } as FileDTO),
+    revision,
+    onChanged,
+    onReplaced: (chosen) => setShownName(chosen.name),
+  });
+  const processing = mutation.isPending || replace.isPending;
 
   useEffect(() => {
     if (!busy) setIgnored(false);
   }, [busy]);
 
-  const canUpload = !file || file.status === "FAILED";
+  const failed = file?.status === "FAILED";
 
   const picker = (className: string, label: ReactNode) => (
     <label
       aria-disabled={busy || undefined}
       className={`${className} ${PICKER_FOCUS} ${busy ? "pointer-events-none opacity-60" : "cursor-pointer"}`}
     >
-      {mutation.isPending && <Icon name="spinner" />}
-      {mutation.isPending ? "Обробляємо…" : label}
+      {processing && <Icon name="spinner" />}
+      {processing ? "Обробляємо…" : label}
       <input
         type="file"
         accept="application/pdf,.pdf"
@@ -66,6 +73,7 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
           e.target.value = "";
           if (!chosen) return;
           if (busy) setIgnored(true);
+          else if (file) replace.start(chosen);
           else mutation.mutate(chosen);
         }}
       />
@@ -88,7 +96,17 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
             <Icon name="file" size={20} className="shrink-0 text-accent" />
             <span className="min-w-0 break-words text-xs font-semibold">{shownName ?? file.filename}</span>
           </span>
-          {canUpload && picker("inline-flex items-center gap-1.5 rounded text-xs font-semibold text-accent hover:underline", <>Замінити<span className="sr-only"> файл ІНП</span></>)}
+          {picker(
+            "inline-flex items-center gap-1.5 rounded text-xs font-semibold text-accent hover:underline",
+            // FAILED — виправлення ("Замінити"); опрацьований ІНП можна замінити новим (з підтвердженням втрати правок).
+            failed ? (
+              <>
+                Замінити<span className="sr-only"> файл ІНП</span>
+              </>
+            ) : (
+              "Завантажити новий ІНП"
+            ),
+          )}
         </div>
       )}
 
@@ -127,7 +145,15 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
           </p>
         )}
       </div>
-      <ErrorNote error={mutation.error} />
+      <ErrorNote error={mutation.error ?? (replace.pending ? null : replace.error)} />
+      <ReplaceConfirmDialog
+        impact={replace.pending?.impact ?? null}
+        sourceType="INP"
+        busy={busy}
+        error={replace.error}
+        onConfirm={replace.confirm}
+        onCancel={replace.cancel}
+      />
     </Card>
   );
 }
