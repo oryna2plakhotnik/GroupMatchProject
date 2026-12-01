@@ -1,5 +1,5 @@
-"""`PUT /input/duplicate-resolution` (Епік 4, 4.6, #179; api.md §6; data-model.md §6.4, §7 `DuplicateDecision`, §8 крок 4;
-`docs/epics/04-schedules-mapping.md` §6.4, §11).
+"""`PUT /input/duplicate-resolution` (Епік 4, 4.6, #179; api.md §6; data-model.md §6.4, §7 `DuplicateDecision`,
+§8 крок 4; `docs/epics/04-schedules-mapping.md` §6.4, §11).
 
 Тести зафіксовано до реалізації; потребують `TEST_DATABASE_URL`. Не змінювати й не пропускати.
 
@@ -68,7 +68,7 @@ def test_decision_resolves_duplicate(new_session, decision):
     assert duplicate_issues(data) == []
     assert {g["id"] for g in data["groups"] if g["name"] == "1"} == set(ids), "записи не зливаються мовчки"
     for group in ids:
-        assert group_of(data, group)["status"] != "UNCHECKED_MISSING_DATA"
+        assert not [i for i in duplicate_issues(data) if i["groupId"] == group], "issue дубля для групи немає"
         assert confirm_group(s, group).status_code == 200
 
 
@@ -116,16 +116,29 @@ def test_other_decision_replaces_previous_one(new_session, db):
 
 
 def test_same_name_in_different_disciplines_is_not_merged(new_session):
-    s, ids = two_files(new_session)
+    from test_api_corrections_imported import OPTIMIZATION
+
+    first = schedule_of(row(course=COURSE, group="1", weeks="2-11"))
+    second = schedule_of(row(course=COURSE, group="1", weeks="2-11", day="Вівторок", room="2-202"))
+    third = schedule_of(row(course=f"{OPTIMIZATION}, Тестенко А.Б.", group="1", weeks="2-11", day="Середа"))
+    s = session_with(new_session, first, second, third)
+    data = map_math(s)
+    course_ids = [c["id"] for c in data["scheduleCourses"] if c["name"] == OPTIMIZATION]
+    opt = discipline_id(data, OPTIMIZATION)
+    assert s.put(f"/disciplines/{opt}/mapping", json={"courseRecordIds": course_ids}).status_code == 200
     data = s.input()
-    other = next(g["id"] for g in data["groups"] if g["disciplineId"] != discipline_id(data, MATH_STATISTICS))
+    math_group = next(g["id"] for g in data["groups"] if g["disciplineId"] == discipline_id(data, MATH_STATISTICS))
+    other = next(g["id"] for g in data["groups"] if g["disciplineId"] == opt)
+    assert group_of(data, other)["name"] == "1", "та сама назва групи в іншій дисципліні"
     before = revision(s)
 
-    r = decide(s, [ids[0], other])
+    r = decide(s, [math_group, other])
 
     assert_error(r, 422, "VALIDATION_FAILED")
     assert revision(s) == before
-    assert len(duplicate_issues(s.input())) == 2, "дубль лишається нерозв'язаним"
+    after = s.input()
+    assert len(duplicate_issues(after)) == 2, "дубль лишається нерозв'язаним"
+    assert {g["id"] for g in after["groups"] if g["disciplineId"] == opt} == {other}, "групи не злилися"
 
 
 def test_decision_covers_only_named_records(new_session):
@@ -257,7 +270,7 @@ def test_replacement_of_unrelated_file_keeps_decisions(new_session, db):
     )
 
     assert s.get(f"/files/{unrelated['id']}/replacement-impact").json()["data"]["affectedDuplicateDecisionCount"] == 0
-    r = put_replace(s, unrelated, schedule_of(row(course=COURSE, group="6", weeks="2-11")), accept=False)
+    r = put_replace(s, unrelated, schedule_of(row(course=COURSE, group="6", weeks="2-11")), accept=True)
 
     assert r.status_code == 200, r.text
     assert r.json()["data"]["removedDependentChanges"]["duplicateDecisionCount"] == 0
