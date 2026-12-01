@@ -35,7 +35,7 @@ export default function AttendanceButton({ discipline, revision, onChanged }: Pr
         size="sm"
         icon={none ? "plus" : "minus-circle"}
         loading={mutation.isPending}
-        disabled={busy}
+        busy={busy}
         onClick={() => mutation.mutate()}
         aria-label={`${label}: ${discipline.name}`}
       >

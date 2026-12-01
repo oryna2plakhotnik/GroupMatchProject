@@ -16,6 +16,8 @@ interface Props {
   onChange: (value: string) => void;
   listLabel: string;
   disabled?: boolean;
+  /** Зміни тимчасово заблоковано (триває мутація), але фокус лишається: `aria-disabled` замість `disabled`. */
+  busy?: boolean;
   /** Текст, коли значення не вибрано. */
   placeholder?: string;
 }
@@ -25,7 +27,7 @@ interface Props {
  * біле поле зі стрілкою праворуч. Замість нативного `<select>`, який на macOS має інший вигляд.
  * Клавіатура — логіка `TimeCombobox` плюс поведінка нативного select (`dropdownKeyAction`); фокус увесь час лишається на кнопці.
  */
-export default function Dropdown({ id, value, options, onChange, listLabel, disabled, placeholder }: Props) {
+export default function Dropdown({ id, value, options, onChange, listLabel, disabled, busy, placeholder }: Props) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const root = useRef<HTMLDivElement>(null);
@@ -36,6 +38,7 @@ export default function Dropdown({ id, value, options, onChange, listLabel, disa
   const current = options.find((o) => o.value === value);
 
   function openList() {
+    if (busy) return;
     setActive(Math.max(0, options.findIndex((o) => o.value === value)));
     setOpen(true);
   }
@@ -47,6 +50,7 @@ export default function Dropdown({ id, value, options, onChange, listLabel, disa
   }
 
   function onKeyDown(e: React.KeyboardEvent) {
+    if (busy) return;
     const action = dropdownKeyAction({ open, key: e.key, active, length: options.length });
     if (!action) return;
     e.preventDefault();
@@ -80,6 +84,7 @@ export default function Dropdown({ id, value, options, onChange, listLabel, disa
         type="button"
         role="combobox"
         disabled={disabled}
+        aria-disabled={busy || undefined}
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-controls={open ? listId : undefined}

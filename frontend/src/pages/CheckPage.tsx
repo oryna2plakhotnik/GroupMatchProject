@@ -2,11 +2,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { api } from "../api";
+import AddDisciplineForm from "../components/AddDisciplineForm";
 import DisciplineCard from "../components/DisciplineCard";
 import ErrorNote from "../components/ErrorNote";
 import PlanListConfirm from "../components/PlanListConfirm";
 import AnalysisWaiting from "../components/result/AnalysisWaiting";
 import RunAnalysisPanel from "../components/RunAnalysisPanel";
+import SessionWeekCount from "../components/SessionWeekCount";
 import { needsAttention, sortByAttention } from "../lib/attention";
 import { isInpReady, readinessView } from "../lib/status";
 import { chooseScope } from "../lib/runAnalysis";
@@ -18,8 +20,6 @@ import Card from "../ui/Card";
 import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
 import Stepper from "../ui/Stepper";
-
-const NOT_IMPLEMENTED = ["Загальний календар усіх занять"];
 
 type Filter = "attention" | "all";
 
@@ -158,6 +158,7 @@ export default function CheckPage() {
               </ul>
             </Alert>
           )}
+          <SessionWeekCount key={data.period.weekCount} period={data.period} revision={revision} onChanged={refresh} />
           {data.period.effectiveWeekCount > data.period.weekCount && (
             <Alert tone="warn">
               Заняття сягають {data.period.effectiveWeekCount}-го тижня, а навчальних тижнів у семестрі —{" "}
@@ -205,6 +206,8 @@ export default function CheckPage() {
               </ul>
             </section>
           )}
+
+          <AddDisciplineForm revision={revision} onChanged={refresh} />
         </div>
 
         {/* Закріплена колонка не вище вікна: довгий вміст прокручується всередині, а не зникає за краєм екрана. */}
@@ -242,15 +245,6 @@ export default function CheckPage() {
               <Icon name="arrow-left" />
               Додати дані
             </Link>
-          </Card>
-
-          <Card dashed className="space-y-2.5">
-            <h2 className="text-h3 text-neu-fg">Ще не реалізовано</h2>
-            <ul className="list-disc pl-5 text-small text-muted">
-              {NOT_IMPLEMENTED.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
           </Card>
         </aside>
       </div>

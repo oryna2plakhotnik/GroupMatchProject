@@ -44,7 +44,7 @@ export default function GroupConfirmButton({
         size="sm"
         icon={confirmed ? "x-circle" : "check-circle"}
         loading={mutation.isPending}
-        disabled={busy}
+        busy={busy}
         onClick={() => mutation.mutate()}
         aria-label={`${label}: група ${group.name}, ${disciplineName}`}
       >

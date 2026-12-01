@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { CalendarSource } from "../../lib/analysisView";
 import { clampWeek, layoutClusters, lessonsForWeek, timeAxis, toMinutes, visibleDays } from "../../lib/calendarLayout";
 import type { PlacedEvent, PlacedLesson } from "../../lib/calendarLayout";
@@ -25,7 +25,11 @@ interface Props {
   context: CalendarContext;
   focusedGroupId: string | null;
   onFocusGroup: (groupId: string | null) => void;
-  onOpenAlternatives: (disciplineId: string) => void;
+  onOpenAlternatives?: (disciplineId: string) => void;
+  /** Повідомляє сторінку про показаний тиждень (з урахуванням стискання), щоб передати його у звіт. Лише подання. */
+  onWeekChange?: (week: number) => void;
+  /** За замовчуванням `true`. На `/result` секція «Не вдалося розмістити» стоїть у правій колонці (`ResultUnplaced`). */
+  showUnplaced?: boolean;
 }
 
 const minutesLabel = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -34,13 +38,16 @@ const minutesLabel = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0
  * Єдиний календар «Усі заняття» (ADR-0007). Лише відображає `CalendarSource`; перемикання тижня, картка й фокус групи —
  * локальний стан без запитів і мутацій. Одночасні події однієї комірки йдуть рядками одна під одною (дизайн 5.0).
  */
-export default function AllLessonsCalendar({ source, context, focusedGroupId, onFocusGroup, onOpenAlternatives }: Props) {
+export default function AllLessonsCalendar({ source, context, focusedGroupId, onFocusGroup, onOpenAlternatives, onWeekChange, showUnplaced = true }: Props) {
   const [week, setWeek] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const weekCount = Math.max(1, context.effectiveWeekCount);
   // Кількість тижнів може зменшитися зі зміною джерела: стан тижня теж стискається, а не лише вивід.
   const w = clampWeek(week, weekCount);
   if (w !== week) setWeek(w);
+  useEffect(() => {
+    onWeekChange?.(w);
+  }, [w, onWeekChange]);
 
   const view = useMemo(() => {
     const days = visibleDays(source.lessons, weekCount);
@@ -117,8 +124,8 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
       {/* Широкі екрани: сітка днів × початків занять. Контейнер прокручується сам, сторінка — ні. */}
       <div className="hidden overflow-x-auto md:block">
         <div
-          className="grid min-w-[760px] gap-1.5 text-[12px]"
-          style={{ gridTemplateColumns: `56px repeat(${view.days.length}, minmax(130px, 1fr))` }}
+          className="grid min-w-[600px] gap-1.5 text-[12px]"
+          style={{ gridTemplateColumns: `56px repeat(${view.days.length}, minmax(96px, 1fr))` }}
         >
           <div />
           {view.days.map((d) => (
@@ -169,7 +176,9 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
         </>
       )}
 
-      <UnplacedList lessons={source.lessons} records={context.unresolvedRecords} ctx={context} weekCount={weekCount} />
+      {showUnplaced && (
+        <UnplacedList lessons={source.lessons} records={context.unresolvedRecords} ctx={context} weekCount={weekCount} />
+      )}
     </section>
   );
 }

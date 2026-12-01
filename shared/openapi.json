@@ -115,6 +115,76 @@
             }
           }
         }
+      },
+      "patch": {
+        "summary": "Зміна кількості тижнів",
+        "operationId": "patch_session_api_v1_session_patch",
+        "parameters": [
+          {
+            "name": "X-Session-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionPatchIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_SessionPatchedDTO_"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "ErrorObject (api.md §10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/input": {
@@ -500,6 +570,78 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Envelope_ReplacementImpactDTO_"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "ErrorObject (api.md §10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/disciplines": {
+      "post": {
+        "summary": "Ручне додавання пропущеної дисципліни ІНП",
+        "operationId": "add_discipline_api_v1_disciplines_post",
+        "parameters": [
+          {
+            "name": "X-Session-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisciplineCreateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_DisciplineCreatedDTO_"
                 }
               }
             }
@@ -2151,6 +2293,62 @@
         ],
         "title": "DisciplineAnalysis"
       },
+      "DisciplineCreateIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "MANDATORY",
+                  "ELECTIVE_PROFESSIONAL",
+                  "ELECTIVE_FREE_CHOICE"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "confirmedPresentInInp": {
+            "type": "boolean",
+            "const": true,
+            "title": "Confirmedpresentininp"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "confirmedPresentInInp"
+        ],
+        "title": "DisciplineCreateIn",
+        "description": "Відновлення пропущеного пункту ІНП (api.md §6): назву перевіряє сервіс; семестр — із сесії."
+      },
+      "DisciplineCreatedDTO": {
+        "properties": {
+          "disciplineId": {
+            "type": "string",
+            "title": "Disciplineid"
+          },
+          "mutation": {
+            "$ref": "#/components/schemas/MutationDTO"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "disciplineId",
+          "mutation"
+        ],
+        "title": "DisciplineCreatedDTO"
+      },
       "DisciplineDTO": {
         "properties": {
           "id": {
@@ -2323,6 +2521,23 @@
         ],
         "title": "Envelope[AnalysisDTO]"
       },
+      "Envelope_DisciplineCreatedDTO_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DisciplineCreatedDTO"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[DisciplineCreatedDTO]"
+      },
       "Envelope_FileReplacedDTO_": {
         "properties": {
           "data": {
@@ -2475,6 +2690,23 @@
           "meta"
         ],
         "title": "Envelope[SessionCreatedDTO]"
+      },
+      "Envelope_SessionPatchedDTO_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SessionPatchedDTO"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[SessionPatchedDTO]"
       },
       "Envelope_SessionStateDTO_": {
         "properties": {
@@ -3999,6 +4231,40 @@
           "period"
         ],
         "title": "SessionCreatedDTO"
+      },
+      "SessionPatchIn": {
+        "properties": {
+          "weekCount": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Weekcount"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "weekCount"
+        ],
+        "title": "SessionPatchIn",
+        "description": "`PATCH /session` змінює лише `weekCount` (api.md §2); семестр не змінюється."
+      },
+      "SessionPatchedDTO": {
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/PeriodDTO"
+          },
+          "mutation": {
+            "$ref": "#/components/schemas/MutationDTO"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "period",
+          "mutation"
+        ],
+        "title": "SessionPatchedDTO"
       },
       "SessionStateDTO": {
         "properties": {

@@ -7,11 +7,13 @@ interface FieldProps {
   htmlFor: string;
   hint?: string;
   error?: string | null;
+  /** `id` повідомлення про помилку: для `aria-describedby` елемента форми. */
+  errorId?: string;
   children: ReactNode;
 }
 
 /** Підпис + елемент форми + підказка або помилка (помилка з іконкою й текстом). */
-export function Field({ label, htmlFor, hint, error, children }: FieldProps) {
+export function Field({ label, htmlFor, hint, error, errorId, children }: FieldProps) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={htmlFor} className="text-small font-medium leading-[18px]">
@@ -19,7 +21,7 @@ export function Field({ label, htmlFor, hint, error, children }: FieldProps) {
       </label>
       {children}
       {error ? (
-        <p role="alert" className="flex items-start gap-1.5 text-small leading-[18px] text-err-fg">
+        <p id={errorId} role="alert" className="flex items-start gap-1.5 text-small leading-[18px] text-err-fg">
           <Icon name="x-circle" size={14} className="mt-0.5" />
           {error}
         </p>

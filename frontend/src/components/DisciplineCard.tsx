@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 import type {
   DisciplineDTO,
   FileDTO,
@@ -10,6 +10,7 @@ import type {
   UnresolvedRecordDTO,
 } from "../api";
 import { canDeclareNoClasses } from "../lib/confirmUi";
+import { useBusy } from "../lib/useBusy";
 import {
   CONFIRM_LABELS,
   DAY_SHORT_LABELS,
@@ -33,10 +34,12 @@ import Chip from "../ui/Chip";
 import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
 import AttendanceButton from "./AttendanceButton";
+import DeleteDialog, { type DeleteTarget } from "./DeleteDialog";
 import DisciplineEditForm from "./DisciplineEditForm";
 import { duplicateClusters, withClusterPeers } from "../lib/duplicates";
 import DuplicateResolution from "./DuplicateResolution";
 import GroupConfirmButton from "./GroupConfirmButton";
+import GroupRenameForm from "./GroupRenameForm";
 import LessonForm from "./LessonForm";
 import MappingBlock from "./MappingBlock";
 
@@ -67,7 +70,26 @@ interface Props {
  * лише коли не вміщується (на вузькому екрані). Група — один блок на всю ширину, а не колонка: так заняття
  * не розпадається на кілька рядків.
  */
-function LessonLine({ lesson, files }: { lesson: LessonDTO; files: FileDTO[] }) {
+function LessonLine({
+  lesson,
+  files,
+  label,
+  buttonId,
+  busy,
+  onEdit,
+  onDelete,
+}: {
+  lesson: LessonDTO;
+  files: FileDTO[];
+  /** Короткий опис заняття для доступних назв кнопок. */
+  label: string;
+  /** Унікальний `id` кнопки «Змінити»: заняття може бути показане під кількома групами. */
+  buttonId: string;
+  busy: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const edited = manuallyEditedView(lesson.provenance.manuallyEditedFields);
   const unplaced = lesson.calendarPlacement.status === "UNPLACED";
   const sources = lessonSources(lesson.provenance, files);
   const weeks = formatWeeks(lesson.weeks);
@@ -83,6 +105,15 @@ function LessonLine({ lesson, files }: { lesson: LessonDTO; files: FileDTO[] }) 
         <span className="text-[13px] text-muted">{lesson.weeks && lesson.weeks.length > 0 ? `тижні ${weeks}` : weeks}</span>
         {lesson.teacher && <span className="text-[13px] text-muted">{lesson.teacher}</span>}
         {lesson.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
+        {edited && <StatusChip view={edited} />}
+        <span className="inline-flex items-center gap-3">
+          <Button id={buttonId} variant="link" busy={busy} onClick={onEdit} aria-label={`Змінити заняття: ${label}`}>
+            Змінити
+          </Button>
+          <Button variant="link" busy={busy} onClick={onDelete} aria-label={`Видалити заняття: ${label}`} className="!text-err-fg">
+            Видалити
+          </Button>
+        </span>
         {unplaced && (
           <Chip tone="warn" icon="alert">
             Не розміщено
@@ -122,6 +153,17 @@ export default function DisciplineCard({
   onChanged,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const busy = useBusy();
+  // Практичне, спільне для кількох груп, показано під кожною з них: форма відкривається лише там, де натиснули.
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [renamingGroupId, setRenamingGroupId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  /** Кнопка, що відкрила форму, після закриття знову отримує фокус; після видалення — заголовок картки. */
+  const focusAfter = (id: string | null) => () =>
+    requestAnimationFrame(() => (id ? document.getElementById(id) : heading.current)?.focus());
+  const lessonLabel = (l: LessonDTO) =>
+    `${l.type === "LECTURE" ? "спільна лекція" : l.type === "PRACTICE" ? "практичне" : "тип не визначено"}, ${l.day ? DAY_SHORT_LABELS[l.day] : "день не вказано"} ${l.startTime ?? "?"}`;
   const [editOpen, setEditOpen] = useState(false);
   const edited = manuallyEditedView(discipline.provenance.manuallyEditedFields);
   const [expanded, setExpanded] = useState(!collapsedByDefault);
@@ -137,7 +179,9 @@ export default function DisciplineCard({
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 sm:flex-nowrap">
         <div className="max-sm:contents sm:flex sm:min-w-0 sm:flex-1 sm:flex-wrap sm:items-start sm:gap-x-3 sm:gap-y-2">
           <div className="min-w-0 max-w-full max-sm:flex-1">
-            <h3 className="text-h3">{discipline.name}</h3>
+            <h3 ref={heading} tabIndex={-1} className="text-h3 outline-none">
+              {discipline.name}
+            </h3>
             <p className="text-small text-muted">
               {discipline.type ? DISCIPLINE_TYPE_LABELS[discipline.type] : "Тип не визначено"}
               {!expanded && ` · груп: ${groups.length}`}
@@ -198,7 +242,33 @@ export default function DisciplineCard({
             <p className="text-small text-muted">Спільні лекції (обов’язкові для всіх груп)</p>
             <ul className="mt-1">
               {lectures.map((l) => (
-                <LessonLine key={l.id} lesson={l} files={files} />
+                <Fragment key={l.id}>
+                  <LessonLine
+                    lesson={l}
+                    files={files}
+                    label={lessonLabel(l)}
+                    buttonId={`edit-lesson-lecture-${l.id}`}
+                    busy={busy}
+                    onEdit={() => setEditingKey(`lecture:${l.id}`)}
+                    onDelete={() => setDeleteTarget({ kind: "lesson", lessonId: l.id, label: lessonLabel(l) })}
+                  />
+                  {editingKey === `lecture:${l.id}` && (
+                    <LessonEditSlot>
+                      <LessonForm
+                        lesson={l}
+                        disciplineId={discipline.id}
+                        groups={groups}
+                        revision={revision}
+                        weekLimit={weekLimit}
+                        onChanged={onChanged}
+                        onDone={() => {
+                          setEditingKey(null);
+                          focusAfter(`edit-lesson-lecture-${l.id}`)();
+                        }}
+                      />
+                    </LessonEditSlot>
+                  )}
+                </Fragment>
               ))}
             </ul>
           </div>
@@ -227,11 +297,69 @@ export default function DisciplineCard({
                     <span className="text-[14px] font-semibold leading-5">Група {g.name}</span>
                     <StatusChip view={groupStatusView(g.status)} />
                     {g.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
+                    {manuallyEditedView(g.provenance.manuallyEditedFields) && (
+                      <StatusChip view={manuallyEditedView(g.provenance.manuallyEditedFields)!} />
+                    )}
+                    <Button
+                      id={`rename-group-${g.id}`}
+                      variant="link"
+                      busy={busy}
+                      onClick={() => setRenamingGroupId(g.id)}
+                      aria-label={`Змінити групу ${g.name}: ${discipline.name}`}
+                    >
+                      Змінити
+                    </Button>
+                    <Button
+                      variant="link"
+                      busy={busy}
+                      onClick={() => setDeleteTarget({ kind: "group", groupId: g.id })}
+                      aria-label={`Видалити групу ${g.name}: ${discipline.name}`}
+                      className="!text-err-fg"
+                    >
+                      Видалити
+                    </Button>
                   </div>
+                  {renamingGroupId === g.id && (
+                    <GroupRenameForm
+                      group={g}
+                      revision={revision}
+                      onChanged={onChanged}
+                      onDone={() => {
+                        setRenamingGroupId(null);
+                        focusAfter(`rename-group-${g.id}`)();
+                      }}
+                    />
+                  )}
                   {own.length > 0 ? (
                     <ul className="mt-1">
                       {own.map((l) => (
-                        <LessonLine key={l.id} lesson={l} files={files} />
+                        <Fragment key={l.id}>
+                          <LessonLine
+                            lesson={l}
+                            files={files}
+                            label={lessonLabel(l)}
+                            buttonId={`edit-lesson-${g.id}-${l.id}`}
+                            busy={busy}
+                            onEdit={() => setEditingKey(`${g.id}:${l.id}`)}
+                            onDelete={() => setDeleteTarget({ kind: "lesson", lessonId: l.id, label: lessonLabel(l) })}
+                          />
+                          {editingKey === `${g.id}:${l.id}` && (
+                            <LessonEditSlot>
+                              <LessonForm
+                                lesson={l}
+                                disciplineId={discipline.id}
+                                groups={groups}
+                                revision={revision}
+                                weekLimit={weekLimit}
+                                onChanged={onChanged}
+                                onDone={() => {
+                                  setEditingKey(null);
+                                  focusAfter(`edit-lesson-${g.id}-${l.id}`)();
+                                }}
+                              />
+                            </LessonEditSlot>
+                          )}
+                        </Fragment>
                       ))}
                     </ul>
                   ) : (
@@ -255,6 +383,10 @@ export default function DisciplineCard({
         ) : discipline.status === "NEEDS_MATCHING_CONFIRMATION" ? null : (
           <p className="text-small text-muted">{emptyDisciplineNote(discipline.status, courses.length > 0)}</p>
         )}
+
+        <p className="text-small text-muted">
+          Дисципліну ІНП видалити не можна: за потреби змініть її відповідник чи дані занять.
+        </p>
 
         {unresolved.length > 0 && (
           <Alert tone="warn" title="Не вдалося розмістити записи розкладу">
@@ -303,6 +435,22 @@ export default function DisciplineCard({
           />
         )}
       </div>
+      <DeleteDialog
+        target={deleteTarget}
+        groups={groups}
+        lessons={lessons}
+        revision={revision}
+        onChanged={onChanged}
+        onClose={(deleted) => {
+          setDeleteTarget(null);
+          // Видалений елемент уже не в DOM: фокус повертається на заголовок картки, а не губиться.
+          if (deleted) focusAfter(null)();
+        }}
+      />
     </Card>
   );
+}
+
+function LessonEditSlot({ children }: { children: ReactNode }) {
+  return <li className="my-2 list-none">{children}</li>;
 }

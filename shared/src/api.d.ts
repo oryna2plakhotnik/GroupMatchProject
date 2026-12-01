@@ -52,7 +52,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Зміна кількості тижнів */
+        patch: operations["patch_session_api_v1_session_patch"];
         trace?: never;
     };
     "/api/v1/input": {
@@ -151,6 +152,23 @@ export interface paths {
         get: operations["replacement_impact_api_v1_files__file_id__replacement_impact_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/disciplines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ручне додавання пропущеної дисципліни ІНП */
+        post: operations["add_discipline_api_v1_disciplines_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -529,6 +547,27 @@ export interface components {
             /** Explanation */
             explanation: string;
         };
+        /**
+         * DisciplineCreateIn
+         * @description Відновлення пропущеного пункту ІНП (api.md §6): назву перевіряє сервіс; семестр — із сесії.
+         */
+        DisciplineCreateIn: {
+            /** Name */
+            name: string;
+            /** Type */
+            type: ("MANDATORY" | "ELECTIVE_PROFESSIONAL" | "ELECTIVE_FREE_CHOICE") | null;
+            /**
+             * Confirmedpresentininp
+             * @constant
+             */
+            confirmedPresentInInp: true;
+        };
+        /** DisciplineCreatedDTO */
+        DisciplineCreatedDTO: {
+            /** Disciplineid */
+            disciplineId: string;
+            mutation: components["schemas"]["MutationDTO"];
+        };
         /** DisciplineDTO */
         DisciplineDTO: {
             /** Id */
@@ -602,6 +641,11 @@ export interface components {
             data: components["schemas"]["AnalysisDTO"];
             meta: components["schemas"]["Meta"];
         };
+        /** Envelope[DisciplineCreatedDTO] */
+        Envelope_DisciplineCreatedDTO_: {
+            data: components["schemas"]["DisciplineCreatedDTO"];
+            meta: components["schemas"]["Meta"];
+        };
         /** Envelope[FileReplacedDTO] */
         Envelope_FileReplacedDTO_: {
             data: components["schemas"]["FileReplacedDTO"];
@@ -645,6 +689,11 @@ export interface components {
         /** Envelope[SessionCreatedDTO] */
         Envelope_SessionCreatedDTO_: {
             data: components["schemas"]["SessionCreatedDTO"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[SessionPatchedDTO] */
+        Envelope_SessionPatchedDTO_: {
+            data: components["schemas"]["SessionPatchedDTO"];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[SessionStateDTO] */
@@ -1164,6 +1213,19 @@ export interface components {
             sessionId: string;
             period: components["schemas"]["PeriodDTO"];
         };
+        /**
+         * SessionPatchIn
+         * @description `PATCH /session` змінює лише `weekCount` (api.md §2); семестр не змінюється.
+         */
+        SessionPatchIn: {
+            /** Weekcount */
+            weekCount: number;
+        };
+        /** SessionPatchedDTO */
+        SessionPatchedDTO: {
+            period: components["schemas"]["PeriodDTO"];
+            mutation: components["schemas"]["MutationDTO"];
+        };
         /** SessionStateDTO */
         SessionStateDTO: {
             period: components["schemas"]["PeriodDTO"];
@@ -1324,6 +1386,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_SessionStateDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    patch_session_api_v1_session_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+                "If-Match"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionPatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_SessionPatchedDTO_"];
                 };
             };
             /** @description ErrorObject (api.md §10) */
@@ -1538,6 +1636,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_ReplacementImpactDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    add_discipline_api_v1_disciplines_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+                "If-Match"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisciplineCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_DisciplineCreatedDTO_"];
                 };
             };
             /** @description ErrorObject (api.md §10) */
