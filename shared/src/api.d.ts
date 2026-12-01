@@ -141,6 +141,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/disciplines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ручне додавання пропущеної дисципліни ІНП */
+        post: operations["add_discipline_api_v1_disciplines_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/disciplines/{discipline_id}/groups": {
         parameters: {
             query?: never;
@@ -513,6 +530,27 @@ export interface components {
             /** Explanation */
             explanation: string;
         };
+        /**
+         * DisciplineCreateIn
+         * @description Відновлення пропущеного пункту ІНП (api.md §6): назву перевіряє сервіс; семестр — із сесії.
+         */
+        DisciplineCreateIn: {
+            /** Name */
+            name: string;
+            /** Type */
+            type: ("MANDATORY" | "ELECTIVE_PROFESSIONAL" | "ELECTIVE_FREE_CHOICE") | null;
+            /**
+             * Confirmedpresentininp
+             * @constant
+             */
+            confirmedPresentInInp: true;
+        };
+        /** DisciplineCreatedDTO */
+        DisciplineCreatedDTO: {
+            /** Disciplineid */
+            disciplineId: string;
+            mutation: components["schemas"]["MutationDTO"];
+        };
         /** DisciplineDTO */
         DisciplineDTO: {
             /** Id */
@@ -564,6 +602,11 @@ export interface components {
         /** Envelope[AnalysisDTO] */
         Envelope_AnalysisDTO_: {
             data: components["schemas"]["AnalysisDTO"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[DisciplineCreatedDTO] */
+        Envelope_DisciplineCreatedDTO_: {
+            data: components["schemas"]["DisciplineCreatedDTO"];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[FileReplacedDTO] */
@@ -1520,6 +1563,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_ReplacementImpactDTO_"];
+                };
+            };
+            /** @description ErrorObject (api.md §10) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    add_discipline_api_v1_disciplines_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Session-ID"?: string | null;
+                "If-Match"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisciplineCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_DisciplineCreatedDTO_"];
                 };
             };
             /** @description ErrorObject (api.md §10) */

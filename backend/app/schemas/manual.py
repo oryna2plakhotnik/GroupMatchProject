@@ -1,10 +1,32 @@
 """Тіла й відповіді ручного додавання (api.md §6)."""
 
+from typing import Literal
 from uuid import UUID
 
-from pydantic import StrictInt
+from pydantic import StrictInt, field_validator
 
-from app.schemas.common import ApiModel, LessonType, MutationDTO, Time
+from app.schemas.common import ApiModel, DisciplineType, LessonType, MutationDTO, Time
+
+
+class DisciplineCreateIn(ApiModel):
+    """Відновлення пропущеного пункту ІНП (api.md §6): назву перевіряє сервіс; семестр — із сесії."""
+
+    name: str
+    type: DisciplineType | None
+    confirmed_present_in_inp: Literal[True]
+
+    @field_validator("confirmed_present_in_inp", mode="before")
+    @classmethod
+    def _only_boolean_true(cls, value: object) -> object:
+        # `Literal[True]` пропускає `1` (1 == True); підтвердженням є лише булеве `true`.
+        if not isinstance(value, bool):
+            raise ValueError("Очікується булеве значення true.")
+        return value
+
+
+class DisciplineCreatedDTO(ApiModel):
+    discipline_id: str
+    mutation: MutationDTO
 
 
 class GroupCreateIn(ApiModel):

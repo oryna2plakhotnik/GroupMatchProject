@@ -186,6 +186,13 @@ export const api = {
       body: patch,
       revision,
     }),
+  /** Відновлення пропущеного пункту ІНП (api.md §6): семестр бере сервер; підтвердження — завжди `true`. */
+  addDiscipline: (name: string, type: DisciplineDTO["type"], revision: number) =>
+    request<Envelope<Schemas["DisciplineCreatedDTO"]>>("/disciplines", {
+      method: "POST",
+      body: { name, type, confirmedPresentInInp: true },
+      revision,
+    }),
   /** Перейменування групи (8.3). Інших полів групи `PATCH` не змінює. */
   patchGroup: (groupId: string, name: string, revision: number) =>
     request<Envelope<Schemas["MutationDTO"]>>(`/groups/${groupId}`, { method: "PATCH", body: { name }, revision }),
