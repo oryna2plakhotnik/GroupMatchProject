@@ -6,6 +6,7 @@ import { enterAction } from "../lib/formNav";
 import { DAY_LABELS } from "../lib/labels";
 import { existingGroupIds } from "../lib/lessonGroups";
 import { LESSON_START_PRESETS, nextEndState } from "../lib/lessonTime";
+import { submitUnlessBusy } from "../lib/busyGuard";
 import { useBusy } from "../lib/useBusy";
 import { useInvalidateAnalysis } from "../lib/useInvalidateAnalysis";
 import { parseWeeks } from "../lib/weeks";
@@ -146,8 +147,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
     if (action.type === "focus") document.getElementById(`${prefix}${action.name}`)?.focus();
   }
 
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
+  function submit() {
     // Редагування заняття з невідомими тижнями: порожнє поле — «не змінюємо», а не помилка й не вигадані тижні.
     const skipWeeks = editing && weeksText.trim() === "";
     const parsed = skipWeeks ? null : parseWeeks(weeksText);
@@ -182,7 +182,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
   }
 
   return (
-    <form onSubmit={submit} onKeyDown={onFormKeyDown} className="space-y-4 rounded-ctl border border-dashed border-line-strong bg-soft p-4 md:px-5">
+    <form onSubmit={(e) => submitUnlessBusy(syncing, e, submit)} onKeyDown={onFormKeyDown} className="space-y-4 rounded-ctl border border-dashed border-line-strong bg-soft p-4 md:px-5">
       <p className="text-[14px] font-semibold leading-5">{editing ? "Змінити заняття" : "Додати заняття вручну"}</p>
 
       {!editing && (
@@ -329,7 +329,8 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
           {editing ? "Зберегти зміни" : "Додати заняття"}
         </Button>
         {editing && (
-          <Button variant="link" onClick={() => onDone?.()} className="!text-muted">
+          // Поки зберігається, форма не закривається: запит усе одно міг би змінити заняття.
+          <Button variant="link" busy={edit.isPending || syncing} onClick={() => onDone?.()} className="!text-muted">
             Скасувати
           </Button>
         )}

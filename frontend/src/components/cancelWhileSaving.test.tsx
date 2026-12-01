@@ -43,7 +43,7 @@ describe("«Скасувати» під час збереження", () => {
         <GroupRenameForm group={group} revision={1} onChanged={() => {}} onDone={() => {}} />
       </QueryClientProvider>,
     );
-    expect(buttonWith(html, "Скасувати")).not.toContain("aria-disabled");
+    expect(buttonWith(html, "Скасувати")).not.toContain('aria-disabled="');
   });
 
   it("LessonForm (редагування): aria-disabled, поки триває мутація", () => {

@@ -53,7 +53,8 @@ export default function GroupRenameForm({ group, revision, onChanged, onDone }: 
               save();
             } else if (e.key === "Escape") {
               e.preventDefault();
-              onDone();
+              // Поки зберігається, форма не закривається: запит усе одно міг би перейменувати групу.
+              if (!busy) onDone();
             }
           }}
           autoComplete="off"
@@ -63,7 +64,7 @@ export default function GroupRenameForm({ group, revision, onChanged, onDone }: 
         <Button size="sm" loading={mutation.isPending} busy={busy} onClick={save}>
           Зберегти назву
         </Button>
-        <Button variant="link" onClick={onDone} className="!text-muted">
+        <Button variant="link" busy={busy} onClick={onDone} className="!text-muted">
           Скасувати
         </Button>
       </div>
