@@ -34,6 +34,7 @@ export type RegistrationHint = Schemas["RegistrationHint"];
 export type ResultWarning = Schemas["ResultWarning"];
 export type InputConfirmedDTO = Schemas["InputConfirmedDTO"];
 export type InputIssue = Schemas["InputIssue"];
+export type ReplacementImpactDTO = Schemas["ReplacementImpactDTO"];
 export type DisciplinePatchIn = Schemas["DisciplinePatchIn"];
 export type AnalysisScope = Schemas["AnalysisStartIn"]["scope"];
 export type AttendanceValue = Schemas["AttendanceIn"]["value"];
@@ -140,13 +141,20 @@ export const api = {
     const response = await request<Envelope<Schemas["FilesUploadedDTO"]>>("/files", { method: "POST", form, revision });
     return { response, clientFileIds };
   },
-  replaceFile: (fileId: string, file: File, generation: number, revision: number) => {
+  /**
+   * Заміна файлу (api.md §5). Без `acceptLoss` сервер відповідає 409 `REPLACEMENT_CONFIRMATION_REQUIRED`, якщо заміна
+   * видалить залежні правки; `true` надсилається лише після явного підтвердження студента (без автоповтору).
+   */
+  replaceFile: (fileId: string, file: File, generation: number, revision: number, acceptLoss = false) => {
     const form = new FormData();
     form.append("file", file, NEUTRAL_FILENAME);
     form.append("expectedGeneration", String(generation));
-    form.append("acceptDependentChangesLoss", "false");
+    form.append("acceptDependentChangesLoss", acceptLoss ? "true" : "false");
     return request<Envelope<Schemas["FileReplacedDTO"]>>(`/files/${fileId}`, { method: "PUT", form, revision });
   },
+  /** Що втратиться після заміни файлу (api.md §6); нічого не змінює, `If-Match` не потрібен. */
+  getReplacementImpact: (fileId: string) =>
+    request<Envelope<ReplacementImpactDTO>>(`/files/${fileId}/replacement-impact`),
   /** Підтвердження зіставлення дисципліни з курсами розкладу (api.md §6): кандидат лише пропонує, студент підтверджує. */
   confirmMapping: (disciplineId: string, courseRecordIds: string[], revision: number) =>
     request<Envelope<Schemas["MutationDTO"]>>(`/disciplines/${disciplineId}/mapping`, {

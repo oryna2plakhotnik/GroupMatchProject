@@ -9,3 +9,13 @@ export function submitUnlessBusy(busy: boolean, event: { preventDefault(): void 
   run();
   return true;
 }
+
+/**
+ * Обгортка обробника: під час активної мутації нічого не робить. Для «Скасувати»/підтвердження діалогу заміни:
+ * запит, що вже в дорозі, зупинити не можна, тож діалог не закривається й не повторюється, доки він триває.
+ */
+export function whenIdle<A extends unknown[]>(busy: boolean, run: (...args: A) => void): (...args: A) => void {
+  return (...args: A) => {
+    if (!busy) run(...args);
+  };
+}

@@ -10,6 +10,8 @@ interface ConfirmDialogProps {
   onCancel: () => void;
   /** Дію тимчасово заблоковано (триває мутація): кнопка підтвердження `aria-disabled`, фокус не губиться. */
   confirmBusy?: boolean;
+  /** Те саме для «Скасувати», коли закриття діалогу під час запиту заборонено (не мовчки ігнорується). */
+  cancelBusy?: boolean;
   children: ReactNode;
 }
 
@@ -22,6 +24,7 @@ export default function ConfirmDialog({
   onConfirm,
   onCancel,
   confirmBusy,
+  cancelBusy,
   children,
 }: ConfirmDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -54,7 +57,7 @@ export default function ConfirmDialog({
         </h2>
         <div className="text-body text-muted">{children}</div>
         <div className="flex justify-end gap-3">
-          <Button variant="secondary" onClick={onCancel}>
+          <Button variant="secondary" busy={cancelBusy} onClick={onCancel}>
             {cancelLabel}
           </Button>
           <Button busy={confirmBusy} onClick={onConfirm}>{confirmLabel}</Button>
