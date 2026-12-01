@@ -60,3 +60,21 @@ describe("заміна опрацьованого розкладу", () => {
     expect(html).not.toMatch(/>Замінити файл<input/);
   });
 });
+
+describe("заміна лише для файлів з остаточним станом", () => {
+  it("ІНП у стані PROCESSING не має кнопки заміни", () => {
+    const html = render(<InpUpload file={file({ status: "PROCESSING" as FileDTO["status"] })} revision={1} onChanged={() => {}} />);
+    expect(html).not.toContain("Завантажити новий ІНП");
+  });
+
+  it("розклад у стані PROCESSING не має кнопки заміни", () => {
+    const processing = file({ id: "s1", filename: "Р.xlsx", sourceType: "SCHEDULE", format: "XLSX", status: "PROCESSING" as FileDTO["status"] });
+    const html = render(<ScheduleUpload files={[processing]} revision={1} inpReady onChanged={() => {}} />);
+    expect(html).not.toContain("Завантажити новий файл");
+  });
+
+  it("для опрацьованого ІНП поруч із кнопкою є підказка про скидання підтверджень", () => {
+    const html = render(<InpUpload file={file({})} revision={1} onChanged={() => {}} />);
+    expect(html).toContain("скине підтвердження");
+  });
+});

@@ -46,4 +46,14 @@ describe("ReplaceConfirmDialog (US-05.2)", () => {
   it("без наслідків (impact = null) тексту втрат немає", () => {
     expect(render({ impact: null })).not.toContain("буде втрачено");
   });
+
+  it("не стверджує безумовно, що правки до інших файлів збережуться (рішення щодо дублів можуть зачіпати обидва файли)", () => {
+    const html = render();
+    expect(html).not.toContain("Правки до інших файлів збережуться");
+    expect(html).toContain("незалежні від цього файлу");
+  });
+
+  it("згадує підтвердження груп зачеплених дисциплін", () => {
+    expect(render()).toContain("груп");
+  });
 });
