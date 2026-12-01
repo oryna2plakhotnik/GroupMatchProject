@@ -28,6 +28,7 @@ export default function ReplaceConfirmDialog({ impact, sourceType, busy, error, 
       title="Замінити файл?"
       confirmLabel="Замінити й втратити правки"
       confirmBusy={busy}
+      cancelBusy={busy}
       // Запит, що вже в дорозі, не зупинити: поки він триває, діалог не закривається й не підтверджується повторно.
       onCancel={whenIdle(busy, onCancel)}
       onConfirm={whenIdle(busy, onConfirm)}

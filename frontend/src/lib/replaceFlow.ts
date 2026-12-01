@@ -1,4 +1,5 @@
 import type { Envelope, ReplacementImpactDTO } from "../api";
+import { ApiError } from "../api";
 import { isReplacementConfirmationRequired } from "./replacementImpact";
 
 export type ReplaceOutcome = { kind: "REPLACED" } | { kind: "CONFIRM"; impact: ReplacementImpactDTO };
@@ -19,6 +20,16 @@ export async function attemptReplace({ replace, impact }: Deps, accept: boolean)
     return { kind: "REPLACED" };
   } catch (error) {
     if (accept || !isReplacementConfirmationRequired(error)) throw error;
-    return { kind: "CONFIRM", impact: (await impact()).data };
+    try {
+      return { kind: "CONFIRM", impact: (await impact()).data };
+    } catch (impactError) {
+      // Заміну НЕ виконано: студент має це знати, а не бачити голу помилку запиту наслідків.
+      const reason = impactError instanceof ApiError ? impactError.message : "Не вдалося отримати наслідки.";
+      throw new ApiError(
+        `Заміну не виконано: не вдалося отримати наслідки. ${reason}`,
+        impactError instanceof ApiError ? impactError.status : undefined,
+        impactError instanceof ApiError ? impactError.code : undefined,
+      );
+    }
   }
 }

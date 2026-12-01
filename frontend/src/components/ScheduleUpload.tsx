@@ -60,7 +60,6 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
   const [ignored, setIgnored] = useState(false);
   const [names, setNames] = useState<Record<string, string>>({});
   const [results, setResults] = useState<UploadResultLine[]>([]);
-  // Одночасно — один запит, що змінює вхід: інакше другий отримає 412 (повторне рев'ю PR #152, дрібні 3–4).
 
   const upload = useMutation({
     mutationFn: (chosen: File[]) => api.uploadSchedules(chosen, revision),
@@ -75,9 +74,9 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
     onSettled: onChanged,
   });
 
-  // Будь-яка мутація сесії (не лише завантаження) блокує вибір файлів: запит не піде зі старою ревізією.
-  const globalBusy = useBusy();
-  const busy = globalBusy;
+  // Одночасно — один запит, що змінює вхід (будь-яка мутація сесії, не лише завантаження): інакше другий отримає 412
+  // (повторне рев'ю PR #152, дрібні 3–4). Вибір файлів блокується, запит не піде зі старою ревізією.
+  const busy = useBusy();
   useEffect(() => {
     if (!busy) setIgnored(false);
   }, [busy]);
@@ -151,7 +150,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
             Зачекайте, поки завершиться обробка: вибрані файли не додано, виберіть їх ще раз.
           </p>
         ) : (
-          busy && <p className="text-small text-muted">Зачекайте, поки завершиться заміна файлу.</p>
+          busy && <p className="text-small text-muted">Зачекайте, поки завершиться інша дія з даними.</p>
         )}
       </div>
       <div role="status">
