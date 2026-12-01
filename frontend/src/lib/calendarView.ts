@@ -1,8 +1,10 @@
 import type {
+  AnalysisDTO,
   CalendarOverlapDTO,
   DisciplineDTO,
   GroupAnalysis,
   GroupDTO,
+  InputDTO,
   LessonDTO,
   UnresolvedRecordDTO,
 } from "../api";
@@ -19,6 +21,33 @@ export interface CalendarContext {
   /** `null` — немає чинного аналізу, позначок допустимості немає. */
   groupAnalysis: GroupAnalysis[] | null;
   labelCtx: LabelContext | null;
+}
+
+/**
+ * Контекст календаря з того самого джерела, що й заняття (epics/05 §6.3): для чинного COMPLETED — каталог результату
+ * з позначками допустимості, інакше актуальний `InputDTO` без жодних позначок. Каталоги різних редакцій не змішуються.
+ */
+export function buildCalendarContext(input: InputDTO, analysis: AnalysisDTO | null, source: CalendarSource): CalendarContext {
+  const details = source.kind === "ANALYSIS" ? analysis?.details : null;
+  if (analysis && details) {
+    const { catalog } = details;
+    return {
+      disciplines: catalog.disciplines,
+      groups: catalog.groups,
+      unresolvedRecords: catalog.unresolvedRecords,
+      effectiveWeekCount: details.period.effectiveWeekCount,
+      groupAnalysis: details.groupCategories,
+      labelCtx: { mode: details.disciplineAnalysis[0]?.classificationMode ?? "GLOBAL", coverage: analysis.coverage },
+    };
+  }
+  return {
+    disciplines: input.disciplines,
+    groups: input.groups,
+    unresolvedRecords: input.unresolvedRecords,
+    effectiveWeekCount: input.period.effectiveWeekCount,
+    groupAnalysis: null,
+    labelCtx: null,
+  };
 }
 
 /** Колір події за станом групи (без «вибраної» й «альтернативної»): `warn` — перетин із `calendarOverlaps`. */

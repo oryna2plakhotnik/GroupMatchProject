@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { AnalysisDTO, AnalysisDetails } from "../api";
 import AllLessonsCalendar from "../components/calendar/AllLessonsCalendar";
 import { toCalendarSource } from "../lib/analysisView";
-import type { CalendarContext } from "../lib/calendarView";
+import { buildCalendarContext } from "../lib/calendarView";
 import Alert from "../ui/Alert";
 import {
   INPUT_REVISION,
@@ -38,15 +38,7 @@ export default function ResultPreviewPage() {
   if (!catalog) return null;
   const input = inputFor(catalog);
   const source = toCalendarSource(input, analysis, INPUT_REVISION);
-  const details = analysis.details;
-  const context: CalendarContext = {
-    disciplines: catalog.disciplines,
-    groups: catalog.groups,
-    unresolvedRecords: catalog.unresolvedRecords,
-    effectiveWeekCount: details?.period.effectiveWeekCount ?? input.period.effectiveWeekCount,
-    groupAnalysis: details?.groupCategories ?? null,
-    labelCtx: details ? { mode: details.disciplineAnalysis[0]?.classificationMode ?? "GLOBAL", coverage: analysis.coverage } : null,
-  };
+  const context = buildCalendarContext(input, analysis, source);
 
   return (
     <div className="space-y-4 py-6">

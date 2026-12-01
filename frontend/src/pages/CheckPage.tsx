@@ -21,8 +21,6 @@ import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
 import Stepper from "../ui/Stepper";
 
-const NOT_IMPLEMENTED = ["Загальний календар усіх занять"];
-
 type Filter = "attention" | "all";
 
 /** Крок 2: перевірка даних. Перелік дисциплін ІНП обраного семестру з групами й заняттями (US-06, US-09.2). */
@@ -243,15 +241,6 @@ export default function CheckPage() {
               <Icon name="arrow-left" />
               Додати дані
             </Link>
-          </Card>
-
-          <Card dashed className="space-y-2.5">
-            <h2 className="text-h3 text-neu-fg">Ще не реалізовано</h2>
-            <ul className="list-disc pl-5 text-small text-muted">
-              {NOT_IMPLEMENTED.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
           </Card>
         </aside>
       </div>

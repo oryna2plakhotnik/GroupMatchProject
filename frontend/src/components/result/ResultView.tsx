@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { AnalysisDTO } from "../../api";
 import { overallStatus } from "../../lib/analysisView";
 import Alert, { type AlertTone } from "../../ui/Alert";
@@ -16,10 +17,16 @@ interface Props {
   onRerun: () => void;
   /** `GET /analysis` для стану RUNNING; без автоопитування. */
   onCheckState: () => void;
+  /** Календар «Усі заняття» (`ResultCalendar`): його джерело — результат або `InputDTO`, тому слот не залежить від `details`. */
+  calendar?: ReactNode;
+  /** Дії над результатом (кнопка звіту): перші в правій колонці, дизайн 5.0. */
+  actions?: ReactNode;
+  /** «Не вдалося розмістити в календарі»: у правій колонці після перетинів. */
+  unplaced?: ReactNode;
 }
 
 /** Вміст сторінки результату для чинного запису аналізу (epics/05 §6.4–§6.5). Тексти пояснень — дослівно з DTO. */
-export default function ResultView({ analysis, busy, onRerun, onCheckState }: Props) {
+export default function ResultView({ analysis, busy, onRerun, onCheckState, calendar, actions, unplaced }: Props) {
   const status = overallStatus(analysis);
   const details = analysis.details;
   const running = analysis.executionStatus === "RUNNING";
@@ -43,50 +50,70 @@ export default function ResultView({ analysis, busy, onRerun, onCheckState }: Pr
         </div>
       </Alert>
 
-      {details && (
-        <>
-          {details.warnings.length > 0 && (
-            <ul className="space-y-2">
-              {details.warnings.map((w) => (
-                <li key={`${w.code}-${w.message}`}>
-                  <Alert tone="warn">{w.message}</Alert>
-                </li>
-              ))}
-            </ul>
+      {details && details.warnings.length > 0 && (
+        <ul className="space-y-2">
+          {details.warnings.map((w) => (
+            <li key={`${w.code}-${w.message}`}>
+              <Alert tone="warn">{w.message}</Alert>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {/* Дизайн 5.0 (#87): календар зліва, праворуч колонка 340 px з перетинами й картками дисциплін; на вузькій ширині —
+          в один стовпчик, календар першим. Без результату (`details = null`) лишається лише календар із `InputDTO`. */}
+      <div className={`grid items-start gap-4 ${details ? "lg:grid-cols-[minmax(0,1fr)_340px]" : ""}`}>
+        {/* На широкому екрані календар закріплений: перелік дисциплін справа прокручується, календар лишається в полі зору.
+            Якщо він вищий за екран, прокручується сам (як бічна колонка на /check). Без правої колонки закріплювати нічого. */}
+        <Card
+          as="section"
+          className={`min-w-0 space-y-3 ${details ? "lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto" : ""}`}
+        >
+          {/* Календар сам містить застереження НП-9; без нього (слот порожній) застереження лишається тут. */}
+          {!calendar && (
+            <p className="text-small text-muted">Календар не є особистим планом: усі показані групи не потрібно відвідувати одночасно.</p>
           )}
+          {calendar}
+        </Card>
 
-          <section className="space-y-3" aria-labelledby="disciplines-h">
-            <h2 id="disciplines-h" className="text-h3">
-              Категорії дисциплін
-            </h2>
-            {details.disciplineAnalysis.map((d) => (
-              <DisciplineResultCard
-                key={d.disciplineId}
-                analysis={d}
-                groups={details.groupCategories.filter((g) => g.disciplineId === d.disciplineId)}
-                packages={details.linkedPackages}
-                catalog={details.catalog}
-                coverage={analysis.coverage}
-              />
-            ))}
-          </section>
+        {details && (
+          <aside className="min-w-0 space-y-4" aria-label="Дії, перетини та категорії дисциплін">
+            {actions}
 
-          <OverlapList
-            overlaps={details.calendarOverlaps}
-            catalog={details.catalog}
-            coverage={analysis.coverage}
-            overviewComplete={details.overlapOverviewComplete}
-          />
+            <OverlapList
+              overlaps={details.calendarOverlaps}
+              catalog={details.catalog}
+              coverage={analysis.coverage}
+              overviewComplete={details.overlapOverviewComplete}
+            />
 
-          {/* Місце під календар «Усі заняття» (5.2, окрема задача): тут його ще немає. */}
-          <Card dashed as="section" className="space-y-1.5">
-            <h2 className="text-h3">Календар «Усі заняття»</h2>
-            <p className="text-small text-muted">
-              Календар не є особистим планом: усі показані групи не потрібно відвідувати одночасно. Сам календар додається окремою
-              задачею (5.2) і ще не підключений.
-            </p>
-          </Card>
-        </>
+            {unplaced}
+
+            <section className="space-y-3" aria-labelledby="disciplines-h">
+              <h2 id="disciplines-h" className="text-h3">
+                Категорії дисциплін
+              </h2>
+              {details.disciplineAnalysis.map((d) => (
+                <DisciplineResultCard
+                  key={d.disciplineId}
+                  analysis={d}
+                  groups={details.groupCategories.filter((g) => g.disciplineId === d.disciplineId)}
+                  packages={details.linkedPackages}
+                  catalog={details.catalog}
+                  coverage={analysis.coverage}
+                />
+              ))}
+            </section>
+          </aside>
+        )}
+      </div>
+
+      {/* Без результату правої колонки немає: дії й нерозміщені лишаються під календарем, а не зникають. */}
+      {!details && (actions || unplaced) && (
+        <div className="space-y-4">
+          {actions}
+          {unplaced}
+        </div>
       )}
     </div>
   );
