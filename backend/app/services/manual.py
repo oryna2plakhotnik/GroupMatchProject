@@ -207,7 +207,13 @@ def patch_discipline(
         discipline = discipline_or_404(loaded, discipline_id)
         changes = loaded.changes
         changed = False
-        if "type" in body.model_fields_set and body.type != discipline.type:
+        if "type" in body.model_fields_set and body.type != discipline.type and discipline.added_manually:
+            # Ручна дисципліна повністю студентська: тип змінюється в самому записі, окремої правки немає.
+            for manual in changes.manual_disciplines:
+                if manual.id == discipline.id:
+                    manual.type = body.type
+            changed = True
+        elif "type" in body.model_fields_set and body.type != discipline.type:
             changes.discipline_type_edits = [
                 e for e in changes.discipline_type_edits if e.discipline_id != discipline.id
             ]
