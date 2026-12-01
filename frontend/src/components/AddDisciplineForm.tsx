@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { api, type DisciplineDTO } from "../api";
 import { DISCIPLINE_TYPE_LABELS } from "../lib/labels";
+import { splitDisciplineFormError } from "../lib/disciplineFormErrors";
 import { useBusy } from "../lib/useBusy";
 import Button from "../ui/Button";
 import Dropdown from "../ui/Dropdown";
@@ -44,6 +45,8 @@ export default function AddDisciplineForm({ revision, onChanged, defaultOpen = f
     onError: onChanged,
   });
 
+  const { nameMessages, general } = splitDisciplineFormError(mutation.error);
+  const nameErrorId = `${uid}-name-error`;
   const blocked = busy || mutation.isPending || !confirmed || name.trim() === "";
 
   function submit(e: React.FormEvent) {
@@ -67,13 +70,20 @@ export default function AddDisciplineForm({ revision, onChanged, defaultOpen = f
         дозволяє додати довільну дисципліну. Семестр — той самий, що й у сесії.
       </p>
       <div className="grid items-start gap-4 md:grid-cols-2">
-        <Field label="Назва дисципліни" htmlFor={`${uid}-name`}>
+        <Field
+          label="Назва дисципліни"
+          htmlFor={`${uid}-name`}
+          error={nameMessages.length > 0 ? nameMessages.join(" ") : null}
+          errorId={nameErrorId}
+        >
           <Input
             id={`${uid}-name`}
             value={name}
             onChange={(e) => setName(e.target.value)}
             autoComplete="off"
-            invalid={Boolean(mutation.error)}
+            maxLength={200}
+            aria-describedby={nameMessages.length > 0 ? nameErrorId : undefined}
+            invalid={nameMessages.length > 0}
           />
         </Field>
         <Field label="Тип дисципліни" htmlFor={`${uid}-type`}>
@@ -104,7 +114,7 @@ export default function AddDisciplineForm({ revision, onChanged, defaultOpen = f
           Скасувати
         </Button>
       </div>
-      <ErrorNote error={mutation.error} />
+      <ErrorNote error={general} />
     </form>
   );
 }

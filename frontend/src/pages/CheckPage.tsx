@@ -1,8 +1,8 @@
-import AddDisciplineForm from "../components/AddDisciplineForm";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { api } from "../api";
+import AddDisciplineForm from "../components/AddDisciplineForm";
 import DisciplineCard from "../components/DisciplineCard";
 import ErrorNote from "../components/ErrorNote";
 import PlanListConfirm from "../components/PlanListConfirm";

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "../api";
+import { ApiError, type ErrorObject } from "../api";
 import { splitDisciplineFormError } from "./disciplineFormErrors";
 
 // Рев'ю PR #193: помилки поля «Назва» показуються біля поля, а решта (412 тощо) — загальним повідомленням.
-const detail = (path: string, code: string, message: string) => ({ path, code, message });
+type Code = ErrorObject["details"][number]["code"];
+const detail = (path: string, code: Code, message: string) => ({ path, code, message });
 const validation = (...details: ReturnType<typeof detail>[]) =>
   new ApiError("Перевірте дані.", 422, "VALIDATION_FAILED", details);
 

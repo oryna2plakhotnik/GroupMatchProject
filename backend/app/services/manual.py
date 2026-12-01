@@ -212,6 +212,7 @@ def patch_discipline(
             for manual in changes.manual_disciplines:
                 if manual.id == discipline.id:
                     manual.type = body.type
+                    break
             changed = True
         elif "type" in body.model_fields_set and body.type != discipline.type:
             changes.discipline_type_edits = [
