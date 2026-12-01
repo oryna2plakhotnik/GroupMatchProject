@@ -9,11 +9,19 @@ from app.domain.period import standard_week_count
 from app.repositories.sessions import add_session
 from app.schemas.common import Meta
 from app.schemas.input import InputDTO
-from app.schemas.session import PeriodDTO, SessionCreatedDTO, SessionCreateIn, SessionStateDTO
+from app.schemas.session import (
+    PeriodDTO,
+    SessionCreatedDTO,
+    SessionCreateIn,
+    SessionPatchedDTO,
+    SessionPatchIn,
+    SessionStateDTO,
+)
 from app.schemas.workspace import WorkspaceChanges
 from app.services import analysis
-from app.services.access import SESSION_TTL, meta, now, run_read
-from app.services.input import input_dto, load_input, session_state_dto
+from app.services.access import SESSION_TTL, Mutation, meta, now, run_mutation, run_read
+from app.services.input import input_dto, load_input, period_dto, session_state_dto
+from app.services.mutations import mutation_dto
 
 
 def create_session(db: Session, body: SessionCreateIn) -> tuple[SessionCreatedDTO, Meta]:
@@ -42,3 +50,21 @@ def get_session_state(db: Session, raw_session_id: str | None) -> tuple[SessionS
 
 def get_input(db: Session, raw_session_id: str | None) -> tuple[InputDTO, Meta]:
     return run_read(db, raw_session_id, lambda row: input_dto(row, load_input(db, row)))
+
+
+def patch_session(
+    db: Session, raw_session_id: str | None, raw_if_match: str | None, body: SessionPatchIn
+) -> tuple[SessionPatchedDTO, Meta]:
+    """Зміна `weekCount` (api.md §2): те саме значення — no-op; інакше ревізія росте, результат скидається."""
+
+    def action(row: SessionRow) -> Mutation:
+        changed = row.week_count != body.week_count
+        if changed:
+            row.week_count = body.week_count
+        # Тут же, в одній транзакції: `effectiveWeekCount` не опускається нижче тижнів наявних занять.
+        period = period_dto(row, load_input(db, row).effective.effective_week_count)
+        return Mutation(value=period, changed=changed, affected_ids=[str(row.id)] if changed else [])
+
+    result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
+    assert isinstance(result.value, PeriodDTO)
+    return SessionPatchedDTO(period=result.value, mutation=mutation_dto(result)), response_meta

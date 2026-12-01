@@ -115,6 +115,76 @@
             }
           }
         }
+      },
+      "patch": {
+        "summary": "Зміна кількості тижнів",
+        "operationId": "patch_session_api_v1_session_patch",
+        "parameters": [
+          {
+            "name": "X-Session-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionPatchIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_SessionPatchedDTO_"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "ErrorObject (api.md §10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/input": {
@@ -2368,6 +2438,23 @@
         ],
         "title": "Envelope[SessionCreatedDTO]"
       },
+      "Envelope_SessionPatchedDTO_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SessionPatchedDTO"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[SessionPatchedDTO]"
+      },
       "Envelope_SessionStateDTO_": {
         "properties": {
           "data": {
@@ -3891,6 +3978,40 @@
           "period"
         ],
         "title": "SessionCreatedDTO"
+      },
+      "SessionPatchIn": {
+        "properties": {
+          "weekCount": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Weekcount"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "weekCount"
+        ],
+        "title": "SessionPatchIn",
+        "description": "`PATCH /session` змінює лише `weekCount` (api.md §2); семестр не змінюється."
+      },
+      "SessionPatchedDTO": {
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/PeriodDTO"
+          },
+          "mutation": {
+            "$ref": "#/components/schemas/MutationDTO"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "period",
+          "mutation"
+        ],
+        "title": "SessionPatchedDTO"
       },
       "SessionStateDTO": {
         "properties": {

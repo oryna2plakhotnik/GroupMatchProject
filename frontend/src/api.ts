@@ -117,6 +117,9 @@ export const api = {
     }),
   getSession: () => request<Envelope<SessionStateDTO>>("/session"),
   getInput: () => request<Envelope<InputDTO>>("/input"),
+  /** Зміна лише кількості навчальних тижнів (api.md §2); семестр сесії не змінюється. */
+  patchSession: (weekCount: number, revision: number) =>
+    request<Envelope<Schemas["SessionPatchedDTO"]>>("/session", { method: "PATCH", body: { weekCount }, revision }),
   /** Поточний результат аналізу (api.md §7); `data = null`, якщо аналіз ще не запускали. */
   getAnalysis: () => request<Envelope<AnalysisDTO | null>>("/analysis"),
   /** Запуск аналізу (api.md §7): синхронно в межах запиту; редакція даних — в `If-Match`. */

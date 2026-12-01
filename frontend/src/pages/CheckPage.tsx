@@ -7,6 +7,7 @@ import ErrorNote from "../components/ErrorNote";
 import PlanListConfirm from "../components/PlanListConfirm";
 import AnalysisWaiting from "../components/result/AnalysisWaiting";
 import RunAnalysisPanel from "../components/RunAnalysisPanel";
+import SessionWeekCount from "../components/SessionWeekCount";
 import { needsAttention, sortByAttention } from "../lib/attention";
 import { isInpReady, readinessView } from "../lib/status";
 import { chooseScope } from "../lib/runAnalysis";
@@ -155,6 +156,7 @@ export default function CheckPage() {
               </ul>
             </Alert>
           )}
+          <SessionWeekCount key={data.period.weekCount} period={data.period} revision={revision} onChanged={refresh} />
           {data.period.effectiveWeekCount > data.period.weekCount && (
             <Alert tone="warn">
               Заняття сягають {data.period.effectiveWeekCount}-го тижня, а навчальних тижнів у семестрі —{" "}
