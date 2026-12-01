@@ -58,4 +58,10 @@ describe("ResultView: слот календаря", () => {
     const card = html.slice(0, html.indexOf("КАЛЕНДАР"));
     expect(card.slice(card.lastIndexOf("<section"))).toContain("lg:sticky");
   });
+
+  it("без результату (правої колонки немає) календар не закріплюється й не обмежується за висотою", () => {
+    const html = view(timedOut, MARK);
+    expect(html).not.toContain("lg:sticky");
+    expect(html).not.toContain("lg:max-h-");
+  });
 });
