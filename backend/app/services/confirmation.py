@@ -10,7 +10,7 @@ from typing import Literal, cast
 from sqlalchemy.orm import Session
 
 from app.db.models import SessionRow
-from app.domain.effective import PlanListSummary, plan_list_summary
+from app.domain.effective import PlanListSummary, is_duplicate_candidate_set, plan_list_summary
 from app.schemas.common import Meta, MutationDTO
 from app.schemas.confirmation import AttendanceIn, GroupConfirmationIn, InputConfirmedDTO, InputConfirmIn
 from app.schemas.input import InputIssue
@@ -78,12 +78,7 @@ def resolve_duplicate(
             if any(g is None for g in groups):
                 raise not_found()
             found = [g for g in groups if g is not None]
-            sources = {s.file_id for g in found for s in g.sources}
-            if (
-                len({(g.discipline_id, g.name) for g in found}) > 1
-                or any(not g.sources for g in found)
-                or len(sources) < len(found)
-            ):
+            if not is_duplicate_candidate_set(found):
                 raise validation_failed(
                     [
                         detail(

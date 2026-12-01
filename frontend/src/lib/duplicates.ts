@@ -17,3 +17,18 @@ export function duplicateClusters(groups: GroupDTO[], duplicateGroupIds: Readonl
   }
   return [...byName].filter(([, ids]) => ids.length > 1).map(([name, groupIds]) => ({ name, groupIds }));
 }
+
+/**
+ * Позначені дублі плюс усі імпортовані групи тієї самої дисципліни з тією самою назвою: рішення має охопити
+ * весь кластер. Інакше група, додана новим розкладом після рішення, лишилася б позначеною без кнопок, а рішення для
+ * всього кластера не можна було б надіслати, бо решта вже не позначена. Сервер лишається джерелом істини:
+ * він відхилить рішення, якщо записи не є кандидатами в один дубль.
+ */
+export function withClusterPeers(groups: GroupDTO[], duplicateGroupIds: ReadonlySet<string>): Set<string> {
+  const flaggedNames = new Set(groups.filter((g) => duplicateGroupIds.has(g.id)).map((g) => g.name));
+  const result = new Set(duplicateGroupIds);
+  for (const g of groups) {
+    if (flaggedNames.has(g.name) && g.provenance.sources.length > 0) result.add(g.id);
+  }
+  return result;
+}

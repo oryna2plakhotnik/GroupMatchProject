@@ -34,7 +34,7 @@ import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
 import AttendanceButton from "./AttendanceButton";
 import DisciplineEditForm from "./DisciplineEditForm";
-import { duplicateClusters } from "../lib/duplicates";
+import { duplicateClusters, withClusterPeers } from "../lib/duplicates";
 import DuplicateResolution from "./DuplicateResolution";
 import GroupConfirmButton from "./GroupConfirmButton";
 import LessonForm from "./LessonForm";
@@ -204,7 +204,7 @@ export default function DisciplineCard({
           </div>
         )}
 
-        {duplicateClusters(groups, duplicateGroupIds ?? new Set()).map((cluster) => (
+        {duplicateClusters(groups, withClusterPeers(groups, duplicateGroupIds ?? new Set())).map((cluster) => (
           <DuplicateResolution
             key={cluster.groupIds.join("|")}
             cluster={cluster}

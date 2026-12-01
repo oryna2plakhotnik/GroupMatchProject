@@ -5,6 +5,7 @@ issues і готовність. Нічого не зберігає; ефекти
 Записи розкладів входять лише через підтверджені зіставлення (епік 4 §6.4, `domain/schedule_records.py`).
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -68,6 +69,14 @@ class Group:
     # Походження імпортованої групи; у ручної групи джерел немає.
     sources: list[SourceRef] = field(default_factory=list)
     edited_fields: list[str] = field(default_factory=list)
+
+
+def is_duplicate_candidate_set(groups: Sequence[Group]) -> bool:
+    """Чи можуть групи бути записами одного дубля (US-09.1): та сама дисципліна й назва, усі імпортовані й кожна
+    з окремого файлу. Те саме визначення, що й у `duplicate_group_ids` (`schedule_records.py`), для готових груп."""
+    if len({(g.discipline_id, g.name) for g in groups}) > 1 or any(not g.sources for g in groups):
+        return False
+    return len({s.file_id for g in groups for s in g.sources}) >= len(groups)
 
 
 @dataclass
