@@ -98,9 +98,9 @@ export default function ResultView({ analysis, busy, onRerun, onCheckState, cale
                   key={d.disciplineId}
                   analysis={d}
                   groups={details.groupCategories.filter((g) => g.disciplineId === d.disciplineId)}
-                  packages={details.linkedPackages}
                   catalog={details.catalog}
-                  coverage={analysis.coverage}
+                  overlaps={details.calendarOverlaps}
+                  overviewComplete={details.overlapOverviewComplete}
                 />
               ))}
             </section>

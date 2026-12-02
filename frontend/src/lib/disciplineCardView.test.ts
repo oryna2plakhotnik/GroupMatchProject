@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { compatible, noSolution } from "../dev/fixtures/analysis";
+import type { AnalysisDTO } from "../api";
+import { buildDisciplineCardView } from "./disciplineCardView";
+
+const cardOf = (a: AnalysisDTO, disciplineId: string) => {
+  const d = a.details!;
+  return buildDisciplineCardView({
+    analysis: d.disciplineAnalysis.find((x) => x.disciplineId === disciplineId)!,
+    groups: d.groupCategories.filter((g) => g.disciplineId === disciplineId),
+    catalog: d.catalog,
+    overlaps: d.calendarOverlaps,
+    overviewComplete: d.overlapOverviewComplete,
+  });
+};
+
+describe("buildDisciplineCardView", () => {
+  it("єдина сумісна група: зелена мітка, підпис «тип · кількість груп», один рядок «вільно»", () => {
+    const v = cardOf(compatible, "d-Д");
+    expect(v.chip).toMatchObject({ label: "Єдина сумісна", tone: "ok" });
+    expect(v.subtitle).toMatch(/· 1 група$/);
+    expect(v.rows).toHaveLength(1);
+    expect(v.rows[0]).toMatchObject({ title: "Д1", status: "вільно", tone: "ok", conflictWith: [] });
+  });
+
+  it("різні категорії мають різні кольори міток", () => {
+    const tones = ["d-А", "d-Г", "d-Д"].map((id) => cardOf(compatible, id).chip?.tone);
+    expect(new Set(tones).size).toBe(3);
+  });
+
+  it("лекція — окремий рядок «Лекція · день час» перед групами, зі станом «вільно», а не «спільна»", () => {
+    const v = cardOf(compatible, "d-Г");
+    expect(v.rows[0]).toMatchObject({ title: "Лекція", time: "Чт 13:00", status: "вільно" });
+    expect(v.rows[1].time).toBe("Пт 10:00");
+    expect(v.rows.some((r) => r.status === "спільна")).toBe(false);
+    expect(v.subtitle).toContain("2 групи");
+  });
+
+  it("підпис не містить меж висновку (їх показує загальний статус сторінки)", () => {
+    for (const a of [compatible, noSolution]) {
+      for (const d of a.details!.disciplineAnalysis) {
+        const s = cardOf(a, d.disciplineId).subtitle;
+        expect(s).not.toMatch(/П-1|перевірена частина/);
+      }
+    }
+  });
+
+  it("перетин: статус «перетин» без назви в мітці, назви дисциплін — окремим полем", () => {
+    const rows = noSolution.details!.disciplineAnalysis.flatMap((d) => cardOf(noSolution, d.disciplineId).rows);
+    const conflicts = rows.filter((r) => r.status === "перетин");
+    expect(conflicts.length).toBeGreaterThan(0);
+    expect(conflicts.some((r) => r.conflictWith.length > 0)).toBe(true);
+    for (const r of rows) expect(r.status).not.toMatch(/ з /);
+  });
+
+  it("кілька занять групи — окремі рядки з тією самою назвою групи", () => {
+    const d = compatible.details!;
+    const catalog = {
+      ...d.catalog,
+      lessons: [
+        ...d.catalog.lessons,
+        { ...d.catalog.lessons.find((l) => l.id === "l-Д1")!, id: "l-Д1-b", day: 3, startTime: "10:00", endTime: "11:20" },
+      ],
+    };
+    const v = buildDisciplineCardView({
+      analysis: d.disciplineAnalysis.find((x) => x.disciplineId === "d-Д")!,
+      groups: d.groupCategories.filter((g) => g.disciplineId === "d-Д"),
+      catalog,
+      overlaps: [],
+      overviewComplete: true,
+    });
+    expect(v.rows.map((r) => `${r.title} · ${r.time}`)).toEqual(["Д1 · Пн 13:00", "Д1 · Ср 10:00"]);
+  });
+
+  it("неповний огляд перетинів або неперевірена група: «вільно» не виставляється", () => {
+    const d = compatible.details!;
+    const args = {
+      analysis: d.disciplineAnalysis.find((x) => x.disciplineId === "d-Д")!,
+      groups: d.groupCategories.filter((g) => g.disciplineId === "d-Д"),
+      catalog: d.catalog,
+      overlaps: [],
+    };
+    expect(buildDisciplineCardView({ ...args, overviewComplete: false }).rows[0].status).toBe("не перевірено");
+    const unchecked = args.groups.map((g) => ({ ...g, compatibility: "UNCHECKED" as const }));
+    expect(buildDisciplineCardView({ ...args, groups: unchecked, overviewComplete: true }).rows[0].status).toBe("не перевірено");
+  });
+});

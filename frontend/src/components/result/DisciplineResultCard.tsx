@@ -1,80 +1,55 @@
-import type { ChangePackage, DisciplineAnalysis, GroupAnalysis } from "../../api";
-import {
-  categoryLabel,
-  compatibilityView,
-  QUALIFICATION_VIEWS,
-  type LabelContext,
-} from "../../lib/analysisLabels";
-import { disciplineName, formatCondition, groupName } from "../../lib/analysisView";
+import type { CalendarOverlapDTO, DisciplineAnalysis, GroupAnalysis } from "../../api";
+import { disciplineName } from "../../lib/analysisView";
+import { buildDisciplineCardView, type RowTone } from "../../lib/disciplineCardView";
 import Card from "../../ui/Card";
 import Chip from "../../ui/Chip";
-import ChangePackageCard from "./ChangePackageCard";
 import type { Catalog } from "./catalog";
 
 interface Props {
   analysis: DisciplineAnalysis;
   groups: GroupAnalysis[];
-  packages: ChangePackage[];
   catalog: Catalog;
-  coverage: LabelContext["coverage"];
+  /** Перетини з результату: з них кожне заняття отримує стан «вільно» або «перетин». */
+  overlaps: CalendarOverlapDTO[];
+  overviewComplete: boolean;
 }
 
-/** Категорія дисципліни, стани її груп, окремі заміни й пакети (§6.5). Пояснення — дослівно з DTO. */
-export default function DisciplineResultCard({ analysis, groups, packages, catalog, coverage }: Props) {
-  const ctx: LabelContext = { mode: analysis.classificationMode, coverage };
-  const qualification = analysis.qualification ? QUALIFICATION_VIEWS[analysis.qualification] : null;
-  const packageById = new Map(packages.map((p) => [p.id, p]));
+const STATUS_TEXT: Record<RowTone, string> = { ok: "text-ok-fg", err: "text-err-fg", muted: "text-muted" };
+
+/** Картка дисципліни (§6.5) у скороченому вигляді: назва й мітка категорії, «тип · кількість груп» і по рядку на кожне заняття («вільно» / «перетин»). */
+export default function DisciplineResultCard({ analysis, groups, catalog, overlaps, overviewComplete }: Props) {
+  const view = buildDisciplineCardView({ analysis, groups, catalog, overlaps, overviewComplete });
   return (
     <Card as="article" id={`discipline-${analysis.disciplineId}`} className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-h3">{disciplineName(catalog, analysis.disciplineId)}</h3>
-        {analysis.category && <Chip tone="info">{categoryLabel(analysis.category, ctx)}</Chip>}
-        {qualification && <Chip tone={qualification.tone}>{qualification.label}</Chip>}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-h3">{disciplineName(catalog, analysis.disciplineId)}</h3>
+          {view.subtitle && <p className="text-small text-muted">{view.subtitle}</p>}
+        </div>
+        {view.chip && (
+          <div className="shrink-0">
+            <Chip tone={view.chip.tone} icon={view.chip.icon}>
+              {view.chip.label}
+            </Chip>
+          </div>
+        )}
       </div>
-      <p className="text-small text-muted">
-        Знайдено груп: {analysis.foundGroupCount}
-        {analysis.admissibleGroupCount !== null && <> · Допустимих груп: {analysis.admissibleGroupCount}</>}
-      </p>
-      <p className="text-small">{analysis.explanation}</p>
 
-      <ul className="space-y-3">
-        {groups.map((g) => {
-          const view = compatibilityView(g.compatibility, ctx);
-          const single = g.singleReplacement;
-          return (
-            <li key={g.groupId} className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2 text-small">
-                <span className="font-semibold">{groupName(catalog, g.groupId)}</span>
-                <Chip tone={view.tone}>{view.label}</Chip>
-                {g.replacementType && <Chip tone="neu">{g.replacementType === "SINGLE" ? "Окрема заміна" : "Пов’язана заміна"}</Chip>}
+      {view.rows.length > 0 && (
+        <ul className="space-y-1.5 border-t border-line pt-3 text-small">
+          {view.rows.map((r) => (
+            <li key={r.key}>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="whitespace-nowrap">
+                  {r.title} · <span className="font-mono font-semibold">{r.time}</span>
+                </span>
+                <span className={`shrink-0 ${STATUS_TEXT[r.tone]}`}>{r.status}</span>
               </div>
-              {single && (
-                <div className="space-y-1 rounded-ctl border border-line p-3 text-small">
-                  <p className="font-semibold">
-                    Окрема заміна: {groupName(catalog, single.fromGroupId)} → {groupName(catalog, single.toGroupId)}
-                  </p>
-                  {single.proofScope === "VERIFIED_SUBSET" && <Chip tone="warn">лише для перевіреної частини</Chip>}
-                  {single.conditions.length > 0 && (
-                    <>
-                      <p>За умови, що решта груп — такі:</p>
-                      <ul className="list-disc pl-5">
-                        {single.conditions.map((c) => (
-                          <li key={`${c.disciplineId}-${c.groupId}`}>{formatCondition(c, catalog)}</li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                  <p className="text-muted">{single.explanation}</p>
-                </div>
-              )}
-              {g.packageIds.map((id) => {
-                const pkg = packageById.get(id);
-                return pkg ? <ChangePackageCard key={id} pkg={pkg} catalog={catalog} coverage={coverage} /> : null;
-              })}
+              {r.conflictWith.length > 0 && <p className="text-err-fg">з {r.conflictWith.join(", ")}</p>}
             </li>
-          );
-        })}
-      </ul>
+          ))}
+        </ul>
+      )}
     </Card>
   );
 }

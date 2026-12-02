@@ -42,6 +42,7 @@ const PATHS = {
       <path d="M20 20l-4.5-4.5" />
     </>
   ),
+  sliders: <path d="M4 7h9M17 7h3M4 17h3M11 17h9M13 4v6M7 14v6" />,
   link: <path d="M9 12h6M8 8H7a4 4 0 0 0 0 8h1M16 8h1a4 4 0 0 1 0 8h-1" />,
   lock: (
     <>
