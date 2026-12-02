@@ -8,7 +8,7 @@ import AnalysisWaiting from "../components/result/AnalysisWaiting";
 import { exportAvailability, resultValidity } from "../lib/analysisView";
 import { clearsFocus, toggleDisciplineFocus, type Focus } from "../lib/calendarFocus";
 import { weekForDiscipline } from "../lib/calendarLayout";
-import { exportBlockedMessage } from "../report/reportFlow";
+import { downloadHtml, exportBlockedMessage, saveReport, type SaveNote } from "../report/reportFlow";
 import { chooseScope } from "../lib/runAnalysis";
 import { useAnalysis } from "../lib/useAnalysis";
 import { useInput } from "../lib/useInput";
@@ -23,8 +23,11 @@ export default function ResultPage() {
   const { sessionId, input } = useInput();
   const { analysis } = useAnalysis();
   const runner = useRunAnalysis();
-  // Тиждень, показаний у календарі: передається у `/report`, щоб знімок збігався з побаченим (epics/06 §6.6).
+  // Тиждень, показаний у календарі: потрапляє в HTML-звіт, щоб знімок збігався з побаченим (epics/06 §6.6).
   const [week, setWeek] = useState(1);
+  // Завантаження звіту: триває, і повідомлення про його результат.
+  const [saving, setSaving] = useState(false);
+  const [reportNote, setReportNote] = useState<SaveNote | null>(null);
   // Підсвічення за кліком по занятті календаря: підсвічує групу в календарі й картку дисципліни справа.
   const [focus, setFocus] = useState<Focus | null>(null);
   // Клік деінде (не по занятті календаря) скидає підсвічення; по занятті — його переносить чи знімає `toggleFocus`.
@@ -55,23 +58,36 @@ export default function ResultPage() {
     if (!analysis.isFetching) void analysis.refetch();
   };
 
-  // Кнопка звіту — у шапці «Оцінка сумісності груп». Звіт доступний лише для завершеного аналізу чинної редакції
-  // (api.md §14); тиждень календаря передається у стані навігації.
+  // Звіт завантажується тут, окремого кроку немає. Лише для завершеного аналізу чинної редакції (api.md §14);
+  // файл будується з одного свіжого `GET /analysis` (api.md §12), тиждень — із стану сторінки.
+  const downloadReport = async () => {
+    setSaving(true);
+    setReportNote(null);
+    try {
+      setReportNote(
+        await saveReport({
+          shown: current,
+          revision,
+          week,
+          refetch: async () => (await analysis.refetch()).data?.data ?? null,
+          buildHtml: async (fresh, options) => (await import("../report/buildReportHtml")).buildReportHtml(fresh, options),
+          download: downloadHtml,
+          now: () => new Date(),
+        }),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Кнопка звіту — у шапці «Оцінка сумісності груп».
   const reportAction = (
     <div className="space-y-2">
-      {exportState.available ? (
-        <Link to="/report" state={{ week }} className={buttonClass({ variant: "primary" })}>
-          Перейти до збереження звіту
-          <Icon name="arrow-right" />
-        </Link>
-      ) : (
-        <>
-          <Button disabled>
-            Перейти до збереження звіту
-          </Button>
-          <p className="text-small text-muted">{exportBlockedMessage(exportState.reason)}</p>
-        </>
-      )}
+      <Button disabled={!exportState.available || saving} onClick={() => void downloadReport()}>
+        {saving ? "Формуємо звіт…" : "Завантажити звіт"}
+      </Button>
+      {!exportState.available && <p className="text-small text-muted">{exportBlockedMessage(exportState.reason)}</p>}
+      {reportNote && <Alert tone={reportNote.tone}>{reportNote.text}</Alert>}
     </div>
   );
 

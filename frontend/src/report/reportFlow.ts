@@ -1,7 +1,8 @@
 import type { AnalysisDTO } from "../api";
-import type { ExportUnavailableReason } from "../lib/analysisView";
+import { exportAvailability, type ExportUnavailableReason } from "../lib/analysisView";
+import { clampWeek } from "../lib/calendarLayout";
 
-// Чисті правила екрана «Збереження звіту» (`epics/06` §6.4, §6.7).
+// Чисті правила завантаження звіту з `/result` (`epics/06` §6.4, §6.7).
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -34,4 +35,45 @@ export function downloadHtml(html: string, fileName: string): void {
   a.remove();
   // Завантаження стартує асинхронно: звільняємо URL із затримкою, щоб не обірвати його в частини браузерів.
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export interface SaveNote {
+  tone: "warn" | "err" | "ok";
+  text: string;
+}
+
+export interface SaveReportDeps {
+  /** Результат, який бачить студент: свіжий `GET /analysis` має з ним збігатися. */
+  shown: AnalysisDTO;
+  /** Поточна редакція вхідних даних (`GET /input`). */
+  revision: number;
+  /** Тиждень календаря, показаний на `/result`; у звіт потрапляє обмеженим кількістю тижнів результату. */
+  week: number;
+  /** Один свіжий `GET /analysis`: звіт будується лише з нього, не з кешу (`api.md` §12). */
+  refetch: () => Promise<AnalysisDTO | null>;
+  buildHtml: (analysis: AnalysisDTO, options: { week: number; generatedAt: Date }) => Promise<string> | string;
+  download: (html: string, fileName: string) => void;
+  now: () => Date;
+}
+
+/**
+ * Завантаження HTML-звіту: свіжий результат має збігатися з показаним (`isSameResult`) і дозволяти експорт
+ * (`exportAvailability`); інакше файл не формується. Повертає повідомлення для студента, не кидає помилок.
+ */
+export async function saveReport(deps: SaveReportDeps): Promise<SaveNote> {
+  try {
+    const fresh = await deps.refetch();
+    const availability = exportAvailability(fresh, deps.revision);
+    if (!fresh || !isSameResult(deps.shown, fresh) || !availability.available) {
+      return { tone: "warn", text: availability.available ? REPORT_CHANGED_MESSAGE : exportBlockedMessage(availability.reason) };
+    }
+    const now = deps.now();
+    // Той самий тиждень, що потрапить у файл: звіт обмежує його кількістю тижнів результату.
+    const week = clampWeek(deps.week, fresh.details?.period.effectiveWeekCount ?? 1);
+    const html = await deps.buildHtml(fresh, { week, generatedAt: now });
+    deps.download(html, reportFileName(fresh.details?.period.semester ?? "semester", now));
+    return { tone: "ok", text: "Звіт збережено. Файл відкривається без інтернету й без входу в сервіс." };
+  } catch {
+    return { tone: "err", text: "Не вдалося сформувати звіт. Спробуйте ще раз." };
+  }
 }
