@@ -12,6 +12,8 @@ interface ConfirmDialogProps {
   confirmBusy?: boolean;
   /** Те саме для «Скасувати», коли закриття діалогу під час запиту заборонено (не мовчки ігнорується). */
   cancelBusy?: boolean;
+  /** Небезпечна дія: діалог оголошується як alertdialog. */
+  alert?: boolean;
   children: ReactNode;
 }
 
