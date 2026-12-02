@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { MenuAction } from "../lib/menuActions";
 import { menuKey, type MenuState } from "../lib/menuKeys";
+import { menuPlacement, type MenuPlacement } from "../lib/menuPlacement";
 
 export interface MenuItem extends MenuAction {
   onSelect: () => void;
@@ -32,10 +33,33 @@ export default function Menu({ id, label, items, busy = false, defaultOpen = fal
   const trigger = useRef<HTMLButtonElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  // Фокус іде на активний пункт: після відкриття й після кожного руху стрілок.
+  const [placement, setPlacement] = useState<MenuPlacement | null>(null);
+
+  // Позиція меню рахується при відкритті. Прокрутка чи зміна розміру вікна закривають його: фіксоване меню
+  // інакше відірвалося б від тригера.
   useEffect(() => {
-    if (state.open && state.active >= 0) itemRefs.current[state.active]?.focus();
-  }, [state.open, state.active]);
+    if (!state.open) {
+      setPlacement(null);
+      return;
+    }
+    const rect = trigger.current?.getBoundingClientRect();
+    if (rect) {
+      setPlacement(menuPlacement(rect, { width: window.innerWidth, height: window.innerHeight }, items.length));
+    }
+    const close = () => setState(CLOSED);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- позицію рахуємо лише при відкритті
+  }, [state.open]);
+
+  // Фокус іде на активний пункт: після розміщення меню й після кожного руху стрілок (без прокрутки сторінки).
+  useEffect(() => {
+    if (state.open && state.active >= 0 && placement) itemRefs.current[state.active]?.focus({ preventScroll: true });
+  }, [state.open, state.active, placement]);
 
   // Клік поза меню закриває його, не забираючи фокус у того, по кому клікнули.
   useEffect(() => {
@@ -84,7 +108,9 @@ export default function Menu({ id, label, items, busy = false, defaultOpen = fal
           id={menuId}
           role="menu"
           aria-label={label}
-          className="absolute right-0 z-20 mt-1 min-w-[220px] rounded-ctl border border-line-strong bg-card p-1"
+          // Фіксована позиція: меню не обрізає overflow таблиці. До розрахунку позиції воно приховане.
+          style={{ position: "fixed", visibility: placement ? "visible" : "hidden", ...placement }}
+          className="z-20 min-w-[220px] rounded-ctl border border-line-strong bg-card p-1"
         >
           {items.map((item, index) => {
             const disabled = busy || Boolean(item.disabledReason);
