@@ -1,5 +1,5 @@
 import { LOST_SESSION_CODES } from "../api";
-import type { AnalysisDTO, CalendarOverlapDTO, DisciplineDTO, GroupChange, GroupDTO, InputDTO, LessonDTO, SelectionCondition } from "../api";
+import type { AnalysisDTO, CalendarOverlapDTO, DisciplineAnalysis, DisciplineDTO, GroupChange, GroupDTO, InputDTO, LessonDTO, SelectionCondition } from "../api";
 import type { Tone } from "../ui/Chip";
 
 // Чисті функції подання результату аналізу (`docs/epics/05-results-calendar.md` §6.1, §6.3, §6.4, §6.9).
@@ -112,6 +112,19 @@ export function overallStatus(a: AnalysisDTO): OverallStatus {
           "Це висновок про існування сумісного набору, а не вибір за студента. Видимі перетини інших варіантів йому не суперечать.",
       };
   }
+}
+
+/**
+ * Режим категоризації всього результату. `classificationMode` задається на дисципліну (`api.md` §8), тож береться не з
+ * першої: достатньо однієї `LOCAL` (П-1) дисципліни, щоб результат вважався локальним; `NONE` (дисципліна без вибору
+ * групи) глобальному режиму не заважає. Лише подання, нової логіки аналізу немає.
+ */
+export function resultClassificationMode(
+  disciplines: readonly Pick<DisciplineAnalysis, "classificationMode">[],
+): "GLOBAL" | "LOCAL" | "NONE" {
+  if (disciplines.some((d) => d.classificationMode === "LOCAL")) return "LOCAL";
+  if (disciplines.some((d) => d.classificationMode === "GLOBAL")) return "GLOBAL";
+  return "NONE";
 }
 
 export interface CalendarSource {

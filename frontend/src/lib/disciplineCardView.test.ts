@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compatible, noSolution } from "../dev/fixtures/analysis";
+import { compatible, noSolution, partial } from "../dev/fixtures/analysis";
 import type { AnalysisDTO } from "../api";
 import { buildDisciplineCardView } from "./disciplineCardView";
 
@@ -14,13 +14,30 @@ const cardOf = (a: AnalysisDTO, disciplineId: string) => {
   });
 };
 
+describe("мітка ONLY_VERIFIED_OPTION (умова Т2, рев'ю PR #201)", () => {
+  it("за часткових даних — «Єдина серед перевірених», а не безумовна «Єдина сумісна»; без суфікса П-1", () => {
+    const only = partial.details!.disciplineAnalysis.filter((d) => d.qualification === "ONLY_VERIFIED_OPTION");
+    expect(only.length).toBeGreaterThan(0);
+    for (const d of only) {
+      const label = cardOf(partial, d.disciplineId).chip?.label ?? "";
+      expect(label).toContain("Єдина серед перевірених");
+      expect(label).not.toBe("Єдина сумісна");
+      expect(label).not.toContain("П-1");
+    }
+  });
+
+  it("за повних даних ONLY_COMPATIBLE лишається «Єдина сумісна»", () => {
+    expect(cardOf(compatible, "d-Д").chip?.label).toBe("Єдина сумісна");
+  });
+});
+
 describe("buildDisciplineCardView", () => {
-  it("єдина сумісна група: зелена мітка, підпис «тип · кількість груп», один рядок «вільно»", () => {
+  it("єдина сумісна група: зелена мітка, підпис «тип · кількість груп», один рядок «без перетину»", () => {
     const v = cardOf(compatible, "d-Д");
     expect(v.chip).toMatchObject({ label: "Єдина сумісна", tone: "ok" });
     expect(v.subtitle).toMatch(/· 1 група$/);
     expect(v.rows).toHaveLength(1);
-    expect(v.rows[0]).toMatchObject({ title: "Д1", status: "вільно", tone: "ok", conflictWith: [] });
+    expect(v.rows[0]).toMatchObject({ title: "Д1", status: "без перетину", tone: "ok", conflictWith: [] });
   });
 
   it("різні категорії мають різні кольори міток", () => {
@@ -31,7 +48,8 @@ describe("buildDisciplineCardView", () => {
   it("лекція — окремий рядок «Лекція · день час» перед групами, зі станом «без перетину» (не «вільно» і не «спільна»)", () => {
     const v = cardOf(compatible, "d-Г");
     expect(v.rows[0]).toMatchObject({ title: "Лекція", time: "Чт 13:00", status: "без перетину", tone: "plain" });
-    expect(v.rows[1].status).toBe("вільно");
+    expect(v.rows[1].status).toBe("без перетину");
+    expect(v.rows.some((r) => r.status === "вільно")).toBe(false); // даних про вільні місця немає (AGENTS.md §1)
     expect(v.rows[1].time).toBe("Пт 10:00");
     expect(v.rows.some((r) => r.status === "спільна")).toBe(false);
     expect(v.subtitle).toContain("2 групи");
@@ -94,7 +112,7 @@ describe("buildDisciplineCardView", () => {
     expect(v.rows.map((r) => `${r.title} · ${r.time}`)).toEqual(["Д1 · Пн 13:00", "Д1 · Ср 10:00"]);
   });
 
-  it("неповний огляд перетинів або неперевірена група: «вільно» не виставляється", () => {
+  it("неповний огляд перетинів або неперевірена група: «без перетину» не виставляється", () => {
     const d = compatible.details!;
     const args = {
       analysis: d.disciplineAnalysis.find((x) => x.disciplineId === "d-Д")!,

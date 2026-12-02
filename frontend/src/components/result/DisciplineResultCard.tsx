@@ -10,7 +10,7 @@ interface Props {
   analysis: DisciplineAnalysis;
   groups: GroupAnalysis[];
   catalog: Catalog;
-  /** Перетини з результату: з них кожне заняття отримує стан «вільно» або «перетин». */
+  /** Перетини з результату: з них кожне заняття отримує стан «без перетину» або «перетин». */
   overlaps: CalendarOverlapDTO[];
   overviewComplete: boolean;
   /** Підсвічена за кліком по занятті календаря. */
@@ -40,7 +40,7 @@ function RowTitle({ title }: { title: string }) {
   );
 }
 
-/** Картка дисципліни (§6.5) у скороченому вигляді: назва й мітка категорії, «тип · кількість груп» і по рядку на кожне заняття («вільно» / «перетин»). */
+/** Картка дисципліни (§6.5) у скороченому вигляді: назва й мітка категорії, «тип · кількість груп» і по рядку на кожне заняття («без перетину» / «перетин»). */
 export default function DisciplineResultCard({ analysis, groups, catalog, overlaps, overviewComplete, highlighted = false, onToggleHighlight }: Props) {
   const view = buildDisciplineCardView({ analysis, groups, catalog, overlaps, overviewComplete });
   return (

@@ -7,7 +7,7 @@ import OverlapList from "./OverlapList";
 const d = noSolution.details!;
 const html = (overlaps = d.calendarOverlaps, overviewComplete = true) =>
   renderToStaticMarkup(
-    <OverlapList overlaps={overlaps} catalog={d.catalog} groups={d.groupCategories} overviewComplete={overviewComplete} />,
+    <OverlapList overlaps={overlaps} catalog={d.catalog} groups={d.groupCategories} overviewComplete={overviewComplete} classificationMode="GLOBAL" />,
   );
 const text = (h: string) => h.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 
@@ -61,7 +61,7 @@ describe("OverlapList: скорочений вигляд", () => {
       singleReplacement: null,
       packageIds: [],
     }));
-    const render = (isInevitable: boolean | null) =>
+    const render = (isInevitable: boolean | null, classificationMode: "GLOBAL" | "LOCAL" | "NONE" = "GLOBAL") =>
       text(
         renderToStaticMarkup(
           <OverlapList
@@ -69,12 +69,27 @@ describe("OverlapList: скорочений вигляд", () => {
             catalog={catalog}
             groups={analyses}
             overviewComplete
+            classificationMode={classificationMode}
           />,
         ),
       );
 
     it("«Можна уникнути» показує, групу якої дисципліни обрати, і всі підхожі групи", () => {
       expect(render(false)).toContain("оберіть Дисципліна А: Гр. 2, Гр. 3");
+    });
+
+    it("умова Т2: за глобальної категоризації підказка без застереження", () => {
+      expect(render(false)).toContain("оберіть Дисципліна А: Гр. 2, Гр. 3");
+      expect(render(false)).not.toContain("за певних умов");
+    });
+
+    it("умова Т2: за локального П-1 (і без класифікації) підказка має коротке застереження без жаргону «П-1»", () => {
+      for (const mode of ["LOCAL", "NONE"] as const) {
+        const t = render(false, mode);
+        expect(t).toContain("оберіть Дисципліна А: Гр. 2, Гр. 3");
+        expect(t).toContain("за певних умов щодо інших груп, див. звіт");
+        expect(t).not.toContain("П-1");
+      }
     });
 
     it("«Неминучий» і «Не встановлено» підказки не мають", () => {
