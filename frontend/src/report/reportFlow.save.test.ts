@@ -1,18 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AnalysisDTO } from "../api";
 import { compatible, INPUT_REVISION } from "../dev/fixtures/analysis";
-import { exportBlockedMessage, REPORT_CHANGED_MESSAGE, saveReport } from "./reportFlow";
+import { exportBlockedMessage, REPORT_CHANGED_MESSAGE, saveReport, type SaveReportDeps } from "./reportFlow";
 
 // PR2: завантаження звіту з /result. Логіку з `ReportPage.save` винесено в чисту функцію з DI, щоб перевіряти її без
 // браузера: свіжий `GET /analysis`, збіг із показаним результатом, умови експорту (`api.md` §12, §14; `epics/06` §6.4).
 
 const NOW = new Date(2026, 10, 30, 12, 0);
 
-function setup(overrides: Partial<Parameters<typeof saveReport>[0]> = {}) {
-  const buildHtml = vi.fn(async () => "<html>звіт</html>");
-  const download = vi.fn();
-  const refetch = vi.fn(async (): Promise<AnalysisDTO | null> => ({ ...compatible }));
-  const deps = {
+function setup(overrides: Partial<SaveReportDeps> = {}) {
+  // Типи залежностей задано явно: без них `mock.calls` має порожній кортеж і `tsc` не пропускає звернення до аргументів.
+  const buildHtml = vi.fn<SaveReportDeps["buildHtml"]>(async () => "<html>звіт</html>");
+  const download = vi.fn<SaveReportDeps["download"]>();
+  const refetch = vi.fn<SaveReportDeps["refetch"]>(async (): Promise<AnalysisDTO | null> => ({ ...compatible }));
+  const deps: SaveReportDeps = {
     shown: compatible,
     revision: INPUT_REVISION,
     week: 3,
