@@ -1,71 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { compatible, forcedConflicts, forcedConflictsPartial } from "../dev/fixtures/analysis";
+import { compatible, forcedConflicts } from "../dev/fixtures/analysis";
 import type { AnalysisDetails } from "../api";
-import { forcedConflictViews, overlapOfPair } from "./forcedConflictsView";
+import { forcedPairKeys, isForcedPair, overlapOfPair } from "./forcedConflictsView";
 
-// «Неминучий за будь-якої групи» (`forcedConflicts`, api.md §8): лише підписи з DTO й каталогу, нічого не обчислюється.
+// «Неминучий за будь-якої групи» (`forcedConflicts`, api.md §8): лише відповідність пар із DTO, нічого не обчислюється.
 
 const details = (a: { details: AnalysisDetails | null }): AnalysisDetails => {
   if (!a.details) throw new Error("фікстура без details");
   return a.details;
 };
 
-describe("forcedConflictViews", () => {
-  it("порожній перелік — порожній вигляд", () => {
-    expect(forcedConflictViews(details(compatible))).toEqual([]);
+describe("forcedPairKeys / isForcedPair", () => {
+  const d = details(forcedConflicts);
+
+  it("порожній перелік — жодної пари", () => {
+    const keys = forcedPairKeys(details(compatible).forcedConflicts);
+    expect(keys.size).toBe(0);
+    expect(isForcedPair(keys, ["l-Р1", "l-В1"])).toBe(false);
   });
 
-  it("дисципліна блоку з назвою, групи — у порядку DTO", () => {
-    const [view] = forcedConflictViews(details(forcedConflicts));
-    expect(view.disciplineId).toBe("d-Р");
-    expect(view.disciplineName).toBe("Дисципліна Р");
-    expect(view.groups.map((g) => g.groupName)).toEqual(["Р1", "Р2"]);
+  it("усі пари блоку, незалежно від порядку id", () => {
+    const keys = forcedPairKeys(d.forcedConflicts);
+    expect(keys.size).toBe(3);
+    expect(isForcedPair(keys, ["l-Р1", "l-В1"])).toBe(true);
+    expect(isForcedPair(keys, ["l-В1", "l-Р1"])).toBe(true);
+    expect(isForcedPair(keys, ["l-Р2", "l-Я1"])).toBe(true);
+    expect(isForcedPair(keys, ["l-Р2", "l-В-лекція"])).toBe(true);
   });
 
-  it("для кожної групи — підписи «іншого» заняття пари (не власної дисципліни), у порядку DTO", () => {
-    const [view] = forcedConflictViews(details(forcedConflicts));
-    expect(view.groups[0].withLessons).toEqual(["Дисципліна В (В1)"]);
-    expect(view.groups[1].withLessons).toEqual(["Дисципліна Я (Я1)", "Дисципліна В (лекція)"]);
+  it("пара, якої немає в блоці (неминуча Я1 ↔ лекція В), не позначається", () => {
+    expect(isForcedPair(forcedPairKeys(d.forcedConflicts), ["l-Я1", "l-В-лекція"])).toBe(false);
   });
 
-  it("не залежить від порядку id у парі", () => {
-    const d = details(forcedConflicts);
-    const flipped: AnalysisDetails = {
-      ...d,
-      forcedConflicts: d.forcedConflicts.map((f) => ({
-        ...f,
-        groups: f.groups.map((g) => ({ ...g, overlapLessonIds: g.overlapLessonIds.map(([a, b]) => [b, a] as [string, string]) })),
-      })),
-    };
-    expect(forcedConflictViews(flipped)).toEqual(forcedConflictViews(d));
-  });
-
-  it("однакові підписи не дублюються", () => {
-    const d = details(forcedConflicts);
-    const duplicated: AnalysisDetails = {
-      ...d,
-      forcedConflicts: d.forcedConflicts.map((f) => ({
-        ...f,
-        groups: f.groups.map((g) => ({ ...g, overlapLessonIds: [...g.overlapLessonIds, ...g.overlapLessonIds] })),
-      })),
-    };
-    expect(forcedConflictViews(duplicated)).toEqual(forcedConflictViews(d));
-  });
-
-  it("невідоме заняття чи дисципліна — нейтральний підпис, без винятку", () => {
-    const d = details(forcedConflicts);
-    const broken: AnalysisDetails = {
-      ...d,
-      forcedConflicts: [{ ...d.forcedConflicts[0], disciplineId: "d-немає", groups: [{ groupId: "g-немає", overlapLessonIds: [["l-немає-1", "l-немає-2"]] }] }],
-    };
-    const [view] = forcedConflictViews(broken);
-    expect(view.disciplineName).toBe("невідома дисципліна");
-    expect(view.groups[0].groupName).toBe("невідома група");
-    expect(view.groups[0].withLessons).toEqual(["невідоме заняття"]);
-  });
-
-  it("PARTIAL-варіант дає той самий вигляд: межі доведення лишаються для звіту", () => {
-    expect(forcedConflictViews(details(forcedConflictsPartial))).toEqual(forcedConflictViews(details(forcedConflicts)));
+  it("пара, що повторюється в кількох групах чи дисциплінах, рахується один раз", () => {
+    const f = d.forcedConflicts[0];
+    const doubled = [f, { ...f, disciplineId: "d-інша" }];
+    expect(forcedPairKeys(doubled).size).toBe(3);
   });
 });
 
