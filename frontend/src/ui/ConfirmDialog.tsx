@@ -12,12 +12,16 @@ interface ConfirmDialogProps {
   confirmBusy?: boolean;
   /** Те саме для «Скасувати», коли закриття діалогу під час запиту заборонено (не мовчки ігнорується). */
   cancelBusy?: boolean;
-  /** Небезпечна дія: діалог оголошується як alertdialog. */
+  /** Небезпечна дія (видалення, відхилення змін): діалог оголошується як alertdialog з описом наслідків. */
   alert?: boolean;
   children: ReactNode;
 }
 
-/** Діалог підтвердження на нативному <dialog>: showModal дає фокус-пастку й Esc без залежностей. */
+/**
+ * Діалог підтвердження на нативному <dialog>: showModal дає фокус-пастку й Esc без залежностей.
+ * «Скасувати» стоїть першою, тож початковий фокус потрапляє на безпечну дію. Якщо діалог зникає з DOM, поки він
+ * відкритий, фокус повертається на елемент, що був у фокусі до його відкриття.
+ */
 export default function ConfirmDialog({
   open,
   title,
@@ -27,22 +31,41 @@ export default function ConfirmDialog({
   onCancel,
   confirmBusy,
   cancelBusy,
+  alert = false,
   children,
 }: ConfirmDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const titleId = useId();
+  const bodyId = useId();
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) {
+      opener.current = document.activeElement as HTMLElement | null;
+      dialog.showModal();
+    }
     if (!open && dialog.open) dialog.close();
   }, [open]);
+
+  // Розмонтування відкритого діалогу не повертає фокус само: робимо це вручну, якщо відкривач ще існує.
+  useEffect(() => {
+    const dialog = ref.current;
+    return () => {
+      if (dialog?.open) {
+        dialog.close();
+        if (opener.current?.isConnected) opener.current.focus();
+      }
+    };
+  }, []);
 
   return (
     <dialog
       ref={ref}
+      role={alert ? "alertdialog" : undefined}
       aria-labelledby={titleId}
+      aria-describedby={alert ? bodyId : undefined}
       onCancel={(e) => {
         e.preventDefault();
         onCancel();
@@ -57,12 +80,16 @@ export default function ConfirmDialog({
         <h2 id={titleId} className="text-h2">
           {title}
         </h2>
-        <div className="text-body text-muted">{children}</div>
+        <div id={bodyId} className="text-body text-muted">
+          {children}
+        </div>
         <div className="flex justify-end gap-3">
           <Button variant="secondary" busy={cancelBusy} onClick={onCancel}>
             {cancelLabel}
           </Button>
-          <Button busy={confirmBusy} onClick={onConfirm}>{confirmLabel}</Button>
+          <Button busy={confirmBusy} onClick={onConfirm}>
+            {confirmLabel}
+          </Button>
         </div>
       </div>
     </dialog>
