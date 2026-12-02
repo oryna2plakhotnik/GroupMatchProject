@@ -51,3 +51,8 @@ export function canConfirmSelection(selectedIds: readonly string[], options: rea
     return option !== undefined && option.takenBy === null;
   });
 }
+
+/** Скелет (етап S): без поведінки. */
+export function manualMappingDirty(_open: boolean, _selectedIds: readonly string[]): boolean {
+  return false;
+}
