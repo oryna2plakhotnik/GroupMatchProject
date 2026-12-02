@@ -61,7 +61,7 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
     overlaps, overview_complete = calendar_overlaps(snapshot, deadline)
     if not overview_complete:
         return _timed_out(snapshot, area, search, group_discipline, found_groups, overlaps, overview_complete)
-    overlaps = inevitability.apply(overlaps)
+    overlaps = inevitability.apply(overlaps, reference)
 
     groups = dict(categorization.group_categories)
     groups.update(_outside_search(snapshot, area))

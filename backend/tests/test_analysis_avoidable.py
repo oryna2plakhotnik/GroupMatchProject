@@ -14,7 +14,10 @@ from analysis_examples import (
     D5_1,
     PARTIAL_NO_SOLUTION,
     build,
+    compatible_selections,
+    lecture,
     practice,
+    selection_lesson_ids,
 )
 from analysis_invariants import check_inevitability_rules_and_proofs, run
 
@@ -50,6 +53,54 @@ AVOIDABLE_PARTIAL = build(
     ],
     scope="VERIFIED_SUBSET",
     unchecked=("Z1",),
+)
+
+
+# А1–Б1 (пн) і А2–В1 (вт) перетинаються. Б1 і В1 єдині в своїх дисциплінах, тож будь-який вибір містить Б1 і В1:
+# А1 конфліктує з Б1, А2 — з В1. Сумісної комбінації немає, отже «без А1–Б1» теж немає перевіреної комбінації.
+NO_COMPATIBLE_ALTERNATIVE = build(
+    "Інша група А є, але вона конфліктує з іншою дисципліною",
+    [
+        practice("А1", "Пн", "08:30", "09:50"),
+        practice("А2", "Вт", "08:30", "09:50"),
+        practice("Б1", "Пн", "09:00", "10:20"),
+        practice("В1", "Вт", "09:00", "10:20"),
+    ],
+)
+
+NO_COMPATIBLE_ALTERNATIVE_PARTIAL = build(
+    "Те саме за часткових даних",
+    [
+        practice("А1", "Пн", "08:30", "09:50"),
+        practice("А2", "Вт", "08:30", "09:50"),
+        practice("Б1", "Пн", "09:00", "10:20"),
+        practice("В1", "Вт", "09:00", "10:20"),
+        practice("Z1", "Чт", "08:30", "09:50", None),
+    ],
+    scope="VERIFIED_SUBSET",
+    unchecked=("Z1",),
+)
+
+# Два заняття однієї дисципліни: лекція А (пн) перетинає практичне А1 — внутрішня накладка групи А1.
+# А2 — інша повна група; чи є з нею сумісна комбінація, залежить від Б1.
+SAME_DISCIPLINE_WITH_ALTERNATIVE = build(
+    "Внутрішня накладка А1, А2 сумісна з Б1",
+    [
+        lecture("А", "Пн", "08:30", "09:50"),
+        practice("А1", "Пн", "09:00", "10:20"),
+        practice("А2", "Вт", "08:30", "09:50"),
+        practice("Б1", "Ср", "08:30", "09:50"),
+    ],
+)
+
+SAME_DISCIPLINE_NO_ALTERNATIVE = build(
+    "Внутрішня накладка А1, А2 конфліктує з Б1",
+    [
+        lecture("А", "Пн", "08:30", "09:50"),
+        practice("А1", "Пн", "09:00", "10:20"),
+        practice("А2", "Вт", "08:30", "09:50"),
+        practice("Б1", "Вт", "09:00", "10:20"),
+    ],
 )
 
 
@@ -98,3 +149,62 @@ def test_alternative_groups_of_one_discipline_stay_unset():
 @pytest.mark.parametrize("example", [AVOIDABLE, AVOIDABLE_PARTIAL, D1_CHANGED, D3_1], ids=lambda e: e.name)
 def test_invariants_hold(example):
     check_inevitability_rules_and_proofs(example, run(example))
+
+
+def test_alternative_group_that_conflicts_with_another_discipline_does_not_make_pair_avoidable():
+    # Було б false: Б1 в кожному виборі, А1 — ні. Але вибір А2 дає конфлікт А2–В1, перевіреної комбінації немає.
+    result = run(NO_COMPATIBLE_ALTERNATIVE)
+    assert result.outcome == "NO_COMPATIBLE_SOLUTION"
+    overlap = overlaps_by_pair(result)[pair(NO_COMPATIBLE_ALTERNATIVE, "А1", "Б1")]
+    assert overlap.is_inevitable is None and overlap.proof_scope is None
+    assert all(o.is_inevitable is not False for o in result.calendar_overlaps)
+
+
+def test_partial_data_without_a_compatible_alternative_never_sets_false():
+    result = run(NO_COMPATIBLE_ALTERNATIVE_PARTIAL)
+    assert result.coverage == "PARTIAL"
+    assert result.calendar_overlaps
+    assert all(o.is_inevitable is None and o.proof_scope is None for o in result.calendar_overlaps)
+
+
+def test_two_lessons_of_one_discipline_are_avoidable_only_with_a_compatible_alternative_group():
+    avoidable = overlaps_by_pair(run(SAME_DISCIPLINE_WITH_ALTERNATIVE))[
+        pair(SAME_DISCIPLINE_WITH_ALTERNATIVE, "Лекція А", "А1")
+    ]
+    assert avoidable.kind == "INTERNAL_GROUP"
+    assert avoidable.is_inevitable is False and avoidable.proof_scope == "FULL_PLAN"
+
+    result = run(SAME_DISCIPLINE_NO_ALTERNATIVE)
+    assert result.outcome == "NO_COMPATIBLE_SOLUTION"
+    stuck = overlaps_by_pair(result)[pair(SAME_DISCIPLINE_NO_ALTERNATIVE, "Лекція А", "А1")]
+    assert stuck.kind == "INTERNAL_GROUP"
+    assert stuck.is_inevitable is None and stuck.proof_scope is None
+
+
+ALL_AVOIDABLE_CASES = [
+    AVOIDABLE,
+    AVOIDABLE_PARTIAL,
+    D1_CHANGED,
+    D3_1,
+    D3_2,
+    D5_1,
+    NO_COMPATIBLE_ALTERNATIVE,
+    NO_COMPATIBLE_ALTERNATIVE_PARTIAL,
+    SAME_DISCIPLINE_WITH_ALTERNATIVE,
+    SAME_DISCIPLINE_NO_ALTERNATIVE,
+    PARTIAL_NO_SOLUTION,
+]
+
+
+@pytest.mark.parametrize("example", ALL_AVOIDABLE_CASES, ids=lambda e: e.name)
+def test_false_is_backed_by_a_concrete_compatible_combination_without_the_pair(example):
+    # Незалежна перевірка перебором: для кожного false існує повна СУМІСНА комбінація, що не містить обох занять.
+    result = run(example)
+    witnesses = compatible_selections(example.snapshot)
+    for overlap in result.calendar_overlaps:
+        if overlap.is_inevitable is False:
+            pair_ids = set(overlap.lesson_ids)
+            assert any(
+                not pair_ids <= selection_lesson_ids(example.snapshot, list(w.values())) for w in witnesses
+            ), "false без перевіреної сумісної комбінації"
+            assert result.outcome == "COMPATIBLE_SELECTION_FOUND"
