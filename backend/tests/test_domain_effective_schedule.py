@@ -733,3 +733,50 @@ def test_unplaced_lesson_with_known_weeks_extends_week_count():
     [x] = effective.lessons
     assert x.placement_status == "UNPLACED"
     assert effective.effective_week_count == 18
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Рішення щодо дублів (Епік 4, 4.6, #179; data-model.md §8 крок 4)
+# ---------------------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("decision", ["MERGE_SAME", "KEEP_DISTINCT"])
+def test_decision_removes_unresolved_duplicate_and_keeps_all_records(decision):
+    effective = build(
+        [inp(ALGEBRA), *two_files_with_group()],
+        mappings=[mapping(ALGEBRA, "c1", "c2")],
+        confirmedGroupIds=["g1", "g2"],
+        duplicateDecisions=[{"recordType": "GROUP", "recordIds": ["g1", "g2"], "decision": decision}],
+    )
+    assert issues_of(effective, "UNRESOLVED_DUPLICATE") == []
+    assert {g.id for g in effective.groups} == {"g1", "g2"}
+    assert {x.id for x in effective.lessons} == {"p1", "p2", "p2b"}, "різні заняття збережено"
+    assert all("UNRESOLVED_DUPLICATE" not in x.placement_reasons for x in effective.lessons)
+    assert all(x.placement_status == "PLACEABLE" for x in effective.lessons)
+    assert all("UNRESOLVED_DUPLICATE" not in effective.group_gaps.get(g.id, []) for g in effective.groups)
+    assert all(g.status == "COMPLETE" for g in effective.groups)
+    assert all(len(g.sources) == 1 for g in effective.groups), "походження кожної групи збережено"
+
+
+def test_decision_does_not_cover_other_duplicate_pairs():
+    effective = build(
+        [inp(ALGEBRA), *two_files_with_group()],
+        mappings=[mapping(ALGEBRA, "c1", "c2")],
+        duplicateDecisions=[{"recordType": "GROUP", "recordIds": ["g1", "other"], "decision": "MERGE_SAME"}],
+    )
+    assert sorted(i.group_id for i in issues_of(effective, "UNRESOLVED_DUPLICATE")) == ["g1", "g2"]
+
+
+def test_decision_for_lessons_does_not_resolve_group_duplicate():
+    effective = build(
+        [inp(ALGEBRA), *two_files_with_group()],
+        mappings=[mapping(ALGEBRA, "c1", "c2")],
+        duplicateDecisions=[{"recordType": "LESSON", "recordIds": ["p1", "p2"], "decision": "MERGE_SAME"}],
+    )
+    assert sorted(i.group_id for i in issues_of(effective, "UNRESOLVED_DUPLICATE")) == ["g1", "g2"]
+
+
+@pytest.mark.parametrize("record_ids", [[], ["g1"], ["g1", "g1"]])
+def test_decision_needs_two_distinct_records(record_ids):
+    with pytest.raises(ValueError):
+        changes(duplicateDecisions=[{"recordType": "GROUP", "recordIds": record_ids, "decision": "MERGE_SAME"}])

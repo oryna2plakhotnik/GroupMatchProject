@@ -36,6 +36,8 @@ import StatusChip from "../ui/StatusChip";
 import AttendanceButton from "./AttendanceButton";
 import DeleteDialog, { type DeleteTarget } from "./DeleteDialog";
 import DisciplineEditForm from "./DisciplineEditForm";
+import { duplicateClusters, withClusterPeers } from "../lib/duplicates";
+import DuplicateResolution from "./DuplicateResolution";
 import GroupConfirmButton from "./GroupConfirmButton";
 import GroupRenameForm from "./GroupRenameForm";
 import LessonForm from "./LessonForm";
@@ -52,6 +54,8 @@ interface Props {
   files: FileDTO[];
   /** Записи розкладу цієї дисципліни, які ще не можна включити до занять. */
   unresolved: UnresolvedRecordDTO[];
+  /** Групи, які сервер позначив нерозв'язаним дублем (`UNRESOLVED_DUPLICATE` у `InputDTO.issues`). */
+  duplicateGroupIds?: ReadonlySet<string>;
   revision: number;
   weekLimit: number;
   /** Семестр сесії: потрібен формі типу й семестру. Без нього форма не показується. */
@@ -141,6 +145,7 @@ export default function DisciplineCard({
   courses,
   files,
   unresolved,
+  duplicateGroupIds,
   revision,
   weekLimit,
   sessionSemester,
@@ -268,6 +273,16 @@ export default function DisciplineCard({
             </ul>
           </div>
         )}
+
+        {duplicateClusters(groups, withClusterPeers(groups, duplicateGroupIds ?? new Set())).map((cluster) => (
+          <DuplicateResolution
+            key={cluster.groupIds.join("|")}
+            cluster={cluster}
+            disciplineName={discipline.name}
+            revision={revision}
+            onChanged={onChanged}
+          />
+        ))}
 
         {groups.length > 0 ? (
           <ul className="space-y-2.5">

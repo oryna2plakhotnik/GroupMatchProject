@@ -116,6 +116,23 @@ class SuppressedRecord(ApiModel):
     reason: Literal["PARSING_ERROR"]
 
 
+class DuplicateDecision(ApiModel):
+    """Рішення студента щодо можливого дубля: однакові записи чи різні (data-model.md §7; api.md §6).
+
+    `MERGE_SAME` не видаляє записів і не губить походження чи різних занять; `KEEP_DISTINCT` залишає їх окремими.
+    """
+
+    record_type: Literal["GROUP", "LESSON"]
+    record_ids: list[str]
+    decision: Literal["MERGE_SAME", "KEEP_DISTINCT"]
+
+    @model_validator(mode="after")
+    def _at_least_two_distinct(self) -> "DuplicateDecision":
+        if len(set(self.record_ids)) < 2:
+            raise ValueError("Потрібно щонайменше два різні записи.")
+        return self
+
+
 class WorkspaceChanges(ApiModel):
     schema_version: Literal[1] = 1
     plan_list_confirmed: bool = False
@@ -134,7 +151,7 @@ class WorkspaceChanges(ApiModel):
     confirmed_group_ids: list[str] = Field(default_factory=list)
     period_confirmations: list[dict[str, Any]] = Field(default_factory=list)
 
-    duplicate_decisions: list[dict[str, Any]] = Field(default_factory=list)
+    duplicate_decisions: list[DuplicateDecision] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _one_record_one_correction(self) -> "WorkspaceChanges":

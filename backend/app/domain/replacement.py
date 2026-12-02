@@ -18,7 +18,7 @@ from collections.abc import Collection
 from dataclasses import dataclass, field
 
 from app.domain.effective import EffectiveInput, SourceFile
-from app.schemas.workspace import LessonPatch, WorkspaceChanges
+from app.schemas.workspace import DuplicateDecision, LessonPatch, WorkspaceChanges
 
 
 @dataclass
@@ -111,8 +111,8 @@ def _edits_with(
     return result
 
 
-def _touches(decision: dict, record_ids: set[str]) -> bool:
-    return bool(record_ids & set(decision.get("recordIds", [])))
+def _touches(decision: DuplicateDecision, record_ids: set[str]) -> bool:
+    return bool(record_ids & set(decision.record_ids))
 
 
 def apply_replacement(

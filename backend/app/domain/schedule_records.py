@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from app.domain.schedule_courses import ACTIVE_SCHEDULE_STATUSES
+from app.schemas.workspace import DuplicateDecision
 
 if TYPE_CHECKING:
     from app.domain.effective import SourceFile
@@ -177,15 +178,32 @@ def read_schedule_records(
     return result
 
 
-def duplicate_group_ids(groups: Sequence[ImportedGroup]) -> set[str]:
-    """Можливі дублі (US-09.1): та сама дисципліна ІНП і те саме позначення групи з різних файлів.
+def duplicate_group_ids(groups: Sequence[ImportedGroup], decisions: Sequence[DuplicateDecision] = ()) -> set[str]:
+    """Нерозв'язані можливі дублі (US-09.1): та сама дисципліна ІНП і те саме позначення групи з різних файлів.
 
-    Записи не об'єднуються; однакова назва групи в різних дисциплінах дублем не є (епік 4 §6.4).
+    Записи не об'єднуються; однакова назва групи в різних дисциплінах дублем не є (епік 4 §6.4). Рішення
+    `GROUP`-типу (`MERGE_SAME` чи `KEEP_DISTINCT`, data-model.md §8 крок 4) знімають позначку з записів, які воно
+    називає разом із щонайменше одним іншим записом того самого дубля; записи при цьому не зникають.
     """
-    files_by_key: dict[tuple[str, str], set[str]] = {}
+    members: dict[tuple[str, str], list[ImportedGroup]] = {}
     for g in groups:
-        files_by_key.setdefault((g.discipline_id, g.name), set()).add(g.file_id)
-    return {g.id for g in groups if len(files_by_key[(g.discipline_id, g.name)]) > 1}
+        members.setdefault((g.discipline_id, g.name), []).append(g)
+    resolved: set[str] = set()
+    for decision in decisions:
+        if decision.record_type != "GROUP":
+            continue
+        named = set(decision.record_ids)
+        for cluster in members.values():
+            covered = {g.id for g in cluster if g.id in named}
+            if len(covered) > 1:
+                resolved |= covered
+    return {
+        g.id
+        for cluster in members.values()
+        if len({g.file_id for g in cluster}) > 1
+        for g in cluster
+        if g.id not in resolved
+    }
 
 
 _TIME_FORMAT_LENGTH = 5
