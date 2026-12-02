@@ -23,8 +23,11 @@ export interface CardRow {
   key: string;
   /** «Лекція» або «Гр. 1». */
   title: string;
-  /** «Пн 10:00». */
+  /** «Пн 10:00» або пояснення, коли часу немає. */
   time: string;
+  /** День і початок окремо — щоб вирівняти їх по колонках; `null`, коли час невідомий (тоді показується `time`). */
+  day: string | null;
+  start: string | null;
   /** Короткий стан справа: «вільно», «перетин» або «не перевірено». */
   status: string;
   tone: RowTone;
@@ -96,10 +99,10 @@ export function buildDisciplineCardView({ analysis, groups, catalog, overlaps, o
   };
 
   /** «Вільно» — лише коли огляд перетинів повний і перетину немає; інакше відсутність перетину не доведена. */
-  const lessonRow = (key: string, title: string, l: LessonDTO, checked: boolean): CardRow => {
+  const lessonRow = (key: string, title: string, l: LessonDTO, checked: boolean, noOverlapLabel = "вільно"): CardRow => {
     const { conflict, names } = overlapOf(l.id);
     const placed = l.day !== null && l.startTime !== null;
-    let status = "вільно";
+    let status = noOverlapLabel;
     let tone: RowTone = "ok";
     if (conflict) {
       status = "перетин";
@@ -108,13 +111,14 @@ export function buildDisciplineCardView({ analysis, groups, catalog, overlaps, o
       status = "не перевірено";
       tone = "muted";
     }
-    return { key, title, time: lessonTime(l), status, tone, conflictWith: names };
+    return { key, title, time: lessonTime(l), day: placed ? DAY_SHORT_LABELS[l.day!] : null, start: placed ? l.startTime : null, status, tone, conflictWith: names };
   };
 
   const disciplineLessons = catalog.lessons.filter((l) => l.disciplineId === analysis.disciplineId);
   const rows: CardRow[] = disciplineLessons
     .filter((l) => l.type === "LECTURE")
-    .map((l) => lessonRow(l.id, "Лекція", l, true));
+    // Лекцію студент не обирає, тому «вільно» (вибір групи) їй не підходить: лише наявність перетину.
+    .map((l) => lessonRow(l.id, "Лекція", l, true, "без перетину"));
 
   for (const g of groups) {
     const group = catalog.groups.find((x) => x.id === g.groupId);
@@ -123,7 +127,7 @@ export function buildDisciplineCardView({ analysis, groups, catalog, overlaps, o
     const checked = g.compatibility !== "UNCHECKED";
     const own = disciplineLessons.filter((l) => l.type !== "LECTURE" && l.groupIds.includes(g.groupId));
     if (own.length === 0) {
-      rows.push({ key: g.groupId, title, time: "занять немає", status: "не перевірено", tone: "muted", conflictWith: [] });
+      rows.push({ key: g.groupId, title, time: "занять немає", day: null, start: null, status: "не перевірено", tone: "muted", conflictWith: [] });
       continue;
     }
     for (const l of own) rows.push(lessonRow(`${g.groupId}-${l.id}`, title, l, checked));

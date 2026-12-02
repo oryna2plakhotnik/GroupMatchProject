@@ -36,16 +36,30 @@ export default function DisciplineResultCard({ analysis, groups, catalog, overla
       </div>
 
       {view.rows.length > 0 && (
-        <ul className="space-y-1.5 border-t border-line pt-3 text-small">
+        <ul className="grid grid-cols-[auto_auto_auto_1fr_auto] items-baseline gap-x-2 gap-y-1.5 border-t border-line pt-3 text-small">
           {view.rows.map((r) => (
-            <li key={r.key}>
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="whitespace-nowrap">
-                  {r.title} · <span className="font-mono font-semibold">{r.time}</span>
-                </span>
-                <span className={`shrink-0 ${STATUS_TEXT[r.tone]}`}>{r.status}</span>
-              </div>
-              {r.conflictWith.length > 0 && <p className="text-err-fg">з {r.conflictWith.join(", ")}</p>}
+            <li key={r.key} className="col-span-full grid grid-cols-subgrid items-baseline">
+              <span className="whitespace-nowrap">{r.title}</span>
+              <span aria-hidden="true">·</span>
+              {r.day !== null && r.start !== null ? (
+                <>
+                  <span className="font-mono font-semibold">{r.day}</span>
+                  <span className="font-mono font-semibold">{r.start}</span>
+                </>
+              ) : (
+                <span className="col-span-2 font-mono font-semibold">{r.time}</span>
+              )}
+              <span className={STATUS_TEXT[r.tone]}>{r.status}</span>
+              {r.conflictWith.length > 0 && (
+                <ul className="col-span-full text-err-fg">
+                  {r.conflictWith.map((name) => (
+                    <li key={name} className="flex gap-2">
+                      <span aria-hidden="true">·</span>
+                      <span className="min-w-0">{name}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           ))}
         </ul>
