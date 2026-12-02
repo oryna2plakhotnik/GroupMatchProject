@@ -61,7 +61,14 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
     overlaps, overview_complete = calendar_overlaps(snapshot, deadline)
     if not overview_complete:
         return _timed_out(snapshot, area, search, group_discipline, found_groups, overlaps, overview_complete)
-    overlaps = inevitability.apply(overlaps, reference)
+    # Без спільного рішення (reference = None) усувність пари доводиться локально (П-1): потрібні групи з
+    # compatibility = FEASIBLE; за наявності рішення вони не використовуються.
+    admissible = (
+        frozenset()
+        if reference is not None
+        else frozenset(g for g, a in categorization.group_categories.items() if a.compatibility == "FEASIBLE")
+    )
+    overlaps = inevitability.apply(overlaps, reference, admissible)
 
     groups = dict(categorization.group_categories)
     groups.update(_outside_search(snapshot, area))
