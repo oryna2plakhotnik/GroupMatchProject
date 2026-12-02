@@ -226,12 +226,16 @@ describe("DisciplineCard: кнопка «Немає планових занят�
     );
   });
 
-  it("немає підтверджених занять — кнопка є", () => {
+  it("немає підтверджених занять — дія доступна", () => {
+    // Порожня дисципліна: кнопка в панелі стану.
     expect(render({ status: "NOT_FOUND_IN_SCHEDULE", candidates: [] })).toContain(noClassesButton);
+    // E5a: за наявності груп «Немає планових занять» — пункт меню дисципліни. Меню закрите, тому в розмітці є лише
+    // його тригер, а підказки «спершу скасуйте підтвердження» немає, бо дія доступна. Що пункт саме доступний
+    // (а не заблокований), перевіряє `lib/menuActions.test.ts`.
     const unchecked: GroupDTO = { ...group, status: "UNCHECKED_MISSING_DATA" };
-    expect(render({ status: "CONFIRMED", candidates: [], groups: [unchecked] })).toContain(
-      noClassesButton,
-    );
+    const html = render({ status: "CONFIRMED", candidates: [], groups: [unchecked] });
+    expect(html).toContain('aria-label="Дії з дисципліною: Методи оптимізації та дослідження операцій"');
+    expect(html).not.toContain("спершу скасуйте підтвердження груп");
   });
 
   it("NO_SCHEDULED_CLASSES — пропонує повернути регулярні заняття, навіть із підтвердженою групою", () => {

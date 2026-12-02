@@ -149,11 +149,11 @@ describe("DisciplineDetail: рядок заняття в таблиці", () => 
     expect(html).not.toContain("Лабораторн");
   });
 
-  it("кнопки «Змінити» й «Видалити» заняття зберігають доступні назви й id", () => {
+  it("дії над заняттям — у меню з контекстною назвою; id тригера лишається опорою повернення фокуса", () => {
     const html = render({ groups: [g1], lessons: [lesson("p1")] });
-    expect(html).toContain('aria-label="Змінити заняття: практичне, Вт 15:00"');
-    expect(html).toContain('aria-label="Видалити заняття: практичне, Вт 15:00"');
+    expect(html).toContain('aria-label="Дії із заняттям: практичне, Вт 15:00"');
     expect(html).toContain('id="edit-lesson-g1-p1"');
+    expect(html).not.toContain('aria-label="Видалити заняття');
   });
 });
 
@@ -233,11 +233,17 @@ describe("DisciplineDetail: заняття з неповними даними", 
     expect(html).toContain('aria-label="Змінити заняття: практичне, день не вказано ?"');
   });
 
-  it("група без нерозміщених занять: банера й «Виправити» немає, заняття називається «Змінити»", () => {
+  it("група без нерозміщених занять: банера й «Виправити» немає, є лише меню дій заняття", () => {
     const html = render({ groups: [group("g1", "1", ["p1"])], lessons: [lesson("p1")] });
     expect(html).not.toContain("заняття з неповними даними");
     expect(html).not.toContain(">Виправити<");
-    expect(html).toContain(">Змінити<");
+    expect(html).toContain('aria-label="Дії із заняттям: практичне, Вт 15:00"');
+  });
+
+  it("нерозміщене заняття: «Виправити» видима, а решта дій — у меню з окремим id", () => {
+    const html = render({ groups: [group("g1", "1", ["p1"])], lessons: [unplaced] });
+    expect(html).toContain('id="edit-lesson-g1-p1"');
+    expect(html).toContain('aria-label="Дії із заняттям: практичне, день не вказано ?"');
   });
 });
 
