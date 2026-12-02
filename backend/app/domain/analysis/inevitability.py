@@ -29,6 +29,13 @@ from app.schemas.analysis import CalendarOverlapDTO
 
 _INEVITABLE = "Ці заняття обов'язкові в кожній повній комбінації врахованих груп: перетин неминучий за повних даних."
 _AVOIDABLE = "Цей перетин можна уникнути: існує перевірена сумісна повна комбінація груп без цієї пари."
+# Накладку в межах групи уникають вибором іншої групи; без цього `false` читається як «накладки немає».
+_AVOIDABLE_INTERNAL = (
+    "Накладку можна уникнути вибором іншої групи цієї дисципліни: "
+    "існує перевірена сумісна повна комбінація груп без цієї пари."
+)
+# За PARTIAL комбінація складена лише з повних груп: неперевірені групи не враховано (AGENTS.md §6).
+_VERIFIED_PART = " Лише для перевіреної частини: неперевірені групи й дисципліни не враховано."
 
 
 class Inevitability:
@@ -50,7 +57,11 @@ class Inevitability:
         return self._full and first in self._in_every_selection and second in self._in_every_selection
 
     def pair_is_avoidable(self, first: str, second: str, witness: set[str] | None) -> bool:
-        """Обидва заняття в області, а `witness` — заняття сумісного повного вибору — не містить обох."""
+        """Обидва заняття в області, а `witness` — заняття сумісного повного вибору — не містить обох.
+
+        Свідок сумісний, тож перетинні заняття не можуть бути в ньому разом, і за наявності свідка умова виконана для
+        кожної пари в області. Явну перевірку лишено як захист інваріанта «false має конкретного свідка»: якщо
+        предикат перетину в огляді й у пошуку колись розійдуться, пара не отримає `false` без доказу."""
         if witness is None or first not in self._in_scope or second not in self._in_scope:
             return False
         return not (first in witness and second in witness)
@@ -73,7 +84,12 @@ class Inevitability:
                     update={"is_inevitable": True, "proof_scope": "FULL_PLAN", "explanation": explanation}
                 )
             elif overlap.kind != "ALTERNATIVE_GROUPS" and self.pair_is_avoidable(*overlap.lesson_ids, witness):
-                explanation = f"{overlap.explanation} {_AVOIDABLE}" if overlap.kind == "INTERNAL_GROUP" else _AVOIDABLE
+                if overlap.kind == "INTERNAL_GROUP":
+                    explanation = f"{overlap.explanation} {_AVOIDABLE_INTERNAL}"
+                else:
+                    explanation = _AVOIDABLE
+                if not self._full:
+                    explanation += _VERIFIED_PART
                 overlap = overlap.model_copy(
                     update={"is_inevitable": False, "proof_scope": scope, "explanation": explanation}
                 )

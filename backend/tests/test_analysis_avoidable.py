@@ -1,8 +1,10 @@
 """Перетин, якого можна уникнути вибором групи: `isInevitable = false` (domain-model.md §9; api.md §8).
 
-Правило: обидва заняття пари в області перевірки, а хоча б одне не обов'язкове для кожної COMPLETE-групи своєї
-дисципліни — тоді вибір іншої повної групи дає перевірену повну комбінацію без цієї пари. `proofScope` — `FULL_PLAN`
-за FULL і `VERIFIED_SUBSET` за PARTIAL. БД не потрібна.
+Правило: обидва заняття пари в області перевірки й існує конкретна повна СУМІСНА комбінація (по одній COMPLETE-групі
+кожної врахованої дисципліни), яка не містить цієї пари. Локальної ознаки «заняття не обов'язкове для кожної групи»
+недостатньо: інша група може конфліктувати з рештою вибору (тести `NO_COMPATIBLE_ALTERNATIVE*`). Без спільного
+рішення `false` не встановлюється. `proofScope` — `FULL_PLAN` за FULL і `VERIFIED_SUBSET` за PARTIAL; пояснення за
+PARTIAL має застереження «лише для перевіреної частини». БД не потрібна.
 """
 
 import pytest
@@ -208,3 +210,24 @@ def test_false_is_backed_by_a_concrete_compatible_combination_without_the_pair(e
                 not pair_ids <= selection_lesson_ids(example.snapshot, list(w.values())) for w in witnesses
             ), "false без перевіреної сумісної комбінації"
             assert result.outcome == "COMPATIBLE_SELECTION_FOUND"
+
+
+def test_partial_explanation_says_it_holds_only_for_the_verified_part():
+    overlap = next(iter(run(AVOIDABLE_PARTIAL).calendar_overlaps))
+    assert overlap.is_inevitable is False and overlap.proof_scope == "VERIFIED_SUBSET"
+    assert "лише для перевіреної частини" in overlap.explanation.lower()
+
+
+def test_full_explanation_has_no_verified_part_caveat():
+    overlap = next(iter(run(AVOIDABLE).calendar_overlaps))
+    assert overlap.is_inevitable is False and overlap.proof_scope == "FULL_PLAN"
+    assert "перевіреної частини" not in overlap.explanation
+
+
+def test_internal_group_explanation_says_a_different_group_avoids_it():
+    # Без уточнення «можна уникнути» читається як «накладки немає»: насправді її уникають вибором іншої групи.
+    overlap = overlaps_by_pair(run(SAME_DISCIPLINE_WITH_ALTERNATIVE))[
+        pair(SAME_DISCIPLINE_WITH_ALTERNATIVE, "Лекція А", "А1")
+    ]
+    assert overlap.kind == "INTERNAL_GROUP" and overlap.is_inevitable is False
+    assert "іншої групи цієї дисципліни" in overlap.explanation
