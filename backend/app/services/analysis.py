@@ -121,6 +121,7 @@ def _details(result: AnalysisResult, row: SessionRow, loaded: LoadedInput) -> An
         ),
         calendar_overlaps=result.calendar_overlaps,
         overlap_overview_complete=result.overlap_overview_complete,
+        forced_conflicts=result.forced_conflicts,
         registration_guide=result.registration_guide,
         warnings=result.warnings,
     )

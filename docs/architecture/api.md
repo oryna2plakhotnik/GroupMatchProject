@@ -1345,10 +1345,31 @@ COMPLETED:
   calendarOverlaps: CalendarOverlapDTO[],
   overlapOverviewComplete: boolean,
 
+  forcedConflicts: ForcedConflict[],   // у збережених результатах до 2026-12-02 може бути відсутнє: тоді []
+
   registrationGuide: RegistrationHint[],
   warnings: ResultWarning[]
 }
+
+ForcedConflict {
+  disciplineId: UUID,
+  groups: {
+    groupId: UUID,
+    overlapLessonIds: [UUID, UUID][]   // пари `CalendarOverlapDTO.lessonIds` цієї групи
+  }[],
+  proofScope: "FULL_PLAN" | "VERIFIED_SUBSET",
+  explanation: string
+}
 ```
+
+### ForcedConflict — «неминучий за будь-якої групи»
+
+Рішення Т1, 2026-12-02. Дисципліна має щонайменше дві повні групи, і кожна з них перетинається із заняттям, що входить до кожного повного вибору: спільна лекція іншої дисципліни, заняття її єдиної групи або фіксоване заняття дисципліни без вибору групи (`domain-model.md` §4, §9). Уникнути накладки заміною групи неможливо — можна лише обрати, з ким перетинатися.
+
+- Пари з `groups[].overlapLessonIds` — реальні `CROSS_DISCIPLINE` перетини з `calendarOverlaps`; їхній `isInevitable` лишається `null` (кожну пару усувають заміною групи, але заміна створює інший перетин).
+- Пара, обидва заняття якої входять до кожного вибору, сюди не входить: вона вже `isInevitable = true`.
+- Блок формується лише за `outcome = NO_COMPATIBLE_SOLUTION` і завершеного огляду перетинів. Для TIMED_OUT масив порожній.
+- `proofScope = FULL_PLAN` за `coverage = FULL`. За PARTIAL — `VERIFIED_SUBSET`, і лише якщо в самої дисципліни й у дисциплін занять-контексту немає неперевірених груп (неперевірена група могла б уникнути перетину); інакше блок не формується.
 
 Це самодостатній snapshot для перегляду та експорту.
 

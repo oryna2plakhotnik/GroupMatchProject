@@ -1824,6 +1824,13 @@
             },
             "type": "array",
             "title": "Warnings"
+          },
+          "forcedConflicts": {
+            "items": {
+              "$ref": "#/components/schemas/ForcedConflict"
+            },
+            "type": "array",
+            "title": "Forcedconflicts"
           }
         },
         "additionalProperties": false,
@@ -3000,6 +3007,75 @@
           "inputChanged"
         ],
         "title": "FilesUploadedDTO"
+      },
+      "ForcedConflict": {
+        "properties": {
+          "disciplineId": {
+            "type": "string",
+            "title": "Disciplineid"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ForcedConflictGroup"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "proofScope": {
+            "type": "string",
+            "enum": [
+              "FULL_PLAN",
+              "VERIFIED_SUBSET"
+            ],
+            "title": "Proofscope"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "disciplineId",
+          "groups",
+          "proofScope",
+          "explanation"
+        ],
+        "title": "ForcedConflict",
+        "description": "Неминучий за будь-якої групи (рішення Т1, 2026-12-02; domain-model.md §9).\n\nКожна повна група дисципліни має перетин із заняттям, що входить до кожного вибору, тож накладку не уникнути\nзаміною групи, а можна лише обрати, з ким перетинатися. Пари перетинів лишаються `isInevitable = null`."
+      },
+      "ForcedConflictGroup": {
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "title": "Groupid"
+          },
+          "overlapLessonIds": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Overlaplessonids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "groupId",
+          "overlapLessonIds"
+        ],
+        "title": "ForcedConflictGroup"
       },
       "GroupAnalysis": {
         "properties": {

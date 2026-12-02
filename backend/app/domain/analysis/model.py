@@ -13,6 +13,7 @@ from app.schemas.analysis import (
     ChangePackage,
     Coverage,
     DisciplineAnalysis,
+    ForcedConflict,
     GroupAnalysis,
     Outcome,
     ReferenceSelectionItem,
@@ -79,6 +80,7 @@ class AnalysisResult:
     linked_packages: list[ChangePackage] = field(default_factory=list)
     calendar_overlaps: list[CalendarOverlapDTO] = field(default_factory=list)
     overlap_overview_complete: bool = False
+    forced_conflicts: list[ForcedConflict] = field(default_factory=list)
     registration_guide: list[RegistrationHint] = field(default_factory=list)
     warnings: list[ResultWarning] = field(default_factory=list)
     reference_selection: list[ReferenceSelectionItem] = field(default_factory=list)

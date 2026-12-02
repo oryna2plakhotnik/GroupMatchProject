@@ -8,7 +8,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from app.schemas.common import ApiModel, Time
 from app.schemas.errors import ErrorObject
@@ -117,6 +117,25 @@ class CalendarOverlapDTO(ApiModel):
     explanation: str
 
 
+class ForcedConflictGroup(ApiModel):
+    group_id: str
+    # Пари занять `CalendarOverlapDTO.lessonIds`: перетини цієї групи із заняттями, обов'язковими за будь-якого вибору.
+    overlap_lesson_ids: list[tuple[str, str]]
+
+
+class ForcedConflict(ApiModel):
+    """Неминучий за будь-якої групи (рішення Т1, 2026-12-02; domain-model.md §9).
+
+    Кожна повна група дисципліни має перетин із заняттям, що входить до кожного вибору, тож накладку не уникнути
+    заміною групи, а можна лише обрати, з ким перетинатися. Пари перетинів лишаються `isInevitable = null`.
+    """
+
+    discipline_id: str
+    groups: list[ForcedConflictGroup]
+    proof_scope: ProofScope
+    explanation: str
+
+
 class RegistrationHint(ApiModel):
     discipline_id: str
     group_id: str | None
@@ -163,6 +182,8 @@ class AnalysisDetails(ApiModel):
     overlap_overview_complete: bool
     registration_guide: list[RegistrationHint]
     warnings: list[ResultWarning]
+    # Відсутнє в збережених результатах до рішення 2026-12-02: тоді порожній перелік.
+    forced_conflicts: list[ForcedConflict] = Field(default_factory=list)
 
 
 class AnalysisDTO(ApiModel):

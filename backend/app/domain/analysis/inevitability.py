@@ -77,6 +77,10 @@ class Inevitability:
                 for lesson_id in lessons:
                     self._lesson_discipline[lesson_id] = discipline
 
+    def in_every_selection(self, lesson_id: str) -> bool:
+        """Заняття входить до кожного повного вибору (обов'язкове для всіх COMPLETE-груп своєї дисципліни)."""
+        return lesson_id in self._in_every_selection
+
     def pair_is_inevitable(self, first: str, second: str) -> bool:
         return self._full and first in self._in_every_selection and second in self._in_every_selection
 

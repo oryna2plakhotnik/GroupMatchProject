@@ -400,6 +400,8 @@ export interface components {
             registrationGuide: components["schemas"]["RegistrationHint"][];
             /** Warnings */
             warnings: components["schemas"]["ResultWarning"][];
+            /** Forcedconflicts */
+            forcedConflicts?: components["schemas"]["ForcedConflict"][];
         };
         /** AnalysisScope */
         AnalysisScope: {
@@ -799,6 +801,36 @@ export interface components {
             items: (components["schemas"]["FileCreatedItem"] | components["schemas"]["FileAlreadyPresentItem"])[];
             /** Inputchanged */
             inputChanged: boolean;
+        };
+        /**
+         * ForcedConflict
+         * @description Неминучий за будь-якої групи (рішення Т1, 2026-12-02; domain-model.md §9).
+         *
+         *     Кожна повна група дисципліни має перетин із заняттям, що входить до кожного вибору, тож накладку не уникнути
+         *     заміною групи, а можна лише обрати, з ким перетинатися. Пари перетинів лишаються `isInevitable = null`.
+         */
+        ForcedConflict: {
+            /** Disciplineid */
+            disciplineId: string;
+            /** Groups */
+            groups: components["schemas"]["ForcedConflictGroup"][];
+            /**
+             * Proofscope
+             * @enum {string}
+             */
+            proofScope: "FULL_PLAN" | "VERIFIED_SUBSET";
+            /** Explanation */
+            explanation: string;
+        };
+        /** ForcedConflictGroup */
+        ForcedConflictGroup: {
+            /** Groupid */
+            groupId: string;
+            /** Overlaplessonids */
+            overlapLessonIds: [
+                string,
+                string
+            ][];
         };
         /** GroupAnalysis */
         GroupAnalysis: {

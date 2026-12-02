@@ -30,6 +30,7 @@ def _details(**overrides) -> dict:
         "linkedPackages": [],
         "catalog": {"disciplines": [], "groups": [], "lessons": [], "unresolvedRecords": [], "issues": []},
         "calendarOverlaps": [],
+        "forcedConflicts": [],
         "overlapOverviewComplete": True,
         "registrationGuide": [],
         "warnings": [],
