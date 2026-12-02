@@ -53,13 +53,17 @@ describe("ResultView: слот календаря", () => {
     expect(html).not.toContain("lg:grid-cols-");
   });
 
-  it("календар закріплений на широкому екрані (sticky), щоб лишатися видимим під час прокрутки дисциплін", () => {
+  it("з результатом закріплені шапка «Оцінка сумісності груп» і календар (sticky), без внутрішньої прокрутки", () => {
     const html = view(noSolution, MARK);
-    const card = html.slice(0, html.indexOf("КАЛЕНДАР"));
-    expect(card.slice(card.lastIndexOf("<section"))).toContain("lg:sticky");
+    const beforeCalendar = html.slice(0, html.indexOf("КАЛЕНДАР"));
+    expect(beforeCalendar.match(/lg:sticky/g)).toHaveLength(2);
+    // Шапка стоїть першою закріпленою, календар — другою (під нею).
+    expect(beforeCalendar.indexOf("lg:sticky")).toBeLessThan(beforeCalendar.indexOf("Оцінка сумісності груп"));
+    expect(beforeCalendar.lastIndexOf("lg:sticky")).toBeGreaterThan(beforeCalendar.indexOf("Оцінка сумісності груп"));
+    for (const forbidden of ["lg:max-h-", "lg:overflow-y-auto"]) expect(html).not.toContain(forbidden);
   });
 
-  it("без результату (правої колонки немає) календар не закріплюється й не обмежується за висотою", () => {
+  it("без результату (правої колонки немає) календар не закріплюється", () => {
     const html = view(timedOut, MARK);
     expect(html).not.toContain("lg:sticky");
     expect(html).not.toContain("lg:max-h-");

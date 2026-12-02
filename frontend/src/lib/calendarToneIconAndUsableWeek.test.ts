@@ -5,9 +5,9 @@ import { toneIcon } from "./calendarView";
 
 // Третє рев'ю PR #181 (Renata): тон `internal` має власну іконку (не лише колір), а предикат придатних тижнів — один.
 describe("toneIcon", () => {
-  it("кожен тон, крім plain, має іконку; internal відрізняється від neu і warn", () => {
+  it("тони plain і ok без іконки (зелена галочка прибрана); решта мають іконку; internal відрізняється від neu і warn", () => {
     expect(toneIcon("plain")).toBeNull();
-    expect(toneIcon("ok")?.name).toBe("check-circle");
+    expect(toneIcon("ok")).toBeNull();
     expect(toneIcon("warn")?.name).toBe("alert");
     expect(toneIcon("neu")?.name).toBe("dashed");
     const internal = toneIcon("internal");

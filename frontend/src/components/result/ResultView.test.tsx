@@ -21,23 +21,25 @@ const view = (analysis: AnalysisDTO) =>
 const text = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 
 describe("ResultView: стани", () => {
-  it("COMPLETED / сумісний набір: «Сумісний вибір знайдено», календар — не особистий план", () => {
+  it("COMPLETED / сумісний набір: великого блоку статусу немає (лише мітка в шапці), календар — не особистий план", () => {
     const html = view(compatible);
-    expect(html).toContain("Сумісний вибір знайдено");
+    expect(html).not.toContain("Це висновок про існування сумісного набору");
+    expect(html).not.toContain("Запустити ще раз");
     expect(text(html)).toContain("не є особистим планом");
   });
 
-  it("COMPLETED / немає рішення: «Сумісного рішення немає»; локальні категорії з суфіксом П-1", () => {
+  it("COMPLETED / немає рішення: великого блоку немає (мітка «Сумісного рішення немає» лише в шапці); категорія — мітка «Перетин» на картці", () => {
     const t = text(view(noSolution));
     expect(t).toContain("Сумісного рішення немає");
-    expect(t).toContain("Немає безконфліктного варіанта — локально за П-1");
-    expect(t).toContain("Немає груп без накладок");
+    expect(t).not.toContain("За поточних даних немає повної комбінації без накладок");
+    expect(t).not.toContain("Запустити ще раз");
+    expect(t).toContain("Перетин");
   });
 
-  it("часткові дані: «Частковий аналіз» і позначка «лише для перевіреної частини»", () => {
+  it("часткові дані: блоку «Частковий аналіз» немає, покриття видно в шапці", () => {
     const t = text(view(partial));
-    expect(t).toContain("Частковий аналіз");
-    expect(t).toContain("лише для перевіреної частини");
+    expect(t).not.toContain("Частковий аналіз");
+    expect(t).toContain("Часткове покриття");
   });
 
   it("TIMED_OUT: «Не вдалося завершити аналіз», без категорій, є «Запустити ще раз»", () => {
@@ -65,52 +67,62 @@ describe("ResultView: стани", () => {
   });
 });
 
-describe("ResultView: категорії, заміни, пакети", () => {
-  it("пояснення дисциплін виводяться дослівно з DTO", () => {
+describe("ResultView: картки дисциплін", () => {
+  it("картка показує коротку мітку категорії; пояснень, замін і пакетів на ній немає", () => {
     const t = text(view(noSolution));
-    for (const d of noSolution.details!.disciplineAnalysis) expect(t).toContain(d.explanation);
-  });
-
-  it("admissibleGroupCount показується лише коли не null", () => {
-    const withNull: AnalysisDTO = {
-      ...compatible,
-      details: {
-        ...compatible.details!,
-        disciplineAnalysis: compatible.details!.disciplineAnalysis.map((d, i) => (i === 0 ? { ...d, admissibleGroupCount: null } : d)),
-      },
-    };
-    expect(text(view(withNull))).toContain("Знайдено груп");
-    expect(text(view(compatible))).toContain("Допустимих груп");
-  });
-
-  it("SINGLE: показано «з → на», умови й пояснення", () => {
-    const t = text(view(noSolution));
-    const ctx = noSolution.details!.groupCategories.find((g) => g.singleReplacement)!.singleReplacement!;
-    expect(t).toContain("Г1 → Г2");
-    expect(t).toContain("Дисципліна А: А1");
-    expect(t).toContain(ctx.explanation);
-  });
-
-  it("пакет: усі changes, conditions, remainingConflicts, підпис «Приклад перевіреного пакета»", () => {
-    const t = text(view(noSolution));
-    expect(t).toContain("Приклад перевіреного пакета");
-    expect(t).toContain("Дисципліна В: В1 → В2");
-    expect(t).toContain("Дисципліна Г: Г1 → Г2");
-    expect(t).toContain("Умовне пояснення: лекції А1 і Б1 лишаються в конфлікті.");
+    for (const d of noSolution.details!.disciplineAnalysis) expect(t).not.toContain(d.explanation);
+    expect(t).not.toContain("Приклад перевіреного пакета");
+    expect(t).not.toContain("Докладніше");
     expect(t).not.toMatch(/мінімальн|єдиний пакет|неминуч[ийа] пакет/i);
   });
 
-  it("попередження DTO показуються через message", () => {
-    expect(text(view(noSolution))).toContain(noSolution.details!.warnings[0].message);
+  it("підпис картки містить кількість груп (foundGroupCount)", () => {
+    const t = text(view(compatible));
+    expect(compatible.details!.disciplineAnalysis[0].foundGroupCount).toBeGreaterThan(0);
+    expect(t).toMatch(/· \d+ (група|групи|груп)/);
+  });
+
+  it("попередження DTO не виводяться переліком (замість них — шапка «Оцінка сумісності груп»)", () => {
+    const t = text(view(noSolution));
+    expect(noSolution.details!.warnings.length).toBeGreaterThan(0);
+    for (const w of noSolution.details!.warnings) expect(t).not.toContain(w.message);
+    expect(t).toContain("Оцінка сумісності груп");
   });
 });
 
 describe("ResultView: перетини", () => {
-  it("показує всі три значення isInevitable й не подає ALTERNATIVE_GROUPS як конфлікт", () => {
+  it("розрізняє неминучий перетин, той що можна уникнути, і не встановлений; ALTERNATIVE_GROUPS — окремою міткою", () => {
     const t = text(view(noSolution));
-    expect(t).toContain("Неминуча за перевіреними даними");
-    expect(t).toContain("Можна уникнути іншим поєднанням");
-    expect(t).toContain("Неминучість не встановлено");
-    expect(t).toContain("Перетин при поєднанні цих груп");
+    expect(t).toContain("Неминучий");
+    expect(t).toContain("Можна уникнути");
+    expect(t).toContain("Не встановлено");
+    expect(t).not.toContain("Перетин при поєднанні цих груп");
+  });
+});
+
+describe("ResultView: підсвічена картка дисципліни", () => {
+  const cardClass = (html: string, id: string) => html.match(new RegExp(`<article id="discipline-${id}"[^>]*class="([^"]*)"`))?.[1] ?? "";
+  const id = compatible.details!.disciplineAnalysis[0].disciplineId;
+
+  it("картка обраної дисципліни має рамку-підсвічення, решта — ні", () => {
+    const html = renderToStaticMarkup(
+      <ResultView analysis={compatible} onRerun={noop} onCheckState={noop} busy={false} highlightedDisciplineId={id} />,
+    );
+    expect(cardClass(html, id)).toContain("ring-2");
+    for (const d of compatible.details!.disciplineAnalysis.slice(1)) expect(cardClass(html, d.disciplineId)).not.toContain("ring-2");
+  });
+
+  it("без підсвічення жодна картка не підсвічена", () => {
+    expect(view(compatible)).not.toContain("ring-2");
+  });
+
+  it("кожна картка дисципліни клікабельна: має позначку цілі підсвічення й доступна з клавіатури", () => {
+    const html = view(compatible);
+    for (const d of compatible.details!.disciplineAnalysis) {
+      const open = html.match(new RegExp(`<article id="discipline-${d.disciplineId}"[^>]*>`))?.[0] ?? "";
+      expect(open).toContain("data-focus-target");
+      expect(open).toContain('tabindex="0"');
+      expect(open).toContain('role="button"');
+    }
   });
 });

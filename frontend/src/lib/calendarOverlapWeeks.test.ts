@@ -37,7 +37,8 @@ describe("перетини враховують і час, і тиждень", (
   it("однаковий час, але тиждень не спільний — без позначки", () => {
     expect(overlapsForLesson(s, "a", 1)).toEqual([]);
     expect(lessonTone(s, ctx, a, 1)).not.toBe("warn");
-    expect(eventAriaLabel(s, ctx, b, 4)).not.toContain("перетин");
+    // «без перетину» теж містить «перетин», тож перевіряємо саме позначку перетину.
+    expect(eventAriaLabel(s, ctx, b, 4)).not.toContain("є перетин варіантів");
   });
 
   it("заняття без пари в calendarOverlaps (однаковий час, різні тижні) — без позначки в усі тижні", () => {

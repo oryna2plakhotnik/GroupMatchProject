@@ -135,3 +135,36 @@ export function timeAxis(lessons: readonly LessonDTO[]): { startMinutes: number;
   }
   return Number.isFinite(start) ? { startMinutes: start, endMinutes: end } : null;
 }
+
+/**
+ * Порожні місця в клітинках одного рядка сітки: клітинки вирівнюються за найповнішою, щоб заняття повністю покривали
+ * свою клітинку, а пунктирна рамка лишалась лише там, де заняття немає.
+ */
+export function emptySlots(counts: readonly number[]): number[] {
+  const max = Math.max(0, ...counts);
+  return counts.map((count) => max - count);
+}
+
+/**
+ * Скільки записів не вдалося розмістити: `UNPLACED`-заняття, `PLACEABLE`-заняття без придатних тижнів і нерозібрані
+ * записи. Один підрахунок для переліку й для рішення, чи показувати блок.
+ */
+export function unplacedCount(lessons: readonly LessonDTO[], recordCount: number, weekCount: number): number {
+  const unplaced = lessons.filter((l) => l.calendarPlacement.status === "UNPLACED").length;
+  return unplaced + placementIssues(lessons, weekCount).length + recordCount;
+}
+
+/**
+ * Тиждень, на який перекинути календар, коли обрано дисципліну: якщо в поточному тижні її заняття вже є — він же;
+ * інакше перший тиждень (у межах `1..weekCount`), де вона зустрічається; якщо розміщених занять із тижнями немає —
+ * поточний. Невідомі тижні не означають «щотижня», тож такі заняття тиждень не визначають.
+ */
+export function weekForDiscipline(lessons: readonly LessonDTO[], disciplineId: string, currentWeek: number, weekCount: number): number {
+  const own = lessons.filter((l) => l.disciplineId === disciplineId);
+  if (lessonsForWeek(own, currentWeek).length > 0) return currentWeek;
+  const weeks = own
+    .filter(isPlaceable)
+    .flatMap((l) => l.weeks ?? [])
+    .filter((w) => Number.isInteger(w) && w >= 1 && w <= weekCount);
+  return weeks.length > 0 ? Math.min(...weeks) : currentWeek;
+}

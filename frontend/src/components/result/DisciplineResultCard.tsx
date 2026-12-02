@@ -1,80 +1,111 @@
-import type { ChangePackage, DisciplineAnalysis, GroupAnalysis } from "../../api";
-import {
-  categoryLabel,
-  compatibilityView,
-  QUALIFICATION_VIEWS,
-  type LabelContext,
-} from "../../lib/analysisLabels";
-import { disciplineName, formatCondition, groupName } from "../../lib/analysisView";
-import Card from "../../ui/Card";
+import { useState } from "react";
+import { FOCUS_TARGET_ATTR } from "../../lib/calendarFocus";
+import type { CalendarOverlapDTO, DisciplineAnalysis, GroupAnalysis } from "../../api";
+import { disciplineName } from "../../lib/analysisView";
+import { buildDisciplineCardView, type RowTone } from "../../lib/disciplineCardView";
 import Chip from "../../ui/Chip";
-import ChangePackageCard from "./ChangePackageCard";
 import type { Catalog } from "./catalog";
 
 interface Props {
   analysis: DisciplineAnalysis;
   groups: GroupAnalysis[];
-  packages: ChangePackage[];
   catalog: Catalog;
-  coverage: LabelContext["coverage"];
+  /** Перетини з результату: з них кожне заняття отримує стан «без перетину» або «перетин». */
+  overlaps: CalendarOverlapDTO[];
+  overviewComplete: boolean;
+  /** Підсвічена за кліком по занятті календаря. */
+  highlighted?: boolean;
+  /** Клік (Enter, пробіл) по картці підсвічує її дисципліну в календарі. */
+  onToggleHighlight?: () => void;
 }
 
-/** Категорія дисципліни, стани її груп, окремі заміни й пакети (§6.5). Пояснення — дослівно з DTO. */
-export default function DisciplineResultCard({ analysis, groups, packages, catalog, coverage }: Props) {
-  const ctx: LabelContext = { mode: analysis.classificationMode, coverage };
-  const qualification = analysis.qualification ? QUALIFICATION_VIEWS[analysis.qualification] : null;
-  const packageById = new Map(packages.map((p) => [p.id, p]));
-  return (
-    <Card as="article" id={`discipline-${analysis.disciplineId}`} className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-h3">{disciplineName(catalog, analysis.disciplineId)}</h3>
-        {analysis.category && <Chip tone="info">{categoryLabel(analysis.category, ctx)}</Chip>}
-        {qualification && <Chip tone={qualification.tone}>{qualification.label}</Chip>}
-      </div>
-      <p className="text-small text-muted">
-        Знайдено груп: {analysis.foundGroupCount}
-        {analysis.admissibleGroupCount !== null && <> · Допустимих груп: {analysis.admissibleGroupCount}</>}
-      </p>
-      <p className="text-small">{analysis.explanation}</p>
+const STATUS_TEXT: Record<RowTone, string> = { ok: "text-ok-fg", err: "text-err-fg", muted: "text-muted", plain: "" };
 
-      <ul className="space-y-3">
-        {groups.map((g) => {
-          const view = compatibilityView(g.compatibility, ctx);
-          const single = g.singleReplacement;
-          return (
-            <li key={g.groupId} className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2 text-small">
-                <span className="font-semibold">{groupName(catalog, g.groupId)}</span>
-                <Chip tone={view.tone}>{view.label}</Chip>
-                {g.replacementType && <Chip tone="neu">{g.replacementType === "SINGLE" ? "Окрема заміна" : "Пов’язана заміна"}</Chip>}
-              </div>
-              {single && (
-                <div className="space-y-1 rounded-ctl border border-line p-3 text-small">
-                  <p className="font-semibold">
-                    Окрема заміна: {groupName(catalog, single.fromGroupId)} → {groupName(catalog, single.toGroupId)}
-                  </p>
-                  {single.proofScope === "VERIFIED_SUBSET" && <Chip tone="warn">лише для перевіреної частини</Chip>}
-                  {single.conditions.length > 0 && (
-                    <>
-                      <p>За умови, що решта груп — такі:</p>
-                      <ul className="list-disc pl-5">
-                        {single.conditions.map((c) => (
-                          <li key={`${c.disciplineId}-${c.groupId}`}>{formatCondition(c, catalog)}</li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                  <p className="text-muted">{single.explanation}</p>
-                </div>
+/**
+ * Назва рядка («Лекція», «Гр. 1»). Довга назва обрізається до «…» і не розсуває день та час; клік (або Enter) розгортає її
+ * в межах тієї самої ширини колонки, переносячи по рядках, повторний клік згортає. Повна назва також у підказці.
+ */
+function RowTitle({ title }: { title: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <button
+      type="button"
+      title={title}
+      aria-expanded={open}
+      onClick={() => setOpen((v) => !v)}
+      className={`max-w-[6rem] cursor-default text-center ${open ? "break-words" : "overflow-hidden text-ellipsis whitespace-nowrap"}`}
+    >
+      {title}
+    </button>
+  );
+}
+
+/** Картка дисципліни (§6.5) у скороченому вигляді: назва й мітка категорії, «тип · кількість груп» і по рядку на кожне заняття («без перетину» / «перетин»). */
+export default function DisciplineResultCard({ analysis, groups, catalog, overlaps, overviewComplete, highlighted = false, onToggleHighlight }: Props) {
+  const view = buildDisciplineCardView({ analysis, groups, catalog, overlaps, overviewComplete });
+  return (
+    // Не `Card`: це клікабельна ціль підсвічення (role="button"), яку можна активувати з клавіатури.
+    <article
+      id={`discipline-${analysis.disciplineId}`}
+      role="button"
+      tabIndex={0}
+      aria-pressed={highlighted}
+      {...{ [FOCUS_TARGET_ATTR]: "" }}
+      onClick={onToggleHighlight}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onToggleHighlight?.();
+        }
+      }}
+      className={`cursor-pointer space-y-3 rounded-card border border-line bg-card p-5 lg:scroll-mt-44 ${highlighted ? "ring-2 ring-accent" : ""}`}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-h3">{disciplineName(catalog, analysis.disciplineId)}</h3>
+          {view.subtitle && <p className="text-small text-muted">{view.subtitle}</p>}
+        </div>
+        {view.chip && (
+          <div className="shrink-0">
+            <Chip tone={view.chip.tone} icon={view.chip.icon}>
+              {view.chip.label}
+            </Chip>
+          </div>
+        )}
+      </div>
+
+      {view.rows.length > 0 && (
+        <ul className="grid grid-cols-[auto_auto_auto_1fr_auto] items-baseline gap-x-2 gap-y-1.5 border-t border-line pt-3 text-small">
+          {view.rows.map((r, i) => (
+            <li
+              key={r.key}
+              className={`col-span-full grid grid-cols-subgrid items-baseline ${i > 0 && view.rows[i - 1].block !== r.block ? "mt-2" : ""}`}
+            >
+              <RowTitle title={r.title} />
+              <span aria-hidden="true">·</span>
+              {r.day !== null && r.start !== null ? (
+                <>
+                  <span className="font-mono font-semibold">{r.day}</span>
+                  <span className="font-mono font-semibold">{r.start}</span>
+                </>
+              ) : (
+                <span className="col-span-2 font-mono font-semibold">{r.time}</span>
               )}
-              {g.packageIds.map((id) => {
-                const pkg = packageById.get(id);
-                return pkg ? <ChangePackageCard key={id} pkg={pkg} catalog={catalog} coverage={coverage} /> : null;
-              })}
+              <span className={`whitespace-nowrap text-right ${STATUS_TEXT[r.tone]}`}>{r.status}</span>
+              {r.conflictWith.length > 0 && (
+                <ul className="col-span-full text-err-fg">
+                  {r.conflictWith.map((name) => (
+                    <li key={name} className="flex gap-2">
+                      <span aria-hidden="true">·</span>
+                      <span className="min-w-0">{name}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
-          );
-        })}
-      </ul>
-    </Card>
+          ))}
+        </ul>
+      )}
+    </article>
   );
 }
