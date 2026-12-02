@@ -314,7 +314,7 @@ interface ReplaceProps {
  * Заміна розкладу (PUT /files/{id}); сервер не перевіряє, що це «той самий» розклад (§6.5). Для опрацьованого файлу,
  * від якого залежать правки, сервер вимагає підтвердження втрати (8.4): діалог показує наслідки, повтор — лише за явною дією.
  */
-function ReplaceButton({ file, title, revision, busy, onReplaced, onChanged, processed = false }: ReplaceProps) {
+export function ReplaceButton({ file, title, revision, busy, onReplaced, onChanged, processed = false }: ReplaceProps) {
   const replace = useReplaceFile({
     file,
     revision,

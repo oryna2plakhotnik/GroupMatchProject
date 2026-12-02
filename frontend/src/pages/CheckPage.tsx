@@ -5,14 +5,18 @@ import { api } from "../api";
 import AddDisciplineModal from "../components/AddDisciplineModal";
 import { useRequestLeave } from "../components/DirtyFormsProvider";
 import ErrorNote from "../components/ErrorNote";
-import PlanListConfirm from "../components/PlanListConfirm";
+import CheckBottomBar from "../components/check/CheckBottomBar";
+import UnprocessedFilesDialog from "../components/check/UnprocessedFilesDialog";
+import PlanListConfirm, { PlanListConfirmButton, usePlanListConfirm } from "../components/PlanListConfirm";
 import AnalysisWaiting from "../components/result/AnalysisWaiting";
 import RunAnalysisPanel from "../components/RunAnalysisPanel";
 import SessionWeekCount from "../components/SessionWeekCount";
 import { needsAttention } from "../lib/attention";
+import { bottomBarView } from "../lib/bottomBar";
 import { checkView } from "../lib/checkView";
 import { disciplineProgress } from "../lib/groupSummary";
 import { shouldIntercept } from "../lib/guardedNavigation";
+import { groupIssues } from "../lib/issues";
 import { isInpReady, readinessView } from "../lib/status";
 import { chooseScope } from "../lib/runAnalysis";
 import { useInput } from "../lib/useInput";
@@ -35,9 +39,12 @@ export default function CheckPage() {
   const queryClient = useQueryClient();
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<unknown>(null);
+  const [filesOpen, setFilesOpen] = useState(false);
 
   const data = input.data?.data;
   const revision = input.data?.meta.inputRevision ?? 0;
+  // Одна мутація підтвердження для кнопки в нижній панелі й підсумку в картці.
+  const confirmController = usePlanListConfirm(revision, refresh);
   const inpFile = data?.files.find((f) => f.sourceType === "INP");
   // Помилка фонового оновлення з наявними даними не підміняє сторінку (форми й чернетки не губляться).
   const view = checkView({
@@ -73,6 +80,15 @@ export default function CheckPage() {
     data.disciplines.filter((d) => needsAttention(d, data.issues, data.unresolvedRecords)).map((d) => d.id),
   );
   const { complete: completeCount } = disciplineProgress(data.disciplines);
+  // Неопрацьовані розклади: ІНП на цьому кроці вже опрацьовано. Заміна без повернення на крок 1.
+  const failedSchedules = data.files.filter((f) => f.sourceType === "SCHEDULE" && f.status === "FAILED");
+  const barView = bottomBarView({
+    planListConfirmed: data.planListConfirmed,
+    readiness: data.readiness,
+    complete: completeCount,
+    total: data.disciplines.length,
+    failedFiles: failedSchedules.length,
+  });
 
   const checkState = async () => {
     // Лише читання (`GET /analysis`); сторінка результату сама повертає сюди, якщо чинного запису немає.
@@ -167,34 +183,60 @@ export default function CheckPage() {
             <StatusChip view={readinessView(data.readiness)} />
           </div>
         </div>
-        <PlanListConfirm data={data} revision={revision} onChanged={refresh} />
+        {/* Прогалини й підсумок підтвердження; сама дія підтвердження — у нижній панелі (спільний контролер). */}
+        <PlanListConfirm data={data} revision={revision} onChanged={refresh} controller={confirmController} hideAction />
         <p className="text-small text-muted">
           Аналіз не змінює ваші дані й не використовує особистих побажань. Для дисциплін із неповними даними результат
           матиме часткове покриття: це буде позначено.
         </p>
-        <RunAnalysisPanel
-          planListConfirmed={data.planListConfirmed}
-          scope={chooseScope(data.readiness)}
-          busy={runner.busy || checking}
-          error={runner.error}
-          onRun={(scope) => requestLeave(() => runner.run(scope ?? chooseScope(data.readiness), revision))}
-          onCheckState={() => requestLeave(() => void checkState())}
-        />
         <ErrorNote error={checkError} />
-        <Link
-          to="/add"
-          onClick={(event) => {
-            // Звичайний клік іде через захист незбережених змін; клік зі службовою клавішею відкриває нову вкладку.
-            if (!shouldIntercept(event)) return;
-            event.preventDefault();
-            requestLeave(() => navigate("/add"));
-          }}
-          className={buttonClass({ variant: "secondary", block: true })}
-        >
-          <Icon name="arrow-left" />
-          Додати дані
-        </Link>
       </Card>
+
+      <CheckBottomBar
+        view={barView}
+        onOpenFiles={() => setFilesOpen(true)}
+        leading={
+          <Link
+            to="/add"
+            onClick={(event) => {
+              // Звичайний клік іде через захист незбережених змін; клік зі службовою клавішею відкриває нову вкладку.
+              if (!shouldIntercept(event)) return;
+              event.preventDefault();
+              requestLeave(() => navigate("/add"));
+            }}
+            className={buttonClass({ variant: "secondary" })}
+          >
+            <Icon name="arrow-left" />
+            Додати дані
+          </Link>
+        }
+        actions={
+          <>
+            <PlanListConfirmButton
+              controller={confirmController}
+              planListConfirmed={data.planListConfirmed}
+              periodUnconfirmed={groupIssues(data.issues).periodUnconfirmed.length > 0}
+            />
+            <RunAnalysisPanel
+              variant="bar"
+              label={barView.runLabel}
+              planListConfirmed={data.planListConfirmed}
+              scope={chooseScope(data.readiness)}
+              busy={runner.busy || checking}
+              error={runner.error}
+              onRun={(scope) => requestLeave(() => runner.run(scope ?? chooseScope(data.readiness), revision))}
+              onCheckState={() => requestLeave(() => void checkState())}
+            />
+          </>
+        }
+      />
+      <UnprocessedFilesDialog
+        open={filesOpen && failedSchedules.length > 0}
+        files={failedSchedules}
+        revision={revision}
+        onClose={() => setFilesOpen(false)}
+        onChanged={refresh}
+      />
     </div>
   );
 }

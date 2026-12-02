@@ -103,13 +103,33 @@ export function usePlanListConfirm(revision: number, onChanged: () => void | Pro
   });
 }
 
-/** Скелет (етап S): без поведінки. Реалізація — у наступному коміті. */
-export function PlanListConfirmButton(_props: {
+/**
+ * Дія підтвердження переліку (нижня панель). Стан «підтверджено» береться з даних сервера, а не з локального стану:
+ * сервер скидає його після змін складу дисциплін. Невизначений семестр дисципліни блокує підтвердження на сервері:
+ * кнопка пояснює, що робити.
+ */
+export function PlanListConfirmButton({
+  controller,
+  planListConfirmed,
+  periodUnconfirmed,
+}: {
   controller: ReturnType<typeof usePlanListConfirm>;
   planListConfirmed: boolean;
   periodUnconfirmed: boolean;
 }) {
-  return null;
+  const busy = useBusy();
+  if (planListConfirmed) {
+    return <StatusChip view={{ tone: "ok", icon: "check-circle", label: "Перелік підтверджено" }} />;
+  }
+  return (
+    <div className="space-y-1.5">
+      <Button icon="check-circle" loading={controller.isPending} busy={busy} onClick={() => controller.mutate()}>
+        {CONFIRM_LABELS.planList}
+      </Button>
+      {periodUnconfirmed && <p className="max-w-[360px] text-small text-muted">{CONFIRM_LABELS.periodHint}</p>}
+      <ErrorNote error={controller.error} />
+    </div>
+  );
 }
 
 /**
@@ -156,15 +176,17 @@ export default function PlanListConfirm({ data, revision, onChanged, controller,
         </div>
       )}
 
-      <div className="space-y-2 border-t border-line pt-3">
-        <Button icon="check-circle" loading={confirm.isPending} busy={busy} onClick={() => confirm.mutate()}>
-          {CONFIRM_LABELS.planList}
-        </Button>
-        {grouped.periodUnconfirmed.length > 0 && (
-          <p className="text-small text-muted">{CONFIRM_LABELS.periodHint}</p>
-        )}
-        <ErrorNote error={confirm.error} />
-      </div>
+      {!hideAction && (
+        <div className="space-y-2 border-t border-line pt-3">
+          <Button icon="check-circle" loading={confirm.isPending} busy={busy} onClick={() => confirm.mutate()}>
+            {CONFIRM_LABELS.planList}
+          </Button>
+          {grouped.periodUnconfirmed.length > 0 && (
+            <p className="text-small text-muted">{CONFIRM_LABELS.periodHint}</p>
+          )}
+          <ErrorNote error={confirm.error} />
+        </div>
+      )}
 
       <PlanListResult result={result} disciplines={data.disciplines} groups={data.groups} />
     </div>
