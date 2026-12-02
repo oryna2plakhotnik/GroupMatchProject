@@ -10,6 +10,7 @@ import AnalysisWaiting from "../components/result/AnalysisWaiting";
 import RunAnalysisPanel from "../components/RunAnalysisPanel";
 import SessionWeekCount from "../components/SessionWeekCount";
 import { needsAttention, sortByAttention } from "../lib/attention";
+import { disciplineProgress } from "../lib/groupSummary";
 import { isInpReady, readinessView } from "../lib/status";
 import { chooseScope } from "../lib/runAnalysis";
 import { useInput } from "../lib/useInput";
@@ -65,7 +66,7 @@ export default function CheckPage() {
   // У режимі «Потребують дій» такі дисципліни йдуть першими й розгорнуті, решта згорнута (не прихована).
   const shownDisciplines =
     filter === "attention" ? sortByAttention(data.disciplines, orderSnapshot.current) : data.disciplines;
-  const completeCount = data.disciplines.filter((d) => d.dataComplete).length;
+  const { complete: completeCount } = disciplineProgress(data.disciplines);
 
   if (runner.busy) {
     return (
