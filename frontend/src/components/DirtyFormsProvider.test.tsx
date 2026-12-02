@@ -1,3 +1,5 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import GuardedModal from "./GuardedModal";
@@ -5,7 +7,10 @@ import { DirtyFormsProvider, useDirtyForm, useRequestLeave } from "./DirtyFormsP
 
 // Рендер у рядок. Без провайдера хуки нічого не роблять: ізольовані компоненти (і їхні тести) працюють як раніше.
 // Поведінку реєстру й рішень перевіряють чисті тести lib/dirtyForms.test.ts і lib/closeDecision.test.ts;
-// взаємодію (клік, фокус, діалог) — ручний чекліст PR.
+// взаємодію (клік, фокус, діалог) — ручний чекліст PR. Провайдер читає стан мутацій (useBusy), тож потребує QueryClientProvider.
+
+const wrap = (node: ReactNode) =>
+  renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
 
 describe("useRequestLeave без провайдера", () => {
   it("виконує дію одразу", () => {
@@ -34,7 +39,7 @@ describe("useDirtyForm без провайдера", () => {
 
 describe("DirtyFormsProvider", () => {
   it("показує вміст і готовий діалог незбережених змін (закритий, без тексту)", () => {
-    const html = renderToStaticMarkup(
+    const html = wrap(
       <DirtyFormsProvider>
         <p>Сторінка</p>
       </DirtyFormsProvider>,
@@ -46,7 +51,7 @@ describe("DirtyFormsProvider", () => {
 
 describe("GuardedModal", () => {
   const render = (open: boolean) =>
-    renderToStaticMarkup(
+    wrap(
       <DirtyFormsProvider>
         <GuardedModal open={open} title="Додати заняття" subtitle="Методи" onClose={() => {}}>
           <p>Форма</p>

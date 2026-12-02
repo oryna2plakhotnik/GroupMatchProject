@@ -44,7 +44,7 @@ describe("Modal", () => {
     expect(html).not.toContain('disabled=""');
   });
 
-  it("без closeBusy aria-disabled немає", () => {
-    expect(render()).not.toContain("aria-disabled");
+  it("без closeBusy атрибута aria-disabled немає", () => {
+    expect(render()).not.toContain('aria-disabled="');
   });
 });
