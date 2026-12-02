@@ -31,7 +31,8 @@ export default function DuplicateResolution({ cluster, disciplineName, revision,
   return (
     <div className="rounded-ctl bg-soft px-4 py-3">
       <p className="text-small">
-        Група {cluster.name} зустрічається у кількох файлах розкладу. Це та сама група чи різні групи? Нове рішення замінює попереднє для цих груп.
+        Група {cluster.name} зустрічається у кількох файлах розкладу. Це та сама група чи різні групи? Нове рішення
+        замінює попереднє для цих груп.
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
         <Button
