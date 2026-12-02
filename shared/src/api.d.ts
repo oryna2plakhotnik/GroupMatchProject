@@ -401,7 +401,7 @@ export interface components {
             /** Warnings */
             warnings: components["schemas"]["ResultWarning"][];
             /** Forcedconflicts */
-            forcedConflicts?: components["schemas"]["ForcedConflict"][];
+            forcedConflicts: components["schemas"]["ForcedConflict"][];
         };
         /** AnalysisScope */
         AnalysisScope: {

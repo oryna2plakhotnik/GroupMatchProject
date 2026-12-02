@@ -6,9 +6,9 @@
 """
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import Field, model_validator
+from pydantic import model_validator
 
 from app.schemas.common import ApiModel, Time
 from app.schemas.errors import ErrorObject
@@ -182,8 +182,16 @@ class AnalysisDetails(ApiModel):
     overlap_overview_complete: bool
     registration_guide: list[RegistrationHint]
     warnings: list[ResultWarning]
-    # Відсутнє в збережених результатах до рішення 2026-12-02: тоді порожній перелік.
-    forced_conflicts: list[ForcedConflict] = Field(default_factory=list)
+    # Обов'язкове у відповіді (api.md §8). У збережених до рішення 2026-12-02 результатах поля немає: при читанні
+    # `_default_forced_conflicts` підставляє порожній перелік, тож у схемі воно не має default і лишається required.
+    forced_conflicts: list[ForcedConflict]
+
+    @model_validator(mode="before")
+    @classmethod
+    def _default_forced_conflicts(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "forcedConflicts" not in data and "forced_conflicts" not in data:
+            return {**data, "forcedConflicts": []}
+        return data
 
 
 class AnalysisDTO(ApiModel):

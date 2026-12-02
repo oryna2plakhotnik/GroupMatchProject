@@ -113,7 +113,8 @@ export function withoutDetails(id: string, rest: Partial<AnalysisDTO> & Pick<Ana
 export function completed(
   id: string,
   rest: Pick<AnalysisDTO, "coverage" | "outcome">,
-  details: Omit<AnalysisDetails, "schemaVersion" | "period" | "overlapOverviewComplete">,
+  details: Omit<AnalysisDetails, "schemaVersion" | "period" | "overlapOverviewComplete" | "forcedConflicts"> &
+    Partial<Pick<AnalysisDetails, "forcedConflicts">>,
 ): AnalysisDTO {
   return {
     id,
@@ -123,7 +124,7 @@ export function completed(
     classificationComplete: true,
     calculatedAt: CALCULATED_AT,
     error: null,
-    details: { schemaVersion: 2, period: PERIOD, overlapOverviewComplete: true, ...details },
+    details: { schemaVersion: 2, period: PERIOD, overlapOverviewComplete: true, forcedConflicts: [], ...details },
   };
 }
 

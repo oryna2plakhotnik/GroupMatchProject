@@ -1846,7 +1846,8 @@
           "calendarOverlaps",
           "overlapOverviewComplete",
           "registrationGuide",
-          "warnings"
+          "warnings",
+          "forcedConflicts"
         ],
         "title": "AnalysisDetails"
       },
