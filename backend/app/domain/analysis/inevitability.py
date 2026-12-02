@@ -20,10 +20,11 @@
   не доведена.
 Сам факт відсутності спільного рішення пари неминучими не робить.
 
-Бюджет тут не перевіряється: кроки лінійні за кількістю вже знайдених перетинів і мають O(1) на пару (належність
-множині), нового пошуку немає — використовується вже знайдений опорний вибір, тож необмеженої ділянки між
-перевірками немає (Епік 3 §6.5). Огляд перетинів лишається останнім етапом, що витрачає бюджет (порядок бюджету —
-PR #172, `test_analysis_budget_order.py`).
+Бюджет тут не перевіряється: кроки лінійні за кількістю вже знайдених перетинів. За F ≠ ∅ це O(1) на пару
+(належність множині); за F = ∅ — O(кількості COMPLETE-груп двох дисциплін пари) з перевіркою належності множині на
+кожну групу. Нового пошуку немає: використовується вже знайдений опорний вибір або вже обчислені категорії груп, тож
+необмеженої ділянки між перевірками немає (Епік 3 §6.5). Огляд перетинів лишається останнім етапом, що витрачає
+бюджет (порядок бюджету — PR #172, `test_analysis_budget_order.py`).
 """
 
 from app.domain.analysis.model import AnalysisSnapshot
@@ -34,14 +35,18 @@ from app.schemas.analysis import CalendarOverlapDTO
 _INEVITABLE = "Ці заняття обов'язкові в кожній повній комбінації врахованих груп: перетин неминучий за повних даних."
 _AVOIDABLE = "Цей перетин можна уникнути: існує перевірена сумісна повна комбінація груп без цієї пари."
 # Немає спільного рішення: усувність локальна (П-1), сумісності всього розкладу вона не гарантує.
-_AVOIDABLE_LOCAL = (
-    "Цей перетин можна уникнути вибором іншої групи цієї дисципліни. Локально за П-1: ця група не створює накладок "
-    "для своєї дисципліни, але сумісності всього розкладу це не гарантує."
+# Умови П-1 названо явно (AGENTS.md §6): група не має накладок усередині своєї дисципліни й з вибраними групами інших.
+_LOCAL_CONDITIONS = (
+    "Локально за П-1: така група не має накладок усередині своєї дисципліни та з вибраними групами інших дисциплін "
+    "(накладки між рештою дисциплін допускаються), але сумісності всього розкладу це не гарантує."
 )
-_AVOIDABLE_LOCAL_INTERNAL = (
-    "Накладку можна уникнути вибором іншої групи цієї дисципліни. Локально за П-1: ця група не створює накладок "
-    "для своєї дисципліни, але сумісності всього розкладу це не гарантує."
-)
+# У парі CROSS_DISCIPLINE дві дисципліни: позиція заняття — його місце в `lessonIds` (перше/друге).
+_LOCAL_WHO = {
+    (0,): "дисципліни першого заняття пари",
+    (1,): "дисципліни другого заняття пари",
+    (0, 1): "дисципліни першого або дисципліни другого заняття пари",
+}
+_AVOIDABLE_LOCAL_INTERNAL = f"Накладку можна уникнути вибором іншої групи цієї дисципліни. {_LOCAL_CONDITIONS}"
 # Накладку в межах групи уникають вибором іншої групи; без цього `false` читається як «накладки немає».
 _AVOIDABLE_INTERNAL = (
     "Накладку можна уникнути вибором іншої групи цієї дисципліни: "
@@ -56,7 +61,8 @@ class Inevitability:
         self._full = scope.coverage == "FULL"
         lessons_of = {g.id: set(g.lesson_ids) for g in snapshot.groups}
         self._lessons_of = lessons_of
-        # Заняття → врахована дисципліна й її COMPLETE-групи: для локального правила П-1 (немає спільного рішення).
+        # Заняття → врахована дисципліна: для локального правила П-1 (немає спільного рішення) за нею шукаються
+        # COMPLETE-групи в `scope.complete_groups`.
         self._lesson_discipline: dict[str, str] = {}
         self._scope = scope
         # Заняття, обов'язкові для кожної COMPLETE-групи своєї врахованої дисципліни.
@@ -84,28 +90,33 @@ class Inevitability:
             return False
         return not (first in witness and second in witness)
 
-    def pair_is_avoidable_locally(self, first: str, second: str, admissible: frozenset[str]) -> bool:
-        """П-1 без спільного рішення: обидва заняття в області, і для одного з них інша COMPLETE-група його дисципліни
-        не містить цього заняття та локально допустима (`admissible` — групи з compatibility = FEASIBLE за П-1)."""
+    def local_avoiders(self, first: str, second: str, admissible: frozenset[str]) -> tuple[int, ...]:
+        """П-1 без спільного рішення: позиції (0 — `first`, 1 — `second`) занять пари, для яких інша COMPLETE-група
+        їхньої дисципліни не містить цього заняття та локально допустима (`admissible` — групи з
+        compatibility = FEASIBLE за П-1). Порожній результат — усувність не доведена або заняття поза областю
+        перевірки."""
         if first not in self._in_scope or second not in self._in_scope:
-            return False
-        for lesson_id in (first, second):
-            discipline = self._lesson_discipline[lesson_id]
-            for group in self._scope.complete_groups[discipline]:
-                if group in admissible and lesson_id not in self._lessons_of[group]:
-                    return True
-        return False
+            return ()
+        return tuple(
+            position
+            for position, lesson_id in enumerate((first, second))
+            if any(
+                group in admissible and lesson_id not in self._lessons_of[group]
+                for group in self._scope.complete_groups[self._lesson_discipline[lesson_id]]
+            )
+        )
 
     def apply(
         self,
         overlaps: list[CalendarOverlapDTO],
         reference: Selection | None,
-        admissible: frozenset[str] = frozenset(),
+        admissible: frozenset[str],
     ) -> list[CalendarOverlapDTO]:
         """Перетини з установленою неминучістю; геометрія й вид пари не змінюються.
 
         `reference` — сумісний повний вибір (дисципліна → група) або `None`, якщо спільного рішення немає;
-        `admissible` — локально допустимі (П-1) групи, потрібні лише коли `reference` відсутній."""
+        `admissible` — локально допустимі (П-1) групи; обов'язковий, бо без нього за `reference = None` усі пари
+        мовчки лишилися б `null`. Використовується лише коли `reference` відсутній."""
         result = []
         scope = "FULL_PLAN" if self._full else "VERIFIED_SUBSET"
         witness = None if reference is None else {i for group in reference.values() for i in self._lessons_of[group]}
@@ -122,13 +133,19 @@ class Inevitability:
             elif overlap.kind != "ALTERNATIVE_GROUPS" and (
                 self.pair_is_avoidable(*overlap.lesson_ids, witness)
                 if witness is not None
-                else self.pair_is_avoidable_locally(*overlap.lesson_ids, admissible)
+                else self.local_avoiders(*overlap.lesson_ids, admissible)
             ):
-                local = witness is None
-                if overlap.kind == "INTERNAL_GROUP":
-                    explanation = f"{overlap.explanation} {_AVOIDABLE_LOCAL_INTERNAL if local else _AVOIDABLE_INTERNAL}"
+                if witness is not None:
+                    explanation = (
+                        _AVOIDABLE
+                        if overlap.kind != "INTERNAL_GROUP"
+                        else f"{overlap.explanation} {_AVOIDABLE_INTERNAL}"
+                    )
+                elif overlap.kind == "INTERNAL_GROUP":
+                    explanation = f"{overlap.explanation} {_AVOIDABLE_LOCAL_INTERNAL}"
                 else:
-                    explanation = _AVOIDABLE_LOCAL if local else _AVOIDABLE
+                    who = _LOCAL_WHO[self.local_avoiders(*overlap.lesson_ids, admissible)]
+                    explanation = f"Цей перетин можна уникнути вибором іншої групи {who}. {_LOCAL_CONDITIONS}"
                 if not self._full:
                     explanation += _VERIFIED_PART
                 overlap = overlap.model_copy(

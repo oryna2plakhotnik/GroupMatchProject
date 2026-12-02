@@ -125,6 +125,21 @@ def check_calendar_overlaps_are_well_formed_and_complete(example, overlaps):
     assert seen == all_overlap_pairs(snapshot), "overlapOverviewComplete = true: усі пари PLACEABLE-занять"
 
 
+def has_clean_alternative(snapshot, pair_ids):
+    """Незалежна перевірка перебором (П-1): є повний вибір без однієї з пари, де група дисципліни виключеного заняття
+    не має жодної накладки з рештою вибору. Накладки між іншими дисциплінами допускаються."""
+    lessons = lessons_by_id(snapshot)
+    for selection in all_selections(snapshot):
+        groups = list(selection.values())
+        present = selection_lesson_ids(snapshot, groups)
+        conflicting = {i for pair_conflict in selection_conflicts(snapshot, groups) for i in pair_conflict}
+        for excluded in pair_ids - present:
+            group = next(g for g in snapshot.groups if g.id == selection[lessons[excluded].discipline_id])
+            if not set(group.lesson_ids) & conflicting:
+                return True
+    return False
+
+
 def check_inevitability_rules_and_proofs(example, result):
     snapshot = example.snapshot
     in_scope = {
@@ -150,6 +165,9 @@ def check_inevitability_rules_and_proofs(example, result):
             avoiding = [s for s in selections if not pair <= selection_lesson_ids(snapshot, list(s.values()))]
             if result.outcome == "COMPATIBLE_SELECTION_FOUND":
                 avoiding = [s for s in avoiding if not selection_conflicts(snapshot, list(s.values()))]
+            else:
+                # Без спільного рішення `false` доводиться лише локально (П-1): потрібна чиста альтернативна група.
+                assert has_clean_alternative(snapshot, pair), "false без рішення вимагає групи, допустимої за П-1"
             assert avoiding, "false вимагає перевіреної комбінації без цієї пари"
         if result.outcome == "COMPATIBLE_SELECTION_FOUND" and result.coverage == "FULL":
             assert overlap.is_inevitable is not True

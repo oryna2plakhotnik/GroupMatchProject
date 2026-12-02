@@ -18,16 +18,13 @@ from analysis_examples import (
     D3_2,
     D5_1,
     PARTIAL_NO_SOLUTION,
-    all_selections,
     build,
     compatible_selections,
     lecture,
-    lessons_by_id,
     practice,
-    selection_conflicts,
     selection_lesson_ids,
 )
-from analysis_invariants import check_inevitability_rules_and_proofs, run
+from analysis_invariants import check_inevitability_rules_and_proofs, has_clean_alternative, run
 
 
 def overlaps_by_pair(result):
@@ -139,6 +136,61 @@ SAME_DISCIPLINE_NO_ALTERNATIVE = build(
 )
 
 
+# Немає спільного рішення (Б1–В1 неминучо перетинаються в ср). Внутрішня накладка А1 з лекцією А усувається вибором
+# А2: ця група вільна й з рештою вибору, тож для дисципліни А вона локально допустима (П-1).
+LOCAL_INTERNAL_AVOIDABLE = build(
+    "Без рішення: внутрішня накладка А1 усувається вибором А2",
+    [
+        practice("Б1", "Ср", "13:30", "14:50"),
+        practice("В1", "Ср", "13:30", "14:50"),
+        lecture("А", "Пн", "08:30", "09:50"),
+        practice("А1", "Пн", "09:00", "10:20"),
+        practice("А2", "Чт", "08:30", "09:50"),
+    ],
+)
+
+# Немає спільного рішення. Пара А1–Д1 перетинається, і її усуває вибір А2 або вибір Д2: обидві дисципліни пари мають
+# локально допустиму альтернативу.
+LOCAL_BOTH_AVOID = build(
+    "Без рішення: пару усувають альтернативи обох дисциплін",
+    [
+        practice("Б1", "Ср", "13:30", "14:50"),
+        practice("В1", "Ср", "13:30", "14:50"),
+        practice("А1", "Пн", "08:30", "09:50"),
+        practice("А2", "Чт", "08:30", "09:50"),
+        practice("Д1", "Пн", "09:00", "10:20"),
+        practice("Д2", "Пт", "08:30", "09:50"),
+    ],
+)
+
+# Дзеркало LOCAL_AVOIDABLE: дисципліна А замінена на Д. `lessonIds` пари впорядковано за ID заняття (uuid5 від підпису),
+# тож Д1 стоїть у парі першим, а А1 — другим; обидві позиції покриває test_local_explanation_covers_both_positions.
+LOCAL_AVOIDABLE_MIRROR = build(
+    "Без рішення: перетин усувається вибором вільної групи Д2 (інший порядок пари)",
+    [
+        practice("В1", "Пн", "13:30", "14:50"),
+        lecture("Б", "Пн", "13:30", "14:50"),
+        practice("Б1", "Чт", "08:30", "09:50"),
+        practice("Д1", "Пн", "13:30", "14:50"),
+        practice("Д2", "Ср", "13:30", "14:50"),
+    ],
+)
+
+# Немає спільного рішення (В1 і лекція Б перетинаються неминуче). Інша група А2 сама має внутрішню накладку з лекцією А,
+# тож не допустима за П-1: вибір А2 не доводить усувності пар А1 (А1 конфліктує з В1 і лекцією Б).
+LOCAL_ALTERNATIVE_NOT_CLEAN = build(
+    "Без рішення: альтернатива А2 сама має внутрішню накладку",
+    [
+        practice("В1", "Пн", "13:30", "14:50"),
+        lecture("Б", "Пн", "13:30", "14:50"),
+        practice("Б1", "Чт", "08:30", "09:50"),
+        lecture("А", "Ср", "13:30", "14:50"),
+        practice("А1", "Пн", "13:30", "14:50"),
+        practice("А2", "Ср", "13:30", "14:50"),
+    ],
+)
+
+
 @pytest.mark.parametrize("example", [AVOIDABLE, D1_CHANGED], ids=lambda e: e.name)
 def test_pair_with_an_alternative_group_is_avoidable_for_full_data(example):
     result = run(example)
@@ -237,21 +289,6 @@ ALL_AVOIDABLE_CASES = [
 ]
 
 
-def has_clean_alternative(snapshot, pair_ids):
-    """Незалежна перевірка перебором (П-1): є повний вибір без однієї з пари, де група дисципліни виключеного заняття
-    не має жодної накладки з рештою вибору. Накладки між іншими дисциплінами допускаються."""
-    lessons = lessons_by_id(snapshot)
-    for selection in all_selections(snapshot):
-        groups = list(selection.values())
-        present = selection_lesson_ids(snapshot, groups)
-        conflicting = {i for pair_conflict in selection_conflicts(snapshot, groups) for i in pair_conflict}
-        for excluded in pair_ids - present:
-            group = next(g for g in snapshot.groups if g.id == selection[lessons[excluded].discipline_id])
-            if not set(group.lesson_ids) & conflicting:
-                return True
-    return False
-
-
 @pytest.mark.parametrize("example", ALL_AVOIDABLE_CASES, ids=lambda e: e.name)
 def test_false_is_backed_by_a_concrete_combination_without_the_pair(example):
     # Незалежна перевірка перебором. Є спільне рішення — повна СУМІСНА комбінація без пари; немає — П-1: чиста
@@ -319,3 +356,98 @@ def test_internal_group_explanation_says_a_different_group_avoids_it():
     ]
     assert overlap.kind == "INTERNAL_GROUP" and overlap.is_inevitable is False
     assert "іншої групи цієї дисципліни" in overlap.explanation
+
+
+NEW_LOCAL_CASES = [LOCAL_INTERNAL_AVOIDABLE, LOCAL_BOTH_AVOID, LOCAL_AVOIDABLE_MIRROR, LOCAL_ALTERNATIVE_NOT_CLEAN]
+
+
+@pytest.mark.parametrize("example", NEW_LOCAL_CASES, ids=lambda e: e.name)
+def test_new_local_cases_satisfy_the_inevitability_invariants(example):
+    # Без спільного рішення інваріант вимагає незалежно перевіреної чистої групи (П-1), а не будь-якого вибору без пари.
+    result = run(example)
+    assert result.outcome == "NO_COMPATIBLE_SOLUTION"
+    check_inevitability_rules_and_proofs(example, result)
+
+
+def test_without_a_solution_internal_group_overlap_with_a_clean_alternative_is_false():
+    result = run(LOCAL_INTERNAL_AVOIDABLE)
+    assert result.outcome == "NO_COMPATIBLE_SOLUTION" and result.coverage == "FULL"
+    overlap = overlaps_by_pair(result)[pair(LOCAL_INTERNAL_AVOIDABLE, "Лекція А", "А1")]
+    assert overlap.kind == "INTERNAL_GROUP"
+    assert overlap.is_inevitable is False and overlap.proof_scope == "FULL_PLAN"
+    # Пояснення зберігає підказку про дані групи, називає спосіб усунення й межі висновку (П-1).
+    assert "іншої групи цієї дисципліни" in overlap.explanation
+    assert "П-1" in overlap.explanation and "не гарантує" in overlap.explanation
+    inevitable = overlaps_by_pair(result)[pair(LOCAL_INTERNAL_AVOIDABLE, "Б1", "В1")]
+    assert inevitable.is_inevitable is True
+
+
+def test_without_a_solution_an_alternative_group_with_its_own_overlap_does_not_make_pair_false():
+    result = run(LOCAL_ALTERNATIVE_NOT_CLEAN)
+    assert result.outcome == "NO_COMPATIBLE_SOLUTION"
+    overlaps = overlaps_by_pair(result)
+    assert overlaps[pair(LOCAL_ALTERNATIVE_NOT_CLEAN, "В1", "Лекція Б")].is_inevitable is True
+    for labels in (("А1", "В1"), ("А1", "Лекція Б"), ("А2", "Лекція А")):
+        overlap = overlaps[pair(LOCAL_ALTERNATIVE_NOT_CLEAN, *labels)]
+        assert overlap.is_inevitable is None and overlap.proof_scope is None, labels
+
+
+def only_avoiding_position(example, overlap, *labels_with_alternative):
+    """Позиції (0 — перше, 1 — друге заняття в `lessonIds`) занять, чия дисципліна має чисту альтернативу."""
+    ids = {example.lesson(label) for label in labels_with_alternative}
+    return {i for i, lesson_id in enumerate(overlap.lesson_ids) if lesson_id in ids}
+
+
+POSITION_WORDS = {0: "першого", 1: "другого"}
+
+
+@pytest.mark.parametrize(
+    ("example", "avoided"),
+    [(LOCAL_AVOIDABLE, "А1"), (LOCAL_AVOIDABLE_MIRROR, "Д1")],
+    ids=lambda v: v if isinstance(v, str) else v.name,
+)
+def test_local_cross_discipline_explanation_says_which_discipline_of_the_pair_has_the_alternative(example, avoided):
+    # У парі дві дисципліни: пояснення має казати, вибір іншої групи якої з них усуває перетин (AGENTS.md §6).
+    overlaps = [o for o in run(example).calendar_overlaps if o.is_inevitable is False]
+    assert overlaps
+    for overlap in overlaps:
+        assert overlap.kind == "CROSS_DISCIPLINE"
+        (position,) = only_avoiding_position(example, overlap, avoided)
+        assert f"дисципліни {POSITION_WORDS[position]} заняття пари" in overlap.explanation
+        other = POSITION_WORDS[1 - position]
+        assert f"дисципліни {other} заняття пари" not in overlap.explanation
+        assert "цієї дисципліни" not in overlap.explanation, "у парі дві дисципліни: «цієї» неоднозначне"
+
+
+def test_local_explanation_covers_both_positions_across_the_mirrored_examples():
+    # Захист самого тесту вище: обидва порядки пари справді зустрічаються, а не лише «першого».
+    positions = set()
+    for example, avoided in ((LOCAL_AVOIDABLE, "А1"), (LOCAL_AVOIDABLE_MIRROR, "Д1")):
+        for overlap in run(example).calendar_overlaps:
+            if overlap.is_inevitable is False:
+                positions |= only_avoiding_position(example, overlap, avoided)
+    assert positions == {0, 1}
+
+
+def test_local_explanation_names_both_disciplines_when_each_has_an_alternative():
+    result = run(LOCAL_BOTH_AVOID)
+    overlap = overlaps_by_pair(result)[pair(LOCAL_BOTH_AVOID, "А1", "Д1")]
+    assert overlap.is_inevitable is False and overlap.proof_scope == "FULL_PLAN"
+    assert "дисципліни першого або дисципліни другого заняття пари" in overlap.explanation
+
+
+def test_local_explanation_states_the_p1_conditions():
+    overlap = overlaps_by_pair(run(LOCAL_AVOIDABLE))[pair(LOCAL_AVOIDABLE, "А1", "В1")]
+    assert "накладок усередині своєї дисципліни" in overlap.explanation
+    assert "вибраними групами інших дисциплін" in overlap.explanation
+    assert "накладки між рештою дисциплін допускаються" in overlap.explanation
+
+
+def test_global_false_never_mentions_p1_for_any_overlap():
+    # Було перевірено лише перший перетин: перевіряємо всі, і для обох наборів зі спільним рішенням.
+    for example in (AVOIDABLE, D1_CHANGED):
+        result = run(example)
+        assert result.outcome == "COMPATIBLE_SELECTION_FOUND"
+        falses = [o for o in result.calendar_overlaps if o.is_inevitable is False]
+        assert falses
+        assert all("П-1" not in o.explanation and "не гарантує" not in o.explanation for o in falses)
