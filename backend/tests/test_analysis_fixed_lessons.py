@@ -326,3 +326,39 @@ def test_lectures_without_groups_overlap_each_other_without_a_false_proof():
     assert overlap.is_inevitable is None  # за PARTIAL неминучість не встановлюється (domain-model.md §9)
     assert {example.d("А"), example.d("Б")} <= set(result.scope.unaccounted_discipline_ids)
     assert_no_leaks(example, result)
+
+
+# --- лекція дисципліни лише з неперевіреними групами (рішення Т1, 02.12): обов'язкова за будь-якої групи ---------------
+
+# В має лекцію (Пн 13:30) і єдину групу «Неперевірена» (невідомі тижні практичної): COMPLETE-груп у В немає.
+UNCHECKED_GROUP_WITH_LECTURE = build(
+    "Лекція дисципліни з неперевіреною групою",
+    [
+        practice("Я1", "Пн", "13:30", "14:50"),
+        practice("Я2", "Вт", "13:30", "14:50"),
+        lecture("В", "Пн", "13:30", "14:50"),
+        practice("В1", "Ср", "09:00", "10:20", None),
+    ],
+    scope="VERIFIED_SUBSET",
+    unchecked=("В1",),
+)
+
+
+def test_lecture_of_a_discipline_with_only_unchecked_groups_is_checked():
+    example = UNCHECKED_GROUP_WITH_LECTURE
+    result = run(example)
+    assert result.coverage == "PARTIAL" and result.outcome == "COMPATIBLE_SELECTION_FOUND"
+    assert group_of(result, example, "Я1").compatibility == "NOT_FEASIBLE"
+    assert group_of(result, example, "Я2").compatibility == "FEASIBLE"
+    assert group_of(result, example, "В1").compatibility == "UNCHECKED"
+    assert overlap_of(example, result, "Я1", "Лекція В").is_inevitable is not True
+    assert_no_leaks(example, result)
+
+
+def test_discipline_with_only_unchecked_groups_stays_unaccounted():
+    example = UNCHECKED_GROUP_WITH_LECTURE
+    result = run(example)
+    assert example.d("В") in result.scope.unaccounted_discipline_ids
+    assert example.d("В") not in result.scope.included_discipline_ids
+    assert example.g("В1") in result.scope.unchecked_group_ids
+    assert discipline_of(result, example, "В").qualification == "UNVERIFIED"

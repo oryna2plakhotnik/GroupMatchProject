@@ -1373,7 +1373,7 @@ ForcedConflict {
 
 Це самодостатній snapshot для перегляду та експорту.
 
-`scope.includedDisciplineIds` містить дисципліни, що потребують вибору групи (з COMPLETE-групою), і дисципліни зі статусом `NO_SCHEDULED_CLASSES`; дисципліна без жодної групи й без позначки, навіть із фіксованою лекцією, сюди не входить, а лишається в `unaccountedDisciplineIds`; `scope.includedGroupIds` — лише COMPLETE-групи дисциплін, які потребують вибору (`domain-model.md` §4).
+`scope.includedDisciplineIds` містить дисципліни, що потребують вибору групи (з COMPLETE-групою), і дисципліни зі статусом `NO_SCHEDULED_CLASSES`; дисципліна без жодної повної групи й без позначки, навіть із фіксованою лекцією, сюди не входить, а лишається в `unaccountedDisciplineIds`; `scope.includedGroupIds` — лише COMPLETE-групи дисциплін, які потребують вибору (`domain-model.md` §4).
 
 Каталог містить також неперевірені й несумісні групи.
 includedGroupIds визначає область підбору, а не склад календаря.

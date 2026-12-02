@@ -6,9 +6,10 @@
 1. позначених «Немає планових занять» (`NO_SCHEDULED_CLASSES`): вибору групи немає, групи й заняття при цьому не
    видаляються (епік 2 §6.2). Практичні наявних груп НЕ фіксовані: вони лишаються альтернативами, яких аналіз не
    вибирає, і в пошук не входять;
-2. без жодної групи й без позначки (`CONFIRMED`): наприклад, є лише лекція. Невідомо, чи практичні відсутні, чи їх не
-   розпізнано, тому дисципліна лишається не врахованою (`unaccounted`, покриття `PARTIAL`), але відома лекція все одно
-   обов'язкова й перевіряється на накладки з рештою.
+2. без жодної повної (COMPLETE) групи й без позначки (`CONFIRMED`): немає груп узагалі (є лише лекція) або всі групи
+   неперевірені. Невідомо, чи практичні відсутні, чи їх не розпізнано, тому дисципліна лишається не врахованою
+   (`unaccounted`, покриття `PARTIAL`), але відома лекція обов'язкова за будь-якої групи й перевіряється на накладки
+   з рештою (рішення Т1, 02.12: так само, коли є лише неперевірені групи).
 
 Реалізація: для такої дисципліни будується службова група з усіма її відомими лекціями, що бере участь у пошуку,
 категоризації й неминучості, як звичайна єдина група. Вона не є сутністю DTO: її немає в каталозі, `groupCategories`,
@@ -59,13 +60,13 @@ class FixedLessons:
 
 
 def find_fixed_lessons(snapshot: AnalysisSnapshot) -> FixedLessons:
-    with_groups = {g.discipline_id for g in snapshot.groups}
+    with_complete = {g.discipline_id for g in snapshot.groups if g.status == "COMPLETE"}
     groups: list[GroupSnapshot] = []
     incomplete: list[str] = []
     unverified: list[str] = []
     for discipline in sorted(snapshot.disciplines, key=lambda d: d.id):
         marked = discipline.status == "NO_SCHEDULED_CLASSES"
-        if not marked and (discipline.status != "CONFIRMED" or discipline.id in with_groups):
+        if not marked and (discipline.status != "CONFIRMED" or discipline.id in with_complete):
             continue
         own = [
             lesson for lesson in snapshot.lessons if lesson.discipline_id == discipline.id and lesson.type == "LECTURE"
