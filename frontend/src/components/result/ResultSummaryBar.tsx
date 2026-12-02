@@ -34,7 +34,9 @@ function outcomeView(analysis: AnalysisDTO): OutcomeView {
 /**
  * Шапка результату у два рядки. Перший: заголовок, мітка висновку («Сумісний вибір знайдено» / «Сумісного рішення немає»)
  * і мітка покриття («Часткове покриття (4 з 6)»). Другий: «Накладки:» і окремі мітки перетинів за неминучістю —
- * «Неминучі», «Можна уникнути», «Не встановлено» (`isInevitable` = true / false / null), а також «Накладка в групі».
+ * «Неминучі», «Можна уникнути», «Не встановлено» (`isInevitable` = true / false / null), «Накладка в групі», а також
+ * «За будь-якої групи: N» — кількість дисциплін у блоці `forcedConflicts` (кожна їхня група має накладку, яку не
+ * уникнути заміною групи; це не пари).
  * Замінює перелік попереджень; лише подання даних результату. Перетини «альтернативні групи однієї дисципліни» не є
  * конфліктом і не рахуються. Лічильники — пари загального огляду, а не накладки особистого плану студента.
  */
@@ -50,7 +52,9 @@ export default function ResultSummaryBar({ analysis, actions }: Props) {
   const avoidable = cross.filter((o) => o.isInevitable === false).length;
   const unknown = cross.filter((o) => o.isInevitable === null).length;
   const internal = details.calendarOverlaps.filter((o) => o.kind === "INTERNAL_GROUP").length;
-  const any = inevitable + avoidable + unknown + internal > 0;
+  // `forcedConflicts` рахується в дисциплінах, а не в парах: окрема мітка, щоб не плутатися з «Неминучі» (пари).
+  const forced = details.forcedConflicts.length;
+  const any = inevitable + avoidable + unknown + internal + forced > 0;
 
   const outcome = outcomeView(analysis);
 
@@ -76,6 +80,11 @@ export default function ResultSummaryBar({ analysis, actions }: Props) {
           {inevitable > 0 && (
             <Chip tone="err" icon="alert">
               Неминучі: {inevitable}
+            </Chip>
+          )}
+          {forced > 0 && (
+            <Chip tone="err" icon="alert">
+              За будь-якої групи: {forced}
             </Chip>
           )}
           {avoidable > 0 && (

@@ -7,6 +7,7 @@ import type { Tone } from "../../ui/Chip";
 import Button from "../../ui/Button";
 import Card from "../../ui/Card";
 import DisciplineResultCard from "./DisciplineResultCard";
+import ForcedConflictsCard from "./ForcedConflictsCard";
 import OverlapList from "./OverlapList";
 import ResultSummaryBar from "./ResultSummaryBar";
 import StickyTop from "./StickyTop";
@@ -97,6 +98,14 @@ export default function ResultView({ analysis, busy, onRerun, onCheckState, cale
               groups={details.groupCategories}
               overviewComplete={details.overlapOverviewComplete}
               classificationMode={resultClassificationMode(details.disciplineAnalysis)}
+            />
+
+            {/* «Неминучий за будь-якої групи» (`forcedConflicts`): скорочено, повний виклад — у HTML-звіті (ADR-0011). */}
+            <ForcedConflictsCard
+              forcedConflicts={details.forcedConflicts}
+              catalog={details.catalog}
+              highlightedDisciplineId={highlightedDisciplineId}
+              onDisciplineClick={onDisciplineClick}
             />
 
             {unplaced}

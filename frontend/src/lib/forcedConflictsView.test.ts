@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { compatible, forcedConflicts, forcedConflictsPartial } from "../dev/fixtures/analysis";
 import type { AnalysisDetails } from "../api";
-import { forcedConflictViews } from "./forcedConflictsView";
+import { forcedConflictViews, overlapOfPair } from "./forcedConflictsView";
 
 // «Неминучий за будь-якої групи» (`forcedConflicts`, api.md §8): лише підписи з DTO й каталогу, нічого не обчислюється.
 
@@ -66,5 +66,18 @@ describe("forcedConflictViews", () => {
 
   it("PARTIAL-варіант дає той самий вигляд: межі доведення лишаються для звіту", () => {
     expect(forcedConflictViews(details(forcedConflictsPartial))).toEqual(forcedConflictViews(details(forcedConflicts)));
+  });
+});
+
+describe("overlapOfPair", () => {
+  const d = details(forcedConflicts);
+  it("знаходить запис пари незалежно від порядку id", () => {
+    const found = overlapOfPair(d.calendarOverlaps, ["l-Р1", "l-В1"]);
+    expect(found?.overlapStartTime).toBe("15:00");
+    expect(overlapOfPair(d.calendarOverlaps, ["l-В1", "l-Р1"])).toBe(found);
+  });
+  it("немає запису — undefined, нічого не вигадується", () => {
+    expect(overlapOfPair(d.calendarOverlaps, ["l-Р1", "l-Я1"])).toBeUndefined();
+    expect(overlapOfPair([], ["l-Р1", "l-В1"])).toBeUndefined();
   });
 });
