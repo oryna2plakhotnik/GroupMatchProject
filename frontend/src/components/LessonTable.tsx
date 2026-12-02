@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment } from "react";
 import type { FileDTO, LessonDTO } from "../api";
 import { DAY_SHORT_LABELS, LESSON_TYPE_LABELS } from "../lib/labels";
 import { lessonSources, unplacedReasonLabels } from "../lib/mapping";
@@ -30,10 +30,9 @@ interface Props {
   showSources: boolean;
   busy: boolean;
   labelOf: (lesson: LessonDTO) => string;
-  editingKey: string | null;
   onEdit: (row: LessonTableRow) => void;
-  onDelete: (lesson: LessonDTO) => void;
-  renderEditor: (row: LessonTableRow) => ReactNode;
+  /** Усі рядки таблиці передаються, щоб після видалення повернути фокус на сусіда. */
+  onDelete: (row: LessonTableRow, rows: LessonTableRow[]) => void;
 }
 
 const COLUMNS = ["Тип", "День і час", "Аудиторія", "Тижні", "Викладач"] as const;
@@ -61,10 +60,8 @@ export default function LessonTable({
   showSources,
   busy,
   labelOf,
-  editingKey,
   onEdit,
   onDelete,
-  renderEditor,
 }: Props) {
   return (
     <div className="overflow-x-auto">
@@ -139,7 +136,7 @@ export default function LessonTable({
                         busy={busy}
                         items={lessonActions(label).map((action) => ({
                           ...action,
-                          onSelect: action.id === "edit" ? () => onEdit(row) : () => onDelete(lesson),
+                          onSelect: action.id === "edit" ? () => onEdit(row) : () => onDelete(row, rows),
                         }))}
                       />
                     </span>
@@ -149,13 +146,6 @@ export default function LessonTable({
                   <tr>
                     <td colSpan={SPAN} className="pb-2 text-[13px] text-warn-fg">
                       у календарі не показується: {unplacedReasonLabels(lesson.calendarPlacement.reasons).join("; ")}
-                    </td>
-                  </tr>
-                )}
-                {editingKey === row.editKey && (
-                  <tr>
-                    <td colSpan={SPAN} className="py-2">
-                      {renderEditor(row)}
                     </td>
                   </tr>
                 )}

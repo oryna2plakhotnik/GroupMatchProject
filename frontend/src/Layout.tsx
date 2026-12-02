@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api, sessionStore } from "./api";
+import { DirtyFormsProvider } from "./components/DirtyFormsProvider";
 import { SEMESTER_SHORT_LABELS } from "./lib/labels";
 import Button from "./ui/Button";
 import ConfirmDialog from "./ui/ConfirmDialog";
@@ -10,7 +11,7 @@ import Icon from "./ui/Icon";
 const CONTAINER = "mx-auto w-full max-w-[1152px] px-4 md:px-6";
 
 /** Спільний каркас: шапка, контент, підвал. «Нова сесія» доступна на всіх сторінках, крім старту. */
-export default function Layout() {
+function LayoutShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -99,5 +100,14 @@ export default function Layout() {
         Поточна робота залишиться на сервері, але цей браузер її забуде. Відновити її буде неможливо.
       </ConfirmDialog>
     </div>
+  );
+}
+
+/** Каркас у єдиному захисті незбережених змін: форми й модальні вікна на сторінках реєструються в нього. */
+export default function Layout() {
+  return (
+    <DirtyFormsProvider>
+      <LayoutShell />
+    </DirtyFormsProvider>
   );
 }

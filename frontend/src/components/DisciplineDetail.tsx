@@ -12,6 +12,7 @@ import type {
 import { canDeclareNoClasses } from "../lib/confirmUi";
 import { disciplineSources } from "../lib/disciplineSource";
 import { duplicateClusters, withClusterPeers } from "../lib/duplicates";
+import { firstExistingId, removalFocusCandidates } from "../lib/focusReturn";
 import { groupProgress, lessonsCountLabel } from "../lib/groupSummary";
 import { CONFIRM_LABELS, DAY_SHORT_LABELS, DISCIPLINE_TYPE_LABELS } from "../lib/labels";
 import { emptyDisciplineNote } from "../lib/mapping";
@@ -38,6 +39,7 @@ import DuplicateResolution from "./DuplicateResolution";
 import ErrorNote from "./ErrorNote";
 import GroupConfirmButton from "./GroupConfirmButton";
 import GroupRenameForm from "./GroupRenameForm";
+import GuardedModal from "./GuardedModal";
 import LessonForm from "./LessonForm";
 import LessonTable, { type LessonTableRow } from "./LessonTable";
 import MappingBlock from "./MappingBlock";
@@ -77,16 +79,35 @@ export default function DisciplineDetail({
   sessionSemester,
   onChanged,
 }: Props) {
+  // Ручне додавання й редагування заняття — в модальних вікнах; практичне, спільне для кількох груп, показано під
+  // кожною з них, тож відкривач запам'ятовується разом із заняттям.
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<LessonTableRow | null>(null);
+  const lastEditing = useRef<LessonTableRow | null>(null);
   const busy = useBusy();
-  // Практичне, спільне для кількох груп, показано під кожною з них: форма відкривається лише там, де натиснули.
-  const [editingKey, setEditingKey] = useState<string | null>(null);
   const [renamingGroupId, setRenamingGroupId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  // Куди повернути фокус після видалення: сусід, запасний елемент, заголовок (тригер видаленого вже не існує).
+  const [deleteRestore, setDeleteRestore] = useState<(string | null)[]>([null]);
   const heading = useRef<HTMLHeadingElement>(null);
-  /** Кнопка, що відкрила форму, після закриття знову отримує фокус; після видалення — заголовок деталей. */
-  const focusAfter = (id: string | null) => () =>
-    requestAnimationFrame(() => (id ? document.getElementById(id) : heading.current)?.focus());
+  const addLessonId = `add-lesson-${discipline.id}`;
+  /** Фокус на першому наявному кандидаті (id елемента), інакше на заголовку деталей (`null`). */
+  const focusFirst = (candidates: readonly (string | null)[]) => () =>
+    requestAnimationFrame(() => {
+      const id = firstExistingId(candidates, (candidate) => document.getElementById(candidate) !== null);
+      if (id === undefined) return;
+      (id === null ? heading.current : document.getElementById(id))?.focus();
+    });
+  const requestLessonDelete = (row: LessonTableRow, rows: LessonTableRow[], fallbackIds: string[]) => {
+    setDeleteRestore(
+      removalFocusCandidates(
+        row.buttonId,
+        rows.map((r) => r.buttonId),
+        fallbackIds,
+      ),
+    );
+    setDeleteTarget({ kind: "lesson", lessonId: row.lesson.id, label: lessonLabel(row.lesson) });
+  };
   const lessonLabel = (l: LessonDTO) =>
     `${l.type === "LECTURE" ? "спільна лекція" : l.type === "PRACTICE" ? "практичне" : "тип не визначено"}, ${l.day ? DAY_SHORT_LABELS[l.day] : "день не вказано"} ${l.startTime ?? "?"}`;
   const [editOpen, setEditOpen] = useState(false);
@@ -117,31 +138,18 @@ export default function DisciplineDetail({
     onSelect: action.id === "edit-type-semester" ? () => setEditOpen(true) : () => attendance.mutate(),
   }));
 
+  // Відкриває модальне вікно додавання групи чи заняття (поетапно: група — окремим кроком усередині форми).
   const addToggle = (variant: "primary" | "link") => (
     <Button
+      id={addLessonId}
       variant={variant}
       size={variant === "primary" ? "sm" : undefined}
-      icon={open ? "chevron-up" : "plus"}
-      onClick={() => setOpen(!open)}
-      aria-expanded={open}
+      icon="plus"
+      onClick={() => setOpen(true)}
+      aria-haspopup="dialog"
     >
-      {open ? "Сховати форму" : "Додати групу або заняття вручну"}
+      Додати групу або заняття вручну
     </Button>
-  );
-
-  const editorFor = (row: LessonTableRow) => (
-    <LessonForm
-      lesson={row.lesson}
-      disciplineId={discipline.id}
-      groups={groups}
-      revision={revision}
-      weekLimit={weekLimit}
-      onChanged={onChanged}
-      onDone={() => {
-        setEditingKey(null);
-        focusAfter(row.buttonId)();
-      }}
-    />
   );
 
   const tableProps = {
@@ -149,10 +157,10 @@ export default function DisciplineDetail({
     showSources: sources.length > 1,
     busy,
     labelOf: lessonLabel,
-    editingKey,
-    onEdit: (row: LessonTableRow) => setEditingKey(row.editKey),
-    onDelete: (l: LessonDTO) => setDeleteTarget({ kind: "lesson", lessonId: l.id, label: lessonLabel(l) }),
-    renderEditor: editorFor,
+    onEdit: (row: LessonTableRow) => {
+      lastEditing.current = row;
+      setEditing(row);
+    },
   };
 
   return (
@@ -223,6 +231,7 @@ export default function DisciplineDetail({
             </div>
             <LessonTable
               {...tableProps}
+              onDelete={(row, rows) => requestLessonDelete(row, rows, [])}
               caption="Спільні лекції дисципліни"
               visibleHeader
               rows={lectures.map((l) => ({
@@ -284,7 +293,17 @@ export default function DisciplineDetail({
                             onSelect:
                               action.id === "rename"
                                 ? () => setRenamingGroupId(g.id)
-                                : () => setDeleteTarget({ kind: "group", groupId: g.id }),
+                                : () => {
+                                    // Після видалення групи фокус іде на меню сусідньої групи, потім на кнопку додавання.
+                                    setDeleteRestore(
+                                      removalFocusCandidates(
+                                        `rename-group-${g.id}`,
+                                        groups.map((x) => `rename-group-${x.id}`),
+                                        [addLessonId],
+                                      ),
+                                    );
+                                    setDeleteTarget({ kind: "group", groupId: g.id });
+                                  },
                           }))}
                         />
                       </div>
@@ -296,7 +315,7 @@ export default function DisciplineDetail({
                         onChanged={onChanged}
                         onDone={() => {
                           setRenamingGroupId(null);
-                          focusAfter(`rename-group-${g.id}`)();
+                          focusFirst([`rename-group-${g.id}`, null])();
                         }}
                       />
                     )}
@@ -308,6 +327,7 @@ export default function DisciplineDetail({
                     {own.length > 0 ? (
                       <LessonTable
                         {...tableProps}
+                        onDelete={(row, rows) => requestLessonDelete(row, rows, [`rename-group-${g.id}`])}
                         caption={`Заняття групи ${g.name}`}
                         rows={own.map((l) => ({
                           lesson: l,
@@ -396,16 +416,42 @@ export default function DisciplineDetail({
           />
         )}
 
-        {open && (
+      </div>
+      <GuardedModal
+        open={open}
+        title="Додати групу або заняття"
+        subtitle={discipline.name}
+        onClose={() => setOpen(false)}
+        restoreFocusTo={focusFirst([addLessonId, null])}
+      >
+        <LessonForm
+          disciplineId={discipline.id}
+          groups={groups}
+          revision={revision}
+          weekLimit={weekLimit}
+          onChanged={onChanged}
+          onDone={() => setOpen(false)}
+        />
+      </GuardedModal>
+      <GuardedModal
+        open={editing !== null}
+        title="Редагувати заняття"
+        subtitle={editing ? lessonLabel(editing.lesson) : undefined}
+        onClose={() => setEditing(null)}
+        restoreFocusTo={focusFirst([lastEditing.current?.buttonId ?? null, null])}
+      >
+        {editing && (
           <LessonForm
+            lesson={editing.lesson}
             disciplineId={discipline.id}
             groups={groups}
             revision={revision}
             weekLimit={weekLimit}
             onChanged={onChanged}
+            onDone={() => setEditing(null)}
           />
         )}
-      </div>
+      </GuardedModal>
       <DeleteDialog
         target={deleteTarget}
         groups={groups}
@@ -414,8 +460,9 @@ export default function DisciplineDetail({
         onChanged={onChanged}
         onClose={(deleted) => {
           setDeleteTarget(null);
-          // Видалений елемент уже не в DOM: фокус повертається на заголовок деталей, а не губиться.
-          if (deleted) focusAfter(null)();
+          // Тригер видаленого елемента вже не в DOM: фокус іде на сусіда, запасний елемент чи заголовок деталей.
+          // Скасування діалогу повертає фокус нативно на тригер меню (його ставить Menu перед дією).
+          if (deleted) focusFirst(deleteRestore)();
         }}
       />
     </Card>

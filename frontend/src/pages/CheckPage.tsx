@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { api } from "../api";
-import AddDisciplineForm from "../components/AddDisciplineForm";
+import AddDisciplineModal from "../components/AddDisciplineModal";
 import DisciplineDetail from "../components/DisciplineDetail";
 import ErrorNote from "../components/ErrorNote";
 import PlanListConfirm from "../components/PlanListConfirm";
@@ -206,7 +206,7 @@ export default function CheckPage() {
             </section>
           )}
 
-          <AddDisciplineForm revision={revision} onChanged={refresh} />
+          <AddDisciplineModal revision={revision} onChanged={refresh} />
         </div>
 
         {/* Закріплена колонка не вище вікна: довгий вміст прокручується всередині, а не зникає за краєм екрана. */}
