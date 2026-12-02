@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { type CloseDecision } from "../lib/closeDecision";
-import { createDirtyStore, leaveDecision, type DirtyStore } from "../lib/dirtyForms";
+import { createDirtyStore, hasUnsaved, leaveDecision, type DirtyStore } from "../lib/dirtyForms";
 import { useBusy } from "../lib/useBusy";
 import UnsavedChangesDialog from "./UnsavedChangesDialog";
 
@@ -37,6 +37,18 @@ export function DirtyFormsProvider({ children }: { children: ReactNode }) {
     },
     [store],
   );
+
+  // Перезавантаження чи закриття вкладки з незбереженими змінами: застереження браузера. Кнопку «Назад» браузера
+  // перехопити не можна (BrowserRouter не підтримує блокування переходів), це відоме обмеження.
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!hasUnsaved(store.entries())) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [store]);
 
   const api = useMemo(() => ({ store, requestLeave }), [store, requestLeave]);
 

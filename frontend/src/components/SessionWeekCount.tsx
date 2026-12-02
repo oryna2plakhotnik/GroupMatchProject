@@ -1,10 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { api, type PeriodDTO } from "../api";
+import { weekCountDirty } from "../lib/draftDirty";
 import { useBusy } from "../lib/useBusy";
 import { parseWeekCount, weekCountError, MAX_WEEK_COUNT, MIN_WEEK_COUNT } from "../lib/weekCount";
 import Button from "../ui/Button";
 import { Field, Input } from "../ui/Field";
+import { useDirtyForm } from "./DirtyFormsProvider";
 import ErrorNote from "./ErrorNote";
 
 interface Props {
@@ -22,6 +24,9 @@ export default function SessionWeekCount({ period, revision, onChanged }: Props)
   const uid = useId();
   const queryClient = useQueryClient();
   const [text, setText] = useState(String(period.weekCount));
+  // Знімок початкового значення; після власного збереження сторінка перемонтовує форму з новим значенням.
+  const initialWeekCount = useRef(period.weekCount);
+  useDirtyForm({ dirty: weekCountDirty(initialWeekCount.current, text), label: "Кількість тижнів" });
   const busy = useBusy();
   const mutation = useMutation({
     mutationFn: (weekCount: number) => api.patchSession(weekCount, revision),

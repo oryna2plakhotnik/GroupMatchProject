@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import AddDisciplineModal from "../components/AddDisciplineModal";
+import { useRequestLeave } from "../components/DirtyFormsProvider";
 import DisciplineDetail from "../components/DisciplineDetail";
 import ErrorNote from "../components/ErrorNote";
 import PlanListConfirm from "../components/PlanListConfirm";
@@ -11,6 +12,7 @@ import RunAnalysisPanel from "../components/RunAnalysisPanel";
 import SessionWeekCount from "../components/SessionWeekCount";
 import { needsAttention, sortByAttention } from "../lib/attention";
 import { disciplineProgress } from "../lib/groupSummary";
+import { shouldIntercept } from "../lib/guardedNavigation";
 import { isInpReady, readinessView } from "../lib/status";
 import { chooseScope } from "../lib/runAnalysis";
 import { useInput } from "../lib/useInput";
@@ -28,6 +30,8 @@ type Filter = "attention" | "all";
 export default function CheckPage() {
   const { sessionId, input, refresh } = useInput();
   const navigate = useNavigate();
+  // Єдиний захист незбережених змін: вихід зі сторінки (запуск аналізу, «Додати дані») проходить через нього.
+  const requestLeave = useRequestLeave();
   const runner = useRunAnalysis();
   const queryClient = useQueryClient();
   // Вибір студента; доки його немає, показуємо «Потребують дій», якщо такі є, інакше всі.
@@ -236,11 +240,20 @@ export default function CheckPage() {
               scope={chooseScope(data.readiness)}
               busy={runner.busy || checking}
               error={runner.error}
-              onRun={(scope) => runner.run(scope ?? chooseScope(data.readiness), revision)}
-              onCheckState={() => void checkState()}
+              onRun={(scope) => requestLeave(() => runner.run(scope ?? chooseScope(data.readiness), revision))}
+              onCheckState={() => requestLeave(() => void checkState())}
             />
             <ErrorNote error={checkError} />
-            <Link to="/add" className={buttonClass({ variant: "secondary", block: true })}>
+            <Link
+              to="/add"
+              onClick={(event) => {
+                // Звичайний клік іде через захист незбережених змін; клік зі службовою клавішею відкриває нову вкладку.
+                if (!shouldIntercept(event)) return;
+                event.preventDefault();
+                requestLeave(() => navigate("/add"));
+              }}
+              className={buttonClass({ variant: "secondary", block: true })}
+            >
               <Icon name="arrow-left" />
               Додати дані
             </Link>

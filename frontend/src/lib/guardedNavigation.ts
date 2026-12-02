@@ -1,4 +1,4 @@
-// Скелет (етап S): без поведінки. Реалізація — у наступному коміті.
+// Коли клік по внутрішньому посиланню має пройти через захист незбережених змін.
 
 export interface ClickLike {
   button: number;
@@ -9,6 +9,12 @@ export interface ClickLike {
   defaultPrevented: boolean;
 }
 
-export function shouldIntercept(_event: ClickLike): boolean {
-  return false;
+/**
+ * Перехоплюємо лише звичайний лівий клік, що веде зі сторінки. Клік зі службовою клавішею чи середньою кнопкою
+ * відкриває нову вкладку й поточну сторінку не покидає; оброблений клік не чіпаємо вдруге.
+ */
+export function shouldIntercept(event: ClickLike): boolean {
+  return (
+    event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && !event.defaultPrevented
+  );
 }
