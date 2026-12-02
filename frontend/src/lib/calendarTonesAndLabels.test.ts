@@ -5,6 +5,7 @@ import type { CalendarSource } from "./analysisView";
 import { visibleDays } from "./calendarLayout";
 import {
   eventAriaLabel,
+  legendTones,
   lessonTone,
   overlapKey,
   type CalendarContext,
@@ -112,5 +113,32 @@ describe("тексти й ключі", () => {
     const y = overlap(["l1", "l2"], "CROSS_DISCIPLINE", { weeks: [2] });
     const z = overlap(["l1", "l2"], "INTERNAL_GROUP", { weeks: [1] });
     expect(new Set([overlapKey(x), overlapKey(y), overlapKey(z)]).size).toBe(3);
+  });
+});
+
+describe("legendTones: легенда лише з наявних станів показаного тижня", () => {
+  const unchecked = { ...ctx("FULL"), groups: ctx("FULL").groups.map((g) => (g.id === "g-Б1" ? { ...g, status: "UNCHECKED_MISSING_DATA" as const } : g)) };
+
+  it("лише заняття без перетину — тільки «ok»", () => {
+    expect(legendTones(source(), ctx("FULL"), [a1, b1], 1)).toEqual(["ok"]);
+  });
+
+  it("є перетин — «ok» не лишається, якщо без перетину занять немає, а warn додається", () => {
+    expect(legendTones(source([overlap(["l1", "l2"], "CROSS_DISCIPLINE")]), ctx("FULL"), [a1, b1], 1)).toEqual(["warn"]);
+    const c1 = lesson({ id: "l3", disciplineId: "d-А", groupIds: ["g-А1"], day: 3 });
+    expect(legendTones(source([overlap(["l1", "l2"], "CROSS_DISCIPLINE")]), ctx("FULL"), [a1, b1, c1], 1)).toEqual(["ok", "warn"]);
+  });
+
+  it("порядок стабільний (ok, neu, warn, internal), «plain» у легенду не потрапляє", () => {
+    const src = source([overlap(["l1", "l2"], "INTERNAL_GROUP")]);
+    // Окреме заняття неповної групи Б1 (поза накладкою) дає «не перевірено»; a1 і b1 мають внутрішню накладку.
+    const c1 = lesson({ id: "l9", disciplineId: "d-Б", groupIds: ["g-Б1"], day: 4 });
+    expect(legendTones(src, unchecked, [a1, b1, c1], 1)).toEqual(["neu", "internal"]);
+    const input: CalendarSource = { kind: "INPUT", lessons: [a1, b1], overlaps: null, overlapOverviewComplete: null };
+    expect(legendTones(input, ctx("FULL"), [a1, b1], 1)).toEqual([]);
+  });
+
+  it("без занять тижня легенди немає", () => {
+    expect(legendTones(source(), ctx("FULL"), [], 1)).toEqual([]);
   });
 });

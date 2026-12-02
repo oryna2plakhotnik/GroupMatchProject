@@ -136,6 +136,26 @@ export function lessonTone(source: CalendarSource, ctx: CalendarContext, lesson:
   return "plain";
 }
 
+/** Порядок і підписи станів у легенді календаря; `plain` нічого не стверджує, тож у легенду не входить. */
+export const LEGEND_TONES = ["ok", "neu", "warn", "internal"] as const;
+export const LEGEND_LABELS: Record<(typeof LEGEND_TONES)[number], string> = {
+  ok: "Без перетину",
+  neu: "Не перевірено",
+  warn: "Перетин варіантів",
+  internal: "Внутрішня накладка групи",
+};
+
+/** Стани, що справді є серед занять показаного тижня: легенда пояснює лише їх. */
+export function legendTones(
+  source: CalendarSource,
+  ctx: CalendarContext,
+  lessons: readonly LessonDTO[],
+  week: number,
+): (typeof LEGEND_TONES)[number][] {
+  const present = new Set(lessons.map((l) => lessonTone(source, ctx, l, week)));
+  return LEGEND_TONES.filter((tone) => present.has(tone));
+}
+
 export function lessonTimeLabel(lesson: LessonDTO): string {
   const day = lesson.day ? DAY_SHORT_LABELS[lesson.day] : "день не вказано";
   return `${day} ${lesson.startTime ?? "?"}–${lesson.endTime ?? "?"}`;

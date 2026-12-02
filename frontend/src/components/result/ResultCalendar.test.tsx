@@ -52,6 +52,14 @@ describe("ResultCalendar: чинний COMPLETED", () => {
     expect(t).not.toContain("Допустима група");
   });
 
+  it("легенда показує лише наявні стани: є «Без перетину» і «Перетин варіантів», немає «Внутрішня накладка групи» і «Не перевірено»", () => {
+    const t = text(view(inputFor(compatibleCatalog), compatible));
+    expect(t).toContain("Без перетину");
+    expect(t).toContain("Перетин варіантів");
+    expect(t).not.toContain("Внутрішня накладка групи");
+    expect(t).not.toContain("Не перевірено");
+  });
+
   it("на картці події немає часу (він у лівій осі), а повний час лишається в aria-label", () => {
     const html = view(inputFor(compatibleCatalog), compatible);
     const cards = [...html.matchAll(/<button[^>]*aria-label="[^"]*"[^>]*>(.*?)<\/button>/g)].map((m) => m[1].replace(/<[^>]*>/g, ""));
@@ -97,6 +105,16 @@ describe("ResultCalendar: джерело — InputDTO без позначок", 
     expect(html).not.toContain("є перетин варіантів");
     expect(html).not.toContain("внутрішня накладка групи");
     expect(text(html)).toContain("не є особистим планом");
+  });
+
+  it.each([
+    ["TIMED_OUT", timedOut],
+    ["RUNNING", running],
+  ])("%s: позначок немає, тож і легенди станів немає", (_name, analysis) => {
+    const t = text(view(inputFor(compatibleCatalog), analysis));
+    for (const label of ["Без перетину", "Перетин варіантів", "Внутрішня накладка групи", "Не перевірено"]) {
+      expect(t).not.toContain(label);
+    }
   });
 
   it("результат для іншої редакції входу не показує своїх позначок і каталогу", () => {

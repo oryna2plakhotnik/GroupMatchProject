@@ -8,6 +8,9 @@ import {
   eventSubtitle,
   lessonsCountLabel,
   groupName,
+  LEGEND_LABELS,
+  LEGEND_TONES,
+  legendTones,
   lessonTone,
   type CalendarContext,
 } from "../../lib/calendarView";
@@ -31,6 +34,14 @@ interface Props {
   /** За замовчуванням `true`. На `/result` секція «Не вдалося розмістити» стоїть у правій колонці (`ResultUnplaced`). */
   showUnplaced?: boolean;
 }
+
+/** Зразок кольору в легенді для кожного стану (збігається зі стилем картки в `LessonEvent`). */
+const LEGEND_SWATCH: Record<(typeof LEGEND_TONES)[number], string> = {
+  ok: "border border-ok-bd bg-ok-bg",
+  neu: "border border-dashed border-line-strong",
+  warn: "border border-warn-bd bg-warn-bg",
+  internal: "border border-dashed border-warn-bd bg-warn-bg",
+};
 
 const minutesLabel = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
@@ -57,6 +68,7 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
     return { days, inWeek, byDay, rows, axis: timeAxis(inWeek) };
   }, [source.lessons, w, weekCount]);
 
+  const legend = legendTones(source, context, view.inWeek, w);
   const selected = source.lessons.find((l) => l.id === selectedId) ?? null;
   const focusedHasLessons = focusedGroupId !== null && view.inWeek.some((l) => l.groupIds.includes(focusedGroupId));
 
@@ -91,20 +103,15 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
         />
       </div>
 
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted">
-        <li className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded-[3px] border border-ok-bd bg-ok-bg" /> Без перетину
-        </li>
-        <li className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded-[3px] border border-dashed border-line-strong" /> Не перевірено
-        </li>
-        <li className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded-[3px] border border-warn-bd bg-warn-bg" /> Перетин варіантів
-        </li>
-        <li className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded-[3px] border border-dashed border-warn-bd bg-warn-bg" /> Внутрішня накладка групи
-        </li>
-      </ul>
+      {legend.length > 0 && (
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted">
+          {legend.map((tone) => (
+            <li key={tone} className="inline-flex items-center gap-1.5">
+              <span className={`inline-block h-3 w-3 rounded-[3px] ${LEGEND_SWATCH[tone]}`} /> {LEGEND_LABELS[tone]}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {focusedGroupId !== null && (
         <div className="flex flex-wrap items-center gap-3 rounded-ctl bg-soft px-3 py-2 text-[13px]">
