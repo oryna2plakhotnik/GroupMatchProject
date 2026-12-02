@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { DisciplineDTO, FileDTO, GroupDTO, LessonDTO } from "../api";
-import DisciplineCard from "./DisciplineCard";
+import DisciplineDetail from "./DisciplineDetail";
 
 // Рендер у рядок (середовище node): початковий стан згортання картки дисципліни на /check (фільтр «Потребують дій»).
 // Згорнуто не означає приховано в даних: тіло лишається в DOM з атрибутом `hidden` (AGENTS.md §6: дані не ховаємо).
@@ -41,7 +41,7 @@ const lessons = [
 function render(collapsedByDefault?: boolean): string {
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <DisciplineCard
+      <DisciplineDetail
         discipline={discipline}
         groups={groups}
         lessons={lessons}

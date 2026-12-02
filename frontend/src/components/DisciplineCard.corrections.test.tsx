@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { DisciplineDTO, GroupDTO, LessonDTO } from "../api";
-import DisciplineCard from "./DisciplineCard";
+import DisciplineDetail from "./DisciplineDetail";
 
 // 8.3: «Змінити» й «Видалити» для груп і занять, «Змінено вручну»; для дисципліни ІНП видалення немає.
 
@@ -41,7 +41,7 @@ const group = (provenance = clean) =>
 function render(g: GroupDTO, lessons: LessonDTO[]) {
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <DisciplineCard
+      <DisciplineDetail
         discipline={discipline}
         groups={[g]}
         lessons={lessons}
@@ -103,7 +103,7 @@ describe("DisciplineCard: практичне, спільне для кілько
     const g2 = { ...group(), id: "g2", name: "2", lessonIds: ["p1"] } as GroupDTO;
     const html = renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
-        <DisciplineCard
+        <DisciplineDetail
           discipline={discipline}
           groups={[g1, g2]}
           lessons={[shared]}

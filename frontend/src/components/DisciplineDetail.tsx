@@ -137,7 +137,7 @@ function LessonLine({
   );
 }
 
-export default function DisciplineCard({
+export default function DisciplineDetail({
   discipline,
   groups,
   lessons,

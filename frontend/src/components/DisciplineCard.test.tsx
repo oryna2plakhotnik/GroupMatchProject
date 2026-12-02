@@ -11,7 +11,7 @@ import type {
   UnresolvedRecordDTO,
 } from "../api";
 import { CONFIRM_LABELS } from "../lib/labels";
-import DisciplineCard from "./DisciplineCard";
+import DisciplineDetail from "./DisciplineDetail";
 
 // Рендер у рядок (середовище node): початковий стан картки дисципліни на /check для даних із розкладу.
 
@@ -80,7 +80,7 @@ interface Overrides {
 function render(o: Overrides = {}): string {
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <DisciplineCard
+      <DisciplineDetail
         discipline={discipline(o.status ?? "NEEDS_MATCHING_CONFIRMATION")}
         groups={o.groups ?? []}
         lessons={o.lessons ?? []}

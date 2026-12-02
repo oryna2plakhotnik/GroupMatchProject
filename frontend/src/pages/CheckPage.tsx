@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import AddDisciplineForm from "../components/AddDisciplineForm";
-import DisciplineCard from "../components/DisciplineCard";
+import DisciplineDetail from "../components/DisciplineDetail";
 import ErrorNote from "../components/ErrorNote";
 import PlanListConfirm from "../components/PlanListConfirm";
 import AnalysisWaiting from "../components/result/AnalysisWaiting";
@@ -185,7 +185,7 @@ export default function CheckPage() {
               )}
               <ul className="space-y-3">
                 {shownDisciplines.map((d) => (
-                  <DisciplineCard
+                  <DisciplineDetail
                     // Ключ із режимом: після зміни фільтра картки отримують початковий стан (розгорнуті чи згорнуті).
                     key={`${d.id}-${filter}`}
                     collapsedByDefault={filter === "attention" && !attentionIds.has(d.id)}
