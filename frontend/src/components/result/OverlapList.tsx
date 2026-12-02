@@ -1,5 +1,6 @@
 import type { CalendarOverlapDTO, GroupAnalysis } from "../../api";
 import { lessonWhat } from "../../lib/disciplineCardView";
+import { isForcedPair } from "../../lib/forcedConflictsView";
 import { avoidanceHints } from "../../lib/overlapHints";
 import { DAY_SHORT_LABELS } from "../../lib/labels";
 import { formatWeeks } from "../../lib/weeks";
@@ -19,6 +20,11 @@ interface Props {
    * відносно опорного контексту, тому має застереження (умова Т2, рев'ю PR #201); за `GLOBAL` — без нього.
    */
   classificationMode: "GLOBAL" | "LOCAL" | "NONE";
+  /**
+   * Пари блоку `forcedConflicts` («неминучий за будь-якої групи», `forcedPairKeys`): замість «Не встановлено» вони
+   * отримують мітку «За будь-якої групи». Сама пара неминучою не є (`isInevitable = null`), тож це не «Неминучий».
+   */
+  forcedPairs?: ReadonlySet<string>;
 }
 
 interface Badge {
@@ -32,7 +38,8 @@ interface Badge {
  * «Неминучий» — лише доведена неминучість; «Можна уникнути» — доведено, що є поєднання без цієї пари; інакше — не встановлено.
  * Альтернативні групи однієї дисципліни й внутрішня накладка — окремі види, не змішуються з перетином між дисциплінами.
  */
-function badgeOf(o: CalendarOverlapDTO): Badge {
+function badgeOf(o: CalendarOverlapDTO, forced: boolean): Badge {
+  if (forced && o.kind === "CROSS_DISCIPLINE" && o.isInevitable === null) return { label: "За будь-якої групи", tone: "err", icon: "alert" };
   if (o.kind === "ALTERNATIVE_GROUPS") return { label: "Альтернативи", tone: "neu", icon: "info" };
   if (o.kind === "INTERNAL_GROUP") return { label: "Накладка в групі", tone: "warn", icon: "alert" };
   if (o.isInevitable === true) return { label: "Неминучий", tone: "err", icon: "alert" };
@@ -40,21 +47,24 @@ function badgeOf(o: CalendarOverlapDTO): Badge {
   return { label: "Не встановлено", tone: "neu", icon: "dashed" };
 }
 
-/** Порядок у списку: неминучі, не встановлені, ті, що можна уникнути, решта. */
-function rank(o: CalendarOverlapDTO): number {
-  if (o.kind !== "CROSS_DISCIPLINE") return o.kind === "INTERNAL_GROUP" ? 0 : 3;
-  return o.isInevitable === true ? 0 : o.isInevitable === null ? 1 : 2;
+/** Порядок у списку: неминучі, «за будь-якої групи», не встановлені, ті, що можна уникнути, решта. */
+function rank(o: CalendarOverlapDTO, forced: boolean): number {
+  if (o.kind !== "CROSS_DISCIPLINE") return o.kind === "INTERNAL_GROUP" ? 0 : 4;
+  if (o.isInevitable === true) return 0;
+  if (o.isInevitable === null) return forced ? 1 : 2;
+  return 3;
 }
 
 /** Перелік перетинів (§6.7) у скороченому вигляді: два заняття, час і мітка «неминучий» / «можна уникнути» / «не встановлено». */
-export default function OverlapList({ overlaps, catalog, groups, overviewComplete, classificationMode }: Props) {
+export default function OverlapList({ overlaps, catalog, groups, overviewComplete, classificationMode, forcedPairs }: Props) {
+  const forced = (o: CalendarOverlapDTO) => forcedPairs !== undefined && isForcedPair(forcedPairs, o.lessonIds);
   const label = (lessonId: string) => {
     const lesson = catalog.lessons.find((l) => l.id === lessonId);
     if (!lesson) return "невідоме заняття";
     const name = catalog.disciplines.find((d) => d.id === lesson.disciplineId)?.name ?? "невідома дисципліна";
     return `${name} (${lessonWhat(lesson, catalog)})`;
   };
-  const sorted = [...overlaps].sort((a, b) => rank(a) - rank(b));
+  const sorted = [...overlaps].sort((a, b) => rank(a, forced(a)) - rank(b, forced(b)));
   return (
     <Card as="section" className="space-y-3">
       <h2 className="text-h3">Перетини занять</h2>
@@ -64,7 +74,7 @@ export default function OverlapList({ overlaps, catalog, groups, overviewComplet
       ) : (
         <ul className="divide-y divide-line text-small">
           {sorted.map((o) => {
-            const badge = badgeOf(o);
+            const badge = badgeOf(o, forced(o));
             return (
               <li key={o.lessonIds.join("|")} className="space-y-1.5 py-3 first:pt-0 last:pb-0">
                 <p className="font-semibold">{label(o.lessonIds[0])}</p>
