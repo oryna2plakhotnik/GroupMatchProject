@@ -30,6 +30,7 @@ def _details(**overrides) -> dict:
         "linkedPackages": [],
         "catalog": {"disciplines": [], "groups": [], "lessons": [], "unresolvedRecords": [], "issues": []},
         "calendarOverlaps": [],
+        "forcedConflicts": [],
         "overlapOverviewComplete": True,
         "registrationGuide": [],
         "warnings": [],
@@ -236,3 +237,21 @@ def test_openapi_exposes_analysis_schemas():
                  "SingleReplacementContext", "ChangePackage", "CalendarOverlapDTO", "ConflictDTO",
                  "RegistrationHint", "ResultWarning"):
         assert name in names, name
+
+
+# --- forcedConflicts: обов'язкове у відповіді, але відсутнє у збережених до 2026-12-02 результатах (рев'ю PR #202, В4)
+
+
+def test_forced_conflicts_is_required_in_openapi_response():
+    from app.main import app
+
+    schemas = app.openapi()["components"]["schemas"]
+    assert "forcedConflicts" in schemas["AnalysisDetails"]["required"]
+
+
+def test_stored_details_without_forced_conflicts_read_as_empty():
+    stored = _details()
+    del stored["forcedConflicts"]
+    details = AnalysisDetails.model_validate(stored)
+    assert details.forced_conflicts == []
+    assert details.model_dump(by_alias=True, mode="json")["forcedConflicts"] == []

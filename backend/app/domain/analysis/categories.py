@@ -48,7 +48,10 @@ def categorize(
     proof: ProofScope = "FULL_PLAN" if scope.coverage == "FULL" else "VERIFIED_SUBSET"
     result = Categorization()
 
+    fixed = scope.fixed_disciplines
     for discipline in scope.included:
+        if discipline in fixed:
+            continue  # службова група бере участь у пошуку, але не має власних категорій (fixed.py)
         reference_group = reference[discipline]
         feasible = [g for g in scope.complete_groups[discipline] if g in search.feasible]
         has_linked = False
@@ -63,7 +66,7 @@ def categorize(
                     from_group_id=reference_group,
                     to_group_id=group,
                     mode="GLOBAL",
-                    conditions=conditions(reference, exclude={discipline}),
+                    conditions=conditions(reference, exclude={discipline, *fixed}),
                     proof_scope=proof,
                     explanation=(
                         "Групу можна обрати замість опорної без зміни груп інших дисциплін, "
@@ -72,7 +75,7 @@ def categorize(
                 )
                 result.group_categories[group] = _group(group, discipline, "FEASIBLE", "SINGLE", single=context)
             else:
-                package = _package(search, reference, discipline, group, proof)
+                package = _package(search, reference, discipline, group, proof, fixed)
                 result.linked_packages.append(package)
                 result.group_categories[group] = _group(group, discipline, "FEASIBLE", "LINKED", packages=[package.id])
                 has_linked = True
@@ -81,7 +84,9 @@ def categorize(
         )
 
     result.reference_selection = [
-        ReferenceSelectionItem(discipline_id=d, group_id=reference[d], reason="REFERENCE") for d in scope.included
+        ReferenceSelectionItem(discipline_id=d, group_id=reference[d], reason="REFERENCE")
+        for d in scope.included
+        if d not in fixed
     ]
     return result
 
@@ -117,7 +122,12 @@ def package_id(group: str, changes: list[GroupChange]) -> str:
 
 
 def _package(
-    search: SelectionSearch, reference: Selection, discipline: str, group: str, proof: ProofScope
+    search: SelectionSearch,
+    reference: Selection,
+    discipline: str,
+    group: str,
+    proof: ProofScope,
+    fixed: frozenset[str],
 ) -> ChangePackage:
     """Один перевірений пакет: повний сумісний вибір із цільовою групою.
 
@@ -136,7 +146,7 @@ def _package(
         mode="GLOBAL",
         proof_scope=proof,
         changes=changes,
-        conditions=conditions(reference, exclude=set(changed)),
+        conditions=conditions(reference, exclude={*changed, *fixed}),
         remaining_conflicts=[],
         is_example=True,
         explanation=(

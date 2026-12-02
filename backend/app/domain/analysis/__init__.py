@@ -8,6 +8,8 @@
 
 from app.domain.analysis.calendar_overlaps import calendar_overlaps
 from app.domain.analysis.categories import Categorization, categorize
+from app.domain.analysis.fixed import find_fixed_lessons, with_fixed_groups
+from app.domain.analysis.forced import forced_conflicts
 from app.domain.analysis.hints import registration_hints
 from app.domain.analysis.inevitability import Inevitability
 from app.domain.analysis.local import categorize_local
@@ -32,17 +34,21 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
     # перевіряє сервіс до виклику ядра (3.6, api.md §7). Ядро однаково будує область перевірки з даних знімка:
     # у межі висновку потрапляють лише повні підтверджені групи, тож параметр на обчислення не впливає.
     del scope
-    area = build_scope(snapshot)
+    # Лекції дисциплін без вибору групи й без груп — фіксовані: службова група бере участь у пошуку й неминучості
+    # (fixed.py).
+    fixed = find_fixed_lessons(snapshot)
+    area = build_scope(snapshot, fixed)
+    working = with_fixed_groups(snapshot, fixed)
     group_discipline = {g.id: g.discipline_id for g in snapshot.groups}
     found_groups: dict[str, int] = {}
     for group in snapshot.groups:
         found_groups[group.discipline_id] = found_groups.get(group.discipline_id, 0) + 1
 
     search: SelectionSearch | None = None
-    inevitability = Inevitability(snapshot, area)
+    inevitability = Inevitability(working, area)
     categorization: Categorization
     try:
-        search = SelectionSearch(snapshot, area, deadline)
+        search = SelectionSearch(working, area, deadline)
         reference = search.classify_groups()
         # F = ∅ доведено повним пошуком: локальний розбір П-1 (domain-model.md §7), інакше — глобальні категорії.
         if reference is None:
@@ -58,6 +64,7 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
 
     # Огляд перетинів — після пошуку, з бюджетом, що лишився. COMPLETED вимагає overlapOverviewComplete = true
     # (api.md §8), тож недолічений огляд дає TIMED_OUT, а не підмінений повний результат.
+    # Огляд — за знімком без службових груп: `kind` і `jointGroupIds` залежать лише від реальних груп каталогу.
     overlaps, overview_complete = calendar_overlaps(snapshot, deadline)
     if not overview_complete:
         return _timed_out(snapshot, area, search, group_discipline, found_groups, overlaps, overview_complete)
@@ -73,6 +80,7 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
     groups = dict(categorization.group_categories)
     groups.update(_outside_search(snapshot, area))
     disciplines = categorization.discipline_analysis + _not_classified(snapshot, area, found_groups)
+    forced = forced_conflicts(working, area, inevitability, overlaps) if reference is None else []
 
     warnings = _common_warnings(snapshot, area, group_discipline, overlaps, overview_complete)
     singles = sorted({g.discipline_id for g in groups.values() if g.replacement_type == "SINGLE"})
@@ -98,6 +106,7 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
         linked_packages=categorization.linked_packages,
         calendar_overlaps=overlaps,
         overlap_overview_complete=overview_complete,
+        forced_conflicts=forced,
         warnings=_sorted_warnings(warnings),
         reference_selection=categorization.reference_selection + _reference_without_choice(area),
         # Орієнтири запису лише за спільного рішення й завершеного аналізу (api.md §8): тут результат завершений
@@ -142,7 +151,12 @@ def _not_classified(snapshot: AnalysisSnapshot, area: Scope, found: dict[str, in
                 qualification="NO_GROUP_CHOICE",
                 found_group_count=found.get(discipline, 0),
                 admissible_group_count=None,
-                explanation="Планових занять немає (підтверджено студентом), вибір групи не потрібен.",
+                explanation=(
+                    "Вибір групи не потрібен (підтверджено студентом); лекції дисципліни враховано як обов'язкові "
+                    "в кожному виборі."
+                    if discipline in area.fixed_groups
+                    else "Планових занять немає (підтверджено студентом), вибір групи не потрібен."
+                ),
             )
         )
     for discipline in area.unaccounted:
@@ -154,7 +168,12 @@ def _not_classified(snapshot: AnalysisSnapshot, area: Scope, found: dict[str, in
                 qualification="UNVERIFIED",
                 found_group_count=found.get(discipline, 0),
                 admissible_group_count=None,
-                explanation="Немає жодної повної підтвердженої групи: дисципліну не враховано в перевірці.",
+                explanation=(
+                    "Немає жодної групи: вибір групи не перевірено, дисципліну не враховано; відомі лекції "
+                    "враховано як обов'язкові в кожному виборі."
+                    if discipline in area.fixed_groups
+                    else "Немає жодної повної підтвердженої групи: дисципліну не враховано в перевірці."
+                ),
             )
         )
     return result
@@ -209,7 +228,7 @@ def _local_warnings(area: Scope) -> list[ResultWarning]:
     warnings = [
         ResultWarning(
             code="LOCAL_CLASSIFICATION",
-            discipline_ids=list(area.included),
+            discipline_ids=[d for d in area.included if d not in area.fixed_groups],
             message="Спільного сумісного набору немає: категорії визначено локально за П-1 і не гарантують "
             "сумісності всього розкладу.",
         )
@@ -218,7 +237,7 @@ def _local_warnings(area: Scope) -> list[ResultWarning]:
         warnings.append(
             ResultWarning(
                 code="NO_SOLUTION_IN_SCOPE",
-                discipline_ids=list(area.included),
+                discipline_ids=[d for d in area.included if d not in area.fixed_groups],
                 message="У перевіреній частині спільного сумісного набору немає; для всього ІНП це не доведено.",
             )
         )
@@ -250,6 +269,8 @@ def _timed_out(
     not_feasible = search.not_feasible if search is not None and found_any else set()
     groups: dict[str, GroupAnalysis] = _outside_search(snapshot, area)
     for discipline in area.included:
+        if discipline in area.fixed_groups:
+            continue
         for group in area.complete_groups[discipline]:
             compatibility: Compatibility
             if group in feasible:
@@ -277,6 +298,7 @@ def _timed_out(
             explanation="Перевірку не завершено в межах часу обчислення.",
         )
         for d in area.included
+        if d not in area.fixed_groups
     ] + _not_classified(snapshot, area, found)
     warnings = _common_warnings(snapshot, area, group_discipline, overlaps, overview_complete)
     warnings.append(ResultWarning(code="TIME_LIMIT", discipline_ids=[], message="Час обчислення вичерпано."))

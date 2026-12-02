@@ -48,7 +48,10 @@ def categorize_local(
     reference = _reference(search, scope, admissible)
     result = Categorization()
 
+    fixed = scope.fixed_disciplines
     for discipline in scope.included:
+        if discipline in fixed:
+            continue  # службова група бере участь у пошуку, але не має власних категорій (fixed.py)
         has_linked = False
         for group in scope.complete_groups[discipline]:
             search.check_deadline()
@@ -64,7 +67,7 @@ def categorize_local(
                     from_group_id=reference[discipline],
                     to_group_id=group,
                     mode="LOCAL",
-                    conditions=conditions(reference, exclude={discipline}),
+                    conditions=conditions(reference, exclude={discipline, *fixed}),
                     proof_scope=proof,
                     explanation=(
                         "Локально за П-1: заміна лише цієї групи усуває накладки цільової дисципліни за груп, "
@@ -81,7 +84,7 @@ def categorize_local(
                     package_ids=[],
                 )
             else:
-                package = _package(search, scope, inevitability, reference, discipline, group, proof)
+                package = _package(search, scope, inevitability, reference, discipline, group, proof, fixed)
                 result.linked_packages.append(package)
                 result.group_categories[group] = GroupAnalysis(
                     group_id=group,
@@ -106,7 +109,9 @@ def categorize_local(
         )
 
     result.reference_selection = [
-        ReferenceSelectionItem(discipline_id=d, group_id=reference[d], reason="REFERENCE") for d in scope.included
+        ReferenceSelectionItem(discipline_id=d, group_id=reference[d], reason="REFERENCE")
+        for d in scope.included
+        if d not in fixed
     ]
     return result
 
@@ -149,6 +154,7 @@ def _package(
     discipline: str,
     group: str,
     proof: ProofScope,
+    fixed: frozenset[str],
 ) -> ChangePackage:
     """Один перевірений локальний пакет: цільова група й для кожної іншої дисципліни група без накладки з нею
     (спершу опорна). Мінімальність чи єдиність пакета не стверджуються."""
@@ -172,7 +178,7 @@ def _package(
         mode="LOCAL",
         proof_scope=proof,
         changes=changes,
-        conditions=conditions(reference, exclude=set(changed)),
+        conditions=conditions(reference, exclude={*changed, *fixed}),
         remaining_conflicts=_remaining_conflicts(search, inevitability, after, proof),
         is_example=True,
         explanation=(
