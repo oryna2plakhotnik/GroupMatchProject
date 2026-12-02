@@ -1,10 +1,12 @@
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { api, type GroupDTO } from "../api";
+import { groupRenameDirty } from "../lib/draftDirty";
 import { useBusy } from "../lib/useBusy";
 import { useInvalidateAnalysis } from "../lib/useInvalidateAnalysis";
 import Button from "../ui/Button";
 import { Input } from "../ui/Field";
+import { useDirtyForm } from "./DirtyFormsProvider";
 import ErrorNote from "./ErrorNote";
 
 interface Props {
@@ -17,6 +19,12 @@ interface Props {
 /** Перейменування групи (8.3): `PATCH /groups/{id}` змінює лише назву. Правила (дубль назви, 409) перевіряє backend. */
 export default function GroupRenameForm({ group, revision, onChanged, onDone }: Props) {
   const [name, setName] = useState(group.name);
+  // Знімок початкової назви: після оновлення даних форма не стає «брудною» сама.
+  const initialName = useRef(group.name);
+  useDirtyForm({
+    dirty: groupRenameDirty(initialName.current, name),
+    label: `Нова назва групи ${initialName.current}`,
+  });
   const input = useRef<HTMLInputElement>(null);
   const busy = useBusy();
   const invalidateAnalysis = useInvalidateAnalysis();

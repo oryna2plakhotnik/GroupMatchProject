@@ -8,6 +8,7 @@ import { existingGroupIds } from "../lib/lessonGroups";
 import { LESSON_START_PRESETS, nextEndState } from "../lib/lessonTime";
 import { submitUnlessBusy } from "../lib/busyGuard";
 import { useBusy } from "../lib/useBusy";
+import { lessonDraftDirty, type LessonDraft } from "../lib/draftDirty";
 import { useInvalidateAnalysis } from "../lib/useInvalidateAnalysis";
 import { parseWeeks } from "../lib/weeks";
 import Alert from "../ui/Alert";
@@ -16,7 +17,9 @@ import Dropdown from "../ui/Dropdown";
 import { Field, Input, Option } from "../ui/Field";
 import TimeCombobox from "../ui/TimeCombobox";
 import TimeInput from "../ui/TimeInput";
+import { useDirtyForm } from "./DirtyFormsProvider";
 import ErrorNote from "./ErrorNote";
+import { useModalControl } from "./GuardedModal";
 
 interface Props {
   disciplineId: string;
@@ -55,6 +58,37 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
   const [weeksError, setWeeksError] = useState<string | null>(null);
   const [addingGroup, setAddingGroup] = useState(false);
   const [groupName, setGroupName] = useState("");
+  // У модальному вікні закриття й «Скасувати» проходять через єдиний захист незбережених змін.
+  const modal = useModalControl();
+  // Групи, створені в цій формі: вони вже на сервері й лишаться, хоч би що студент зробив із чернеткою заняття.
+  const [createdGroups, setCreatedGroups] = useState(0);
+  // Знімок початкових значень: «брудність» рахується відносно нього, а не відносно актуальних даних.
+  const initialDraft = useRef<LessonDraft>({
+    type: type ?? "PRACTICE",
+    groupIds,
+    day,
+    startTime,
+    endTime,
+    weeksText,
+    room,
+    teacher,
+    groupName: "",
+  });
+  useDirtyForm({
+    dirty: lessonDraftDirty(initialDraft.current, {
+      type: type ?? "PRACTICE",
+      groupIds,
+      day,
+      startTime,
+      endTime,
+      weeksText,
+      room,
+      teacher,
+      groupName,
+    }),
+    createdGroups,
+    label: editing ? "Зміни заняття" : "Нове заняття",
+  });
   const nameInput = useRef<HTMLInputElement>(null);
   const addGroupLink = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
@@ -68,6 +102,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
     // Мутація лишається в стані очікування, доки дані не оновлено: заняття не надсилається зі старою ревізією.
     onSuccess: async ({ data }) => {
       setGroupIds((ids) => [...ids, data.groupId]);
+      setCreatedGroups((n) => n + 1);
       returnFocus.current = true;
       setAddingGroup(false);
       setGroupName("");
@@ -106,6 +141,9 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
     onSuccess: async () => {
       setGroupIds([]);
       await onChanged();
+      // Заняття збережено: створена група вже має заняття, чернетки більше немає, вікно (якщо є) закривається.
+      setCreatedGroups(0);
+      onDone?.();
     },
     onError: onChanged,
   });
@@ -186,7 +224,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
 
   return (
     <form onSubmit={(e) => submitUnlessBusy(syncing, e, submit)} onKeyDown={onFormKeyDown} className="space-y-4 rounded-ctl border border-dashed border-line-strong bg-soft p-4 md:px-5">
-      <p className="text-[14px] font-semibold leading-5">{editing ? "Змінити заняття" : "Додати заняття вручну"}</p>
+      {!modal && <p className="text-[14px] font-semibold leading-5">{editing ? "Змінити заняття" : "Додати заняття вручну"}</p>}
 
       {!editing && (
       <div className="flex flex-wrap gap-6" role="radiogroup" aria-label="Тип заняття">
@@ -336,9 +374,15 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
         >
           {editing ? "Зберегти зміни" : "Додати заняття"}
         </Button>
-        {editing && (
-          // Поки зберігається, форма не закривається: запит усе одно міг би змінити заняття.
-          <Button variant="link" busy={edit.isPending || syncing} onClick={() => onDone?.()} className="!text-muted">
+        {(editing || modal) && (
+          // Поки зберігається, форма не закривається: запит усе одно міг би змінити заняття. У вікні «Скасувати»
+          // проходить через захист незбережених змін.
+          <Button
+            variant="link"
+            busy={edit.isPending || mutation.isPending || syncing}
+            onClick={() => (modal ? modal.requestClose() : onDone?.())}
+            className="!text-muted"
+          >
             Скасувати
           </Button>
         )}

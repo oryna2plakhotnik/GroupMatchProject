@@ -2,6 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api, sessionStore } from "./api";
+import { DirtyFormsProvider, useRequestLeave } from "./components/DirtyFormsProvider";
+import { HeaderSlotContext } from "./components/HeaderSlot";
 import { SEMESTER_SHORT_LABELS } from "./lib/labels";
 import Button from "./ui/Button";
 import ConfirmDialog from "./ui/ConfirmDialog";
@@ -10,11 +12,13 @@ import Icon from "./ui/Icon";
 const CONTAINER = "mx-auto w-full max-w-[1152px] px-4 md:px-6";
 
 /** Спільний каркас: шапка, контент, підвал. «Нова сесія» доступна на всіх сторінках, крім старту. */
-export default function Layout() {
+function LayoutShell() {
   const location = useLocation();
   const navigate = useNavigate();
+  const requestLeave = useRequestLeave();
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const storedId = sessionStore.get();
   const onStart = location.pathname === "/";
   const showNewSession = !onStart && Boolean(storedId);
@@ -53,6 +57,8 @@ export default function Layout() {
                 <span className="hidden md:inline">
                   {SEMESTER_SHORT_LABELS[period.semester]} · {period.weekCount} тижнів
                 </span>
+                {/* Локальний slot: сторінка (зараз лише /check) виносить сюди редагування кількості тижнів. */}
+                <span ref={setSlot} className="inline-flex" />
               </span>
             ) : (
               onStart && (
@@ -67,7 +73,8 @@ export default function Layout() {
               // На mobile — компактна кнопка з іконкою; підпис лишається для читачів екрана.
               <Button
                 variant="onNavy"
-                onClick={() => setConfirming(true)}
+                // «Нова сесія» знищує незбережені дані: спершу захист, потім звичайне підтвердження.
+                onClick={() => requestLeave(() => setConfirming(true))}
                 className="w-9 !px-0 md:w-auto md:!px-[18px]"
               >
                 <Icon name="plus" className="md:hidden" />
@@ -79,7 +86,9 @@ export default function Layout() {
       </header>
 
       <main className={`${CONTAINER} flex flex-1 flex-col py-6 md:py-8`}>
-        <Outlet />
+        <HeaderSlotContext.Provider value={slot}>
+          <Outlet />
+        </HeaderSlotContext.Provider>
       </main>
 
       <footer className="border-t border-line bg-footer py-5 text-small text-footer-fg">
@@ -99,5 +108,14 @@ export default function Layout() {
         Поточна робота залишиться на сервері, але цей браузер її забуде. Відновити її буде неможливо.
       </ConfirmDialog>
     </div>
+  );
+}
+
+/** Каркас у єдиному захисті незбережених змін: форми й модальні вікна на сторінках реєструються в нього. */
+export default function Layout() {
+  return (
+    <DirtyFormsProvider>
+      <LayoutShell />
+    </DirtyFormsProvider>
   );
 }
