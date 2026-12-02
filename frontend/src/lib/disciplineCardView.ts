@@ -16,7 +16,8 @@ export interface CardChip {
   icon: IconName;
 }
 
-export type RowTone = "ok" | "err" | "muted";
+/** `plain` — колір основного тексту (як назва групи). */
+export type RowTone = "ok" | "err" | "muted" | "plain";
 
 /** Один рядок = одне заняття: перетин може бути лише в одного з кількох занять групи. */
 export interface CardRow {
@@ -99,11 +100,11 @@ export function buildDisciplineCardView({ analysis, groups, catalog, overlaps, o
   };
 
   /** «Вільно» — лише коли огляд перетинів повний і перетину немає; інакше відсутність перетину не доведена. */
-  const lessonRow = (key: string, title: string, l: LessonDTO, checked: boolean, noOverlapLabel = "вільно"): CardRow => {
+  const lessonRow = (key: string, title: string, l: LessonDTO, checked: boolean, noOverlapLabel = "вільно", noOverlapTone: RowTone = "ok"): CardRow => {
     const { conflict, names } = overlapOf(l.id);
     const placed = l.day !== null && l.startTime !== null;
     let status = noOverlapLabel;
-    let tone: RowTone = "ok";
+    let tone: RowTone = noOverlapTone;
     if (conflict) {
       status = "перетин";
       tone = "err";
@@ -118,7 +119,7 @@ export function buildDisciplineCardView({ analysis, groups, catalog, overlaps, o
   const rows: CardRow[] = disciplineLessons
     .filter((l) => l.type === "LECTURE")
     // Лекцію студент не обирає, тому «вільно» (вибір групи) їй не підходить: лише наявність перетину.
-    .map((l) => lessonRow(l.id, "Лекція", l, true, "без перетину"));
+    .map((l) => lessonRow(l.id, "Лекція", l, true, "без перетину", "plain"));
 
   for (const g of groups) {
     const group = catalog.groups.find((x) => x.id === g.groupId);
@@ -136,16 +137,14 @@ export function buildDisciplineCardView({ analysis, groups, catalog, overlaps, o
   const qualification =
     analysis.category === null && analysis.qualification
       ? ({
-          ONLY_VERIFIED_OPTION: { label: "Єдина з перевірених", tone: "warn" },
+          ONLY_VERIFIED_OPTION: { label: "Єдина сумісна", tone: "warn" },
           UNVERIFIED: { label: "Не враховано", tone: "neu" },
           NOT_FINISHED: { label: "Не завершено", tone: "warn" },
           NO_GROUP_CHOICE: { label: "Без вибору групи", tone: "neu" },
         } as const)[analysis.qualification]
       : null;
   const chip: CardChip | null = analysis.category
-    ? analysis.category === "ONLY_COMPATIBLE" && analysis.qualification === "ONLY_VERIFIED_OPTION"
-      ? { ...CATEGORY_CHIPS.ONLY_COMPATIBLE, label: "Єдина з перевірених" }
-      : CATEGORY_CHIPS[analysis.category]
+    ? CATEGORY_CHIPS[analysis.category]
     : qualification
       ? { label: qualification.label, tone: qualification.tone, icon: "info" }
       : null;

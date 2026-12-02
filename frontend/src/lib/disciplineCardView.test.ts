@@ -30,7 +30,7 @@ describe("buildDisciplineCardView", () => {
 
   it("лекція — окремий рядок «Лекція · день час» перед групами, зі станом «без перетину» (не «вільно» і не «спільна»)", () => {
     const v = cardOf(compatible, "d-Г");
-    expect(v.rows[0]).toMatchObject({ title: "Лекція", time: "Чт 13:00", status: "без перетину" });
+    expect(v.rows[0]).toMatchObject({ title: "Лекція", time: "Чт 13:00", status: "без перетину", tone: "plain" });
     expect(v.rows[1].status).toBe("вільно");
     expect(v.rows[1].time).toBe("Пт 10:00");
     expect(v.rows.some((r) => r.status === "спільна")).toBe(false);

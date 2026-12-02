@@ -14,7 +14,7 @@ interface Props {
   overviewComplete: boolean;
 }
 
-const STATUS_TEXT: Record<RowTone, string> = { ok: "text-ok-fg", err: "text-err-fg", muted: "text-muted" };
+const STATUS_TEXT: Record<RowTone, string> = { ok: "text-ok-fg", err: "text-err-fg", muted: "text-muted", plain: "" };
 
 /** Картка дисципліни (§6.5) у скороченому вигляді: назва й мітка категорії, «тип · кількість груп» і по рядку на кожне заняття («вільно» / «перетин»). */
 export default function DisciplineResultCard({ analysis, groups, catalog, overlaps, overviewComplete }: Props) {
@@ -39,7 +39,7 @@ export default function DisciplineResultCard({ analysis, groups, catalog, overla
         <ul className="grid grid-cols-[auto_auto_auto_1fr_auto] items-baseline gap-x-2 gap-y-1.5 border-t border-line pt-3 text-small">
           {view.rows.map((r) => (
             <li key={r.key} className="col-span-full grid grid-cols-subgrid items-baseline">
-              <span className="whitespace-nowrap">{r.title}</span>
+              <span className="whitespace-nowrap text-center">{r.title}</span>
               <span aria-hidden="true">·</span>
               {r.day !== null && r.start !== null ? (
                 <>
@@ -49,7 +49,7 @@ export default function DisciplineResultCard({ analysis, groups, catalog, overla
               ) : (
                 <span className="col-span-2 font-mono font-semibold">{r.time}</span>
               )}
-              <span className={STATUS_TEXT[r.tone]}>{r.status}</span>
+              <span className={`text-right ${STATUS_TEXT[r.tone]}`}>{r.status}</span>
               {r.conflictWith.length > 0 && (
                 <ul className="col-span-full text-err-fg">
                   {r.conflictWith.map((name) => (
