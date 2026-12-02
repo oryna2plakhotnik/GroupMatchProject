@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import type { CalendarOverlapDTO } from "../../api";
 import { noSolution } from "../../dev/fixtures/analysis";
 import { discipline, group, lesson, overlap } from "../../dev/fixtures/analysis/builders";
 import OverlapList from "./OverlapList";
@@ -7,7 +8,7 @@ import OverlapList from "./OverlapList";
 const d = noSolution.details!;
 const html = (overlaps = d.calendarOverlaps, overviewComplete = true) =>
   renderToStaticMarkup(
-    <OverlapList overlaps={overlaps} catalog={d.catalog} groups={d.groupCategories} overviewComplete={overviewComplete} classificationMode="GLOBAL" />,
+    <OverlapList overlaps={overlaps} catalog={d.catalog} groups={d.groupCategories} overviewComplete={overviewComplete} />,
   );
 const text = (h: string) => h.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 
@@ -19,9 +20,19 @@ describe("OverlapList: скорочений вигляд", () => {
     expect(t).toContain("Не встановлено");
   });
 
-  it("без пояснень з DTO й довгих підписів", () => {
+  it("пояснення з DTO лише для «Можна уникнути» (що зробити, щоб уникнути); для неминучих і не встановлених — без пояснень", () => {
+    const explained = (o: CalendarOverlapDTO, i: number) => ({ ...o, explanation: `ПОЯСНЕННЯ-${i}` });
+    const overlaps = d.calendarOverlaps.map(explained);
+    const t = text(html(overlaps));
+    overlaps.forEach((o) => {
+      if (o.kind === "CROSS_DISCIPLINE" && o.isInevitable === false) expect(t).toContain(o.explanation);
+      else expect(t).not.toContain(o.explanation);
+    });
+    expect(overlaps.some((o) => o.isInevitable === false)).toBe(true);
+  });
+
+  it("без довгих підписів виду перетину й застереження про календар", () => {
     const t = text(html());
-    for (const o of d.calendarOverlaps) expect(t).not.toContain(o.explanation);
     expect(t).not.toContain("Перетин при поєднанні цих груп");
     expect(t).not.toContain("Усі показані групи");
   });
@@ -61,15 +72,20 @@ describe("OverlapList: скорочений вигляд", () => {
       singleReplacement: null,
       packageIds: [],
     }));
-    const render = (isInevitable: boolean | null, classificationMode: "GLOBAL" | "LOCAL" | "NONE" = "GLOBAL") =>
+    const render = (isInevitable: boolean | null) =>
       text(
         renderToStaticMarkup(
           <OverlapList
-            overlaps={[overlap(["a1", "b1"], "CROSS_DISCIPLINE", { isInevitable, proofScope: isInevitable === null ? null : "FULL_PLAN" })]}
+            overlaps={[
+              overlap(["a1", "b1"], "CROSS_DISCIPLINE", {
+                isInevitable,
+                proofScope: isInevitable === null ? null : "FULL_PLAN",
+                explanation: "Цей перетин можна уникнути вибором іншої групи дисципліни першого заняття пари. Локально за П-1: умови.",
+              }),
+            ]}
             catalog={catalog}
             groups={analyses}
             overviewComplete
-            classificationMode={classificationMode}
           />,
         ),
       );
@@ -78,19 +94,19 @@ describe("OverlapList: скорочений вигляд", () => {
       expect(render(false)).toContain("можна обрати Дисципліна А: Гр. 2, Гр. 3");
     });
 
-    it("рев'ю PR #201 №5: підказка не безумовна — поруч сказано, що умови щодо інших груп є у звіті", () => {
-      expect(render(false)).toContain("умови щодо інших груп — у звіті");
-    });
-
-    it("рев'ю PR #201 №5: за локального аналізу П-1 (і без класифікації) підказки немає: допустимість групи там відносна", () => {
-      expect(render(false, "LOCAL")).not.toContain("можна обрати");
-      expect(render(false, "NONE")).not.toContain("можна обрати");
-      expect(render(false, "LOCAL")).toContain("Можна уникнути");
+    it("«Можна уникнути»: поруч із підказкою — пояснення з DTO, що зробити й за яких умов (не безумовно)", () => {
+      const t = render(false);
+      expect(t).toContain("можна обрати Дисципліна А: Гр. 2, Гр. 3");
+      expect(t).toContain("Цей перетин можна уникнути вибором іншої групи дисципліни першого заняття пари. Локально за П-1: умови.");
+      expect(t.indexOf("можна обрати")).toBeLessThan(t.indexOf("Локально за П-1"));
     });
 
     it("«Неминучий» і «Не встановлено» підказки не мають", () => {
-      expect(render(true)).not.toContain("можна обрати");
-      expect(render(null)).not.toContain("можна обрати");
+      for (const inevitable of [true, null]) {
+        const t = render(inevitable);
+        expect(t).not.toContain("можна обрати");
+        expect(t).not.toContain("Цей перетин можна уникнути");
+      }
     });
   });
 });

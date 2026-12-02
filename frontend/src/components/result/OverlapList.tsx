@@ -14,11 +14,6 @@ interface Props {
   /** `groupCategories`: за ними визначаються допустимі групи для підказки «що змінити». */
   groups: GroupAnalysis[];
   overviewComplete: boolean;
-  /**
-   * Режим категоризації результату. Підказка «можна обрати …» лише за `GLOBAL`: за локального аналізу П-1 допустимість
-   * групи відносна (рев'ю PR #201 №5), тож підказки немає.
-   */
-  classificationMode: "GLOBAL" | "LOCAL" | "NONE";
 }
 
 interface Badge {
@@ -46,8 +41,11 @@ function rank(o: CalendarOverlapDTO): number {
   return o.isInevitable === true ? 0 : o.isInevitable === null ? 1 : 2;
 }
 
-/** Перелік перетинів (§6.7) у скороченому вигляді: два заняття, час і мітка «неминучий» / «можна уникнути» / «не встановлено». */
-export default function OverlapList({ overlaps, catalog, groups, overviewComplete, classificationMode }: Props) {
+/**
+ * Перелік перетинів (§6.7) у скороченому вигляді: два заняття, час і мітка «неминучий» / «можна уникнути» / «не встановлено».
+ * Лише для «Можна уникнути» додається пояснення з DTO (що зробити, щоб уникнути, і за яких умов) та підказка з групами.
+ */
+export default function OverlapList({ overlaps, catalog, groups, overviewComplete }: Props) {
   const label = (lessonId: string) => {
     const lesson = catalog.lessons.find((l) => l.id === lessonId);
     if (!lesson) return "невідоме заняття";
@@ -82,17 +80,20 @@ export default function OverlapList({ overlaps, catalog, groups, overviewComplet
                     {badge.label}
                   </Chip>
                 </div>
-                {o.isInevitable === false &&
-                  classificationMode === "GLOBAL" &&
-                  avoidanceHints(o.lessonIds, catalog, groups).map((h, i) => (
-                    <p key={h.disciplineName} className="flex gap-1.5 text-accent">
-                      <span aria-hidden="true">{i === 0 ? "→" : "або"}</span>
-                      <span className="min-w-0">
-                        можна обрати {h.disciplineName}: {h.groupNames.join(", ")}
-                        <span className="text-muted"> · умови щодо інших груп — у звіті</span>
-                      </span>
-                    </p>
-                  ))}
+                {o.isInevitable === false && (
+                  <>
+                    {avoidanceHints(o.lessonIds, catalog, groups).map((h, i) => (
+                      <p key={h.disciplineName} className="flex gap-1.5 text-accent">
+                        <span aria-hidden="true">{i === 0 ? "→" : "або"}</span>
+                        <span className="min-w-0">
+                          можна обрати {h.disciplineName}: {h.groupNames.join(", ")}
+                        </span>
+                      </p>
+                    ))}
+                    {/* Що зробити, щоб уникнути перетину, і за яких умов: дослівно з DTO (за П-1 тут умови локального контексту). */}
+                    <p className="text-muted">{o.explanation}</p>
+                  </>
+                )}
               </li>
             );
           })}
