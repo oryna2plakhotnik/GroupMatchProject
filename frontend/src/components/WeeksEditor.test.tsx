@@ -29,8 +29,10 @@ describe("WeeksEditorContent", () => {
     expect(html).not.toContain('type="number"');
   });
 
-  it("змінюється лише кількість тижнів: поля семестру немає", () => {
-    expect(html).not.toContain("Семестр");
+  it("змінюється лише кількість тижнів: вікно прямо каже, що семестр змінити не можна, і не має вибору семестру", () => {
+    expect(html).toContain("Семестр змінити не можна");
+    expect(html).not.toContain("listbox");
+    expect(html).not.toContain("Семестр сесії");
   });
 });
 
