@@ -154,7 +154,7 @@ def _package(
     discipline: str,
     group: str,
     proof: ProofScope,
-    fixed: frozenset[str] = frozenset(),
+    fixed: frozenset[str],
 ) -> ChangePackage:
     """Один перевірений локальний пакет: цільова група й для кожної іншої дисципліни група без накладки з нею
     (спершу опорна). Мінімальність чи єдиність пакета не стверджуються."""

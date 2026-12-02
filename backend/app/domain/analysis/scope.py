@@ -20,9 +20,10 @@ class Scope:
     unaccounted: tuple[str, ...]
     unchecked_groups: tuple[str, ...]
     coverage: Coverage
-    # Дисципліни без вибору групи із заняттями: їхня службова група бере участь в аналізі як єдина група (fixed.py).
+    # Дисципліни з фіксованими лекціями (без вибору групи або без груп): службова група бере участь в аналізі як єдина
+    # група (fixed.py).
     fixed_groups: dict[str, str] = field(default_factory=dict)
-    # Дисципліни без вибору групи із заняттями без відомих координат (покриття PARTIAL).
+    # Дисципліни з фіксованими лекціями без відомих координат (покриття PARTIAL).
     incomplete_fixed: tuple[str, ...] = ()
 
     @property
@@ -32,7 +33,8 @@ class Scope:
     def dto(self) -> AnalysisScope:
         return AnalysisScope(
             # NO_SCHEDULED_CLASSES врахована, але вибору не потребує: її груп у includedGroupIds немає (§4).
-            included_discipline_ids=sorted({*self.included, *self.no_choice}),
+            # Дисципліна з фіксованою лекцією без груп і без позначки бере участь у пошуку, але не врахована.
+            included_discipline_ids=sorted({*self.included, *self.no_choice} - set(self.unaccounted)),
             included_group_ids=[
                 g for d in self.included for g in self.complete_groups[d] if d not in self.fixed_groups
             ],
@@ -68,8 +70,13 @@ def build_scope(snapshot: AnalysisSnapshot, fixed: FixedLessons | None = None) -
             d.id for d in snapshot.disciplines if (d.id not in no_choice or d.id in fixed_groups) and complete.get(d.id)
         )
     )
+    unverified = set(fixed.unverified)
     unaccounted = tuple(
-        sorted(d.id for d in snapshot.disciplines if d.id not in no_choice and d.id not in set(included))
+        sorted(
+            d.id
+            for d in snapshot.disciplines
+            if d.id not in no_choice and (d.id not in set(included) or d.id in unverified)
+        )
     )
     return Scope(
         included=included,

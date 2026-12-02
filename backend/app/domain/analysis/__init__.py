@@ -34,7 +34,8 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
     # перевіряє сервіс до виклику ядра (3.6, api.md §7). Ядро однаково будує область перевірки з даних знімка:
     # у межі висновку потрапляють лише повні підтверджені групи, тож параметр на обчислення не впливає.
     del scope
-    # Заняття дисциплін без вибору групи — фіксовані: службова група бере участь у пошуку й неминучості (fixed.py).
+    # Лекції дисциплін без вибору групи й без груп — фіксовані: службова група бере участь у пошуку й неминучості
+    # (fixed.py).
     fixed = find_fixed_lessons(snapshot)
     area = build_scope(snapshot, fixed)
     working = with_fixed_groups(snapshot, fixed)
@@ -58,30 +59,15 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
         # Пошук має пріоритет у бюджеті: факт існування рішення важливіший за перетини (api.md §8 «TIMED_OUT»).
         # Дедлайн тут уже спливлий, тож огляд, як правило, порожній і неповний (`[]`, `False`); виклик лишено, щоб
         # прапорець відображав фактичний стан (немає пар-кандидатів — огляд повний), а не припущення.
-        overlaps, overview_complete = calendar_overlaps(working, deadline)
-        return _timed_out(
-            snapshot,
-            area,
-            search,
-            group_discipline,
-            found_groups,
-            _without_fixed_groups(overlaps, fixed.group_ids),
-            overview_complete,
-        )
+        overlaps, overview_complete = calendar_overlaps(snapshot, deadline)
+        return _timed_out(snapshot, area, search, group_discipline, found_groups, overlaps, overview_complete)
 
     # Огляд перетинів — після пошуку, з бюджетом, що лишився. COMPLETED вимагає overlapOverviewComplete = true
     # (api.md §8), тож недолічений огляд дає TIMED_OUT, а не підмінений повний результат.
-    overlaps, overview_complete = calendar_overlaps(working, deadline)
+    # Огляд — за знімком без службових груп: `kind` і `jointGroupIds` залежать лише від реальних груп каталогу.
+    overlaps, overview_complete = calendar_overlaps(snapshot, deadline)
     if not overview_complete:
-        return _timed_out(
-            snapshot,
-            area,
-            search,
-            group_discipline,
-            found_groups,
-            _without_fixed_groups(overlaps, fixed.group_ids),
-            overview_complete,
-        )
+        return _timed_out(snapshot, area, search, group_discipline, found_groups, overlaps, overview_complete)
     # Без спільного рішення (reference = None) усувність пари доводиться локально (П-1): потрібні групи з
     # compatibility = FEASIBLE; за наявності рішення вони не використовуються.
     admissible = (
@@ -95,7 +81,6 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
     groups.update(_outside_search(snapshot, area))
     disciplines = categorization.discipline_analysis + _not_classified(snapshot, area, found_groups)
     forced = forced_conflicts(working, area, inevitability, overlaps) if reference is None else []
-    overlaps = _without_fixed_groups(overlaps, fixed.group_ids)
 
     warnings = _common_warnings(snapshot, area, group_discipline, overlaps, overview_complete)
     singles = sorted({g.discipline_id for g in groups.values() if g.replacement_type == "SINGLE"})
@@ -128,18 +113,6 @@ def analyze(snapshot: AnalysisSnapshot, scope: AnalysisScopeKind, deadline: Dead
         # (таймаути вище повертають `_timed_out`), тож умова зводиться до відсутності локального розбору П-1.
         registration_guide=[] if local else registration_hints(area.coverage, disciplines, list(groups.values())),
     )
-
-
-def _without_fixed_groups(
-    overlaps: list[CalendarOverlapDTO], fixed_group_ids: frozenset[str]
-) -> list[CalendarOverlapDTO]:
-    """Службових груп немає в каталозі: з `jointGroupIds` вони прибираються (fixed.py)."""
-    if not fixed_group_ids:
-        return overlaps
-    return [
-        o.model_copy(update={"joint_group_ids": [g for g in o.joint_group_ids if g not in fixed_group_ids]})
-        for o in overlaps
-    ]
 
 
 def _outside_search(snapshot: AnalysisSnapshot, area: Scope) -> dict[str, GroupAnalysis]:
@@ -179,7 +152,7 @@ def _not_classified(snapshot: AnalysisSnapshot, area: Scope, found: dict[str, in
                 found_group_count=found.get(discipline, 0),
                 admissible_group_count=None,
                 explanation=(
-                    "Вибір групи не потрібен (підтверджено студентом); заняття дисципліни враховано як обов'язкові "
+                    "Вибір групи не потрібен (підтверджено студентом); лекції дисципліни враховано як обов'язкові "
                     "в кожному виборі."
                     if discipline in area.fixed_groups
                     else "Планових занять немає (підтверджено студентом), вибір групи не потрібен."
@@ -195,7 +168,12 @@ def _not_classified(snapshot: AnalysisSnapshot, area: Scope, found: dict[str, in
                 qualification="UNVERIFIED",
                 found_group_count=found.get(discipline, 0),
                 admissible_group_count=None,
-                explanation="Немає жодної повної підтвердженої групи: дисципліну не враховано в перевірці.",
+                explanation=(
+                    "Немає жодної групи: вибір групи не перевірено, дисципліну не враховано; відомі лекції "
+                    "враховано як обов'язкові в кожному виборі."
+                    if discipline in area.fixed_groups
+                    else "Немає жодної повної підтвердженої групи: дисципліну не враховано в перевірці."
+                ),
             )
         )
     return result

@@ -127,7 +127,7 @@ def _package(
     discipline: str,
     group: str,
     proof: ProofScope,
-    fixed: frozenset[str] = frozenset(),
+    fixed: frozenset[str],
 ) -> ChangePackage:
     """Один перевірений пакет: повний сумісний вибір із цільовою групою.
 

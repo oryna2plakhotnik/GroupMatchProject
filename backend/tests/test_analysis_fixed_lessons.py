@@ -1,4 +1,4 @@
-"""Фіксовані заняття: заняття дисципліни без вибору групи (`NO_SCHEDULED_CLASSES`) обов'язкові в кожному виборі.
+"""Фіксовані лекції: лекції дисципліни без вибору групи (`NO_SCHEDULED_CLASSES`) обов'язкові в кожному виборі.
 
 Рішення Т1, 2026-12-02. Лекція дисципліни, позначеної «Немає планових занять» (вибору групи немає), все одно існує в
 календарі й може перетинатися з іншими. Вона входить до кожного вибору: групи, що з нею конфліктують, недопустимі,
@@ -87,7 +87,7 @@ LECTURE_ON_ONE_OF_TWO = without_choice(
     ),
     "В",
 )
-# Заняття дисципліни без вибору групи має невідомі день і час: його перетини невідомі, покриття часткове.
+# Лекція дисципліни без вибору групи має невідомі день і час: його перетини невідомі, покриття часткове.
 UNPLACED_FIXED = without_choice(
     build(
         "Фіксоване заняття без координат",
@@ -157,4 +157,172 @@ def test_discipline_without_lessons_is_unchanged():
     )
     result = run(example)
     assert result.coverage == "FULL" and result.outcome == "COMPATIBLE_SELECTION_FOUND"
+    assert_no_leaks(example, result)
+
+
+# --- рев'ю PR #202 (К1): фіксовані лише лекції; практичні наявних груп ігноруються --------------------------------
+
+
+def marked_no_choice(example, *labels):
+    """Дисципліни `labels` позначено «Немає планових занять», але групи й заняття ЛИШИЛИСЯ (епік 2 §6.2)."""
+    ids = {example.d(label) for label in labels}
+    snapshot = example.snapshot
+    return dataclasses.replace(
+        example,
+        snapshot=AnalysisSnapshot(
+            disciplines=tuple(
+                dataclasses.replace(d, status="NO_SCHEDULED_CLASSES", data_complete=True) if d.id in ids else d
+                for d in snapshot.disciplines
+            ),
+            groups=snapshot.groups,
+            lessons=snapshot.lessons,
+        ),
+    )
+
+
+def lectures_only_unmarked(example, *labels):
+    """Дисципліна має лише лекцію, груп немає, позначки немає: дані неповні (effective.py: `data_complete = false`)."""
+    ids = {example.d(label) for label in labels}
+    snapshot = example.snapshot
+    return dataclasses.replace(
+        example,
+        snapshot=AnalysisSnapshot(
+            disciplines=tuple(
+                dataclasses.replace(d, data_complete=False) if d.id in ids else d for d in snapshot.disciplines
+            ),
+            groups=snapshot.groups,
+            lessons=snapshot.lessons,
+        ),
+    )
+
+
+# В позначено «Немає планових занять», але має дві альтернативні практичні групи, що збігаються за часом.
+KEPT_ALTERNATIVE_PRACTICES = marked_no_choice(
+    build(
+        "Альтернативні практичні дисципліни без вибору групи",
+        [
+            practice("В1", "Пн", "09:00", "10:20"),
+            practice("В2", "Пн", "09:00", "10:20"),
+            practice("Я1", "Вт", "09:00", "10:20"),
+        ],
+    ),
+    "В",
+)
+# Практична єдиної групи В1 збігається з єдиною групою Я1; без вибору групи В1 не є фіксованою.
+KEPT_PRACTICE_NOT_FIXED = marked_no_choice(
+    build(
+        "Практична наявної групи не фіксована",
+        [
+            practice("В1", "Пн", "13:30", "14:50"),
+            practice("В2", "Вт", "13:30", "14:50"),
+            practice("Я1", "Пн", "13:30", "14:50"),
+        ],
+    ),
+    "В",
+)
+# Лекція В фіксована й тоді, коли групи В лишилися: Я має одну групу в той самий час.
+KEPT_GROUPS_WITH_LECTURE = marked_no_choice(
+    build(
+        "Лекція фіксована попри наявні групи",
+        [
+            practice("Я1", "Пн", "13:30", "14:50"),
+            practice("В1", "Вт", "09:00", "10:20"),
+            lecture("В", "Пн", "13:30", "14:50"),
+        ],
+    ),
+    "В",
+)
+# Лекція В без груп і без позначки (Я має дві групи: Я1 збігається з лекцією, Я2 — ні).
+UNMARKED_LECTURE = lectures_only_unmarked(
+    build(
+        "Лекція без груп і без позначки",
+        [
+            practice("Я1", "Пн", "13:30", "14:50"),
+            practice("Я2", "Вт", "13:30", "14:50"),
+            lecture("В", "Пн", "13:30", "14:50"),
+        ],
+        scope="VERIFIED_SUBSET",
+    ),
+    "В",
+)
+UNMARKED_LECTURE_ON_LECTURE = lectures_only_unmarked(
+    build(
+        "Дві лекції без груп і без позначки",
+        [
+            lecture("А", "Пн", "09:00", "10:20"),
+            lecture("Б", "Пн", "09:00", "10:20"),
+            practice("В1", "Вт", "09:00", "10:20"),
+        ],
+        scope="VERIFIED_SUBSET",
+    ),
+    "А",
+    "Б",
+)
+
+
+def test_alternative_practices_of_a_marked_discipline_are_not_mandatory_together():
+    example = KEPT_ALTERNATIVE_PRACTICES
+    result = run(example)
+    assert result.outcome == "COMPATIBLE_SELECTION_FOUND" and result.coverage == "FULL"
+    overlap = overlap_of(example, result, "В1", "В2")
+    assert overlap.kind == "ALTERNATIVE_GROUPS" and overlap.is_inevitable is None
+    assert not result.forced_conflicts
+    assert not [w for w in result.warnings if w.code == "CHECK_INTERNAL_GROUP_CONFLICT"]
+    assert_no_leaks(example, result)
+
+
+def test_practice_of_a_kept_group_is_not_a_fixed_lesson():
+    example = KEPT_PRACTICE_NOT_FIXED
+    result = run(example)
+    assert result.outcome == "COMPATIBLE_SELECTION_FOUND" and result.coverage == "FULL"
+    assert overlap_of(example, result, "В1", "Я1").is_inevitable is None
+    assert example.d("В") in result.scope.included_discipline_ids
+    assert example.g("В1") not in result.scope.included_group_ids
+    assert discipline_of(result, example, "В").qualification == "NO_GROUP_CHOICE"
+    assert_no_leaks(example, result)
+
+
+def test_lecture_stays_fixed_when_groups_of_a_marked_discipline_are_kept():
+    example = KEPT_GROUPS_WITH_LECTURE
+    result = run(example)
+    assert result.outcome == "NO_COMPATIBLE_SOLUTION" and result.coverage == "FULL"
+    overlap = overlap_of(example, result, "Я1", "Лекція В")
+    assert overlap.is_inevitable is True and overlap.proof_scope == "FULL_PLAN"
+    assert_no_leaks(example, result)
+
+
+# --- лекція без груп і без позначки: перевіряється на накладки, дисципліна лишається не врахованою --------------------
+
+
+def test_lecture_without_groups_is_checked_against_groups_of_other_disciplines():
+    example = UNMARKED_LECTURE
+    result = run(example)
+    assert result.coverage == "PARTIAL" and result.outcome == "COMPATIBLE_SELECTION_FOUND"
+    assert group_of(result, example, "Я1").compatibility == "NOT_FEASIBLE"
+    assert group_of(result, example, "Я2").compatibility == "FEASIBLE"
+    overlap = overlap_of(example, result, "Я1", "Лекція В")
+    assert overlap.is_inevitable is not True
+    assert_no_leaks(example, result)
+
+
+def test_discipline_with_lecture_only_stays_unaccounted_and_partial():
+    example = UNMARKED_LECTURE
+    result = run(example)
+    discipline = example.d("В")
+    assert discipline in result.scope.unaccounted_discipline_ids
+    assert discipline not in result.scope.included_discipline_ids
+    assert discipline_of(result, example, "В").qualification == "UNVERIFIED"
+    assert discipline in next(w for w in result.warnings if w.code == "PARTIAL_DATA").discipline_ids
+    reference = {i.discipline_id: i for i in result.reference_selection}
+    assert reference[discipline].reason == "UNACCOUNTED" and reference[discipline].group_id is None
+
+
+def test_lectures_without_groups_overlap_each_other_without_a_false_proof():
+    example = UNMARKED_LECTURE_ON_LECTURE
+    result = run(example)
+    assert result.coverage == "PARTIAL" and result.outcome == "NO_COMPATIBLE_SOLUTION"
+    overlap = overlap_of(example, result, "Лекція А", "Лекція Б")
+    assert overlap.kind == "CROSS_DISCIPLINE"
+    assert overlap.is_inevitable is None  # за PARTIAL неминучість не встановлюється (domain-model.md §9)
+    assert {example.d("А"), example.d("Б")} <= set(result.scope.unaccounted_discipline_ids)
     assert_no_leaks(example, result)
