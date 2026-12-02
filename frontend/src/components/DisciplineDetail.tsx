@@ -13,8 +13,9 @@ import { canDeclareNoClasses } from "../lib/confirmUi";
 import { disciplineSources } from "../lib/disciplineSource";
 import { duplicateClusters, withClusterPeers } from "../lib/duplicates";
 import { groupProgress, lessonsCountLabel } from "../lib/groupSummary";
-import { CONFIRM_LABELS, DAY_SHORT_LABELS, DISCIPLINE_TYPE_LABELS, EDIT_TOGGLE_OPEN } from "../lib/labels";
+import { CONFIRM_LABELS, DAY_SHORT_LABELS, DISCIPLINE_TYPE_LABELS } from "../lib/labels";
 import { emptyDisciplineNote } from "../lib/mapping";
+import { disciplineActions, groupActions } from "../lib/menuActions";
 import {
   dataCompleteView,
   disciplineStatusView,
@@ -28,11 +29,13 @@ import Button from "../ui/Button";
 import Card from "../ui/Card";
 import Chip from "../ui/Chip";
 import Icon from "../ui/Icon";
+import Menu from "../ui/Menu";
 import StatusChip from "../ui/StatusChip";
-import AttendanceButton from "./AttendanceButton";
+import AttendanceButton, { useAttendanceToggle } from "./AttendanceButton";
 import DeleteDialog, { type DeleteTarget } from "./DeleteDialog";
 import DisciplineEditForm from "./DisciplineEditForm";
 import DuplicateResolution from "./DuplicateResolution";
+import ErrorNote from "./ErrorNote";
 import GroupConfirmButton from "./GroupConfirmButton";
 import GroupRenameForm from "./GroupRenameForm";
 import LessonForm from "./LessonForm";
@@ -100,6 +103,19 @@ export default function DisciplineDetail({
   // Порожня дисципліна без відповідника чи з підтвердженою відсутністю занять має власну панель з діями.
   const emptyPanel = groups.length === 0 && (notFound || noScheduledClasses);
   const hasCourses = courses.length > 0;
+  const canDeclare = canDeclareNoClasses(discipline, groups);
+  // «Немає планових занять» з меню використовує ту саму мутацію, що й видима кнопка в панелі стану.
+  const attendance = useAttendanceToggle({ discipline, revision, onChanged });
+  const disciplineMenu = disciplineActions({
+    disciplineName: discipline.name,
+    hasSessionSemester: Boolean(sessionSemester),
+    status: discipline.status,
+    canDeclareNoClasses: canDeclare,
+    emptyPanel,
+  }).map((action) => ({
+    ...action,
+    onSelect: action.id === "edit-type-semester" ? () => setEditOpen(true) : () => attendance.mutate(),
+  }));
 
   const addToggle = (variant: "primary" | "link") => (
     <Button
@@ -146,9 +162,19 @@ export default function DisciplineDetail({
           {discipline.type ? DISCIPLINE_TYPE_LABELS[discipline.type] : "Тип не визначено"}
           {sources.length > 0 && ` · Джерело: ${sources.join(", ")}`}
         </p>
-        <h3 ref={heading} tabIndex={-1} className="text-h3 outline-none">
-          {discipline.name}
-        </h3>
+        <div className="flex items-start justify-between gap-3">
+          <h3 ref={heading} tabIndex={-1} className="text-h3 outline-none">
+            {discipline.name}
+          </h3>
+          {disciplineMenu.length > 0 && (
+            <Menu
+              id={`discipline-menu-${discipline.id}`}
+              label={`Дії з дисципліною: ${discipline.name}`}
+              busy={busy}
+              items={disciplineMenu}
+            />
+          )}
+        </div>
         {/* Два окремі стани: зіставлення з розкладом і повнота даних груп. Підтверджений відповідник не означає повноти. */}
         <div className="flex flex-wrap items-center gap-2">
           {noScheduledClasses ? (
@@ -165,12 +191,18 @@ export default function DisciplineDetail({
       </div>
 
       <div className="space-y-3.5">
+        {/* Результат «Немає планових занять» з меню: помилка з'являється тут, поруч із місцем дії. */}
+        {!noScheduledClasses && <ErrorNote error={attendance.error} />}
+
         {!emptyPanel &&
-          (canDeclareNoClasses(discipline, groups) ? (
+          (noScheduledClasses ? (
+            // Повернення регулярних занять — видима дія, а не пункт меню.
             <AttendanceButton discipline={discipline} revision={revision} onChanged={onChanged} />
           ) : (
-            // Кнопку приховано, бо є підтверджені групи: пояснюємо, як дійти до дії, а не залишаємо глухий кут.
-            <p className="text-small text-muted">{CONFIRM_LABELS.noClassesHidden}</p>
+            !canDeclare && (
+              // Пункт меню заблоковано, бо є підтверджені групи: пояснюємо, як дійти до дії, а не залишаємо глухий кут.
+              <p className="text-small text-muted">{CONFIRM_LABELS.noClassesHidden}</p>
+            )
           ))}
 
         {discipline.status === "NEEDS_MATCHING_CONFIRMATION" && (
@@ -235,30 +267,25 @@ export default function DisciplineDetail({
                       {manuallyEditedView(g.provenance.manuallyEditedFields) && (
                         <StatusChip view={manuallyEditedView(g.provenance.manuallyEditedFields)!} />
                       )}
-                      <Button
-                        id={`rename-group-${g.id}`}
-                        variant="link"
-                        busy={busy}
-                        onClick={() => setRenamingGroupId(g.id)}
-                        aria-label={`Змінити групу ${g.name}: ${discipline.name}`}
-                      >
-                        Змінити
-                      </Button>
-                      <Button
-                        variant="link"
-                        busy={busy}
-                        onClick={() => setDeleteTarget({ kind: "group", groupId: g.id })}
-                        aria-label={`Видалити групу ${g.name}: ${discipline.name}`}
-                        className="!text-err-fg"
-                      >
-                        Видалити
-                      </Button>
-                      <div className="ml-auto">
+                      <div className="ml-auto flex items-start gap-2">
                         <GroupConfirmButton
                           group={g}
                           disciplineName={discipline.name}
                           revision={revision}
                           onChanged={onChanged}
+                        />
+                        <Menu
+                          // На тригер повертається фокус після закриття форми перейменування.
+                          id={`rename-group-${g.id}`}
+                          label={`Дії з групою ${g.name}: ${discipline.name}`}
+                          busy={busy}
+                          items={groupActions(g.name, discipline.name).map((action) => ({
+                            ...action,
+                            onSelect:
+                              action.id === "rename"
+                                ? () => setRenamingGroupId(g.id)
+                                : () => setDeleteTarget({ kind: "group", groupId: g.id }),
+                          }))}
                         />
                       </div>
                     </div>
@@ -352,14 +379,10 @@ export default function DisciplineDetail({
 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           {!(emptyPanel && notFound) && addToggle("link")}
-          {sessionSemester && (
-            <Button
-              variant="link"
-              icon={editOpen ? "chevron-up" : "pencil"}
-              onClick={() => setEditOpen(!editOpen)}
-              aria-expanded={editOpen}
-            >
-              {editOpen ? "Сховати тип і семестр" : EDIT_TOGGLE_OPEN}
+          {sessionSemester && editOpen && (
+            // Відкривається з меню дисципліни («Змінити тип або семестр»); закрити форму можна тут.
+            <Button variant="link" icon="chevron-up" onClick={() => setEditOpen(false)} aria-expanded>
+              Сховати тип і семестр
             </Button>
           )}
         </div>

@@ -2,11 +2,13 @@ import { Fragment, type ReactNode } from "react";
 import type { FileDTO, LessonDTO } from "../api";
 import { DAY_SHORT_LABELS, LESSON_TYPE_LABELS } from "../lib/labels";
 import { lessonSources, unplacedReasonLabels } from "../lib/mapping";
+import { lessonActions } from "../lib/menuActions";
 import { MANUAL_VIEW, manuallyEditedView } from "../lib/status";
 import { formatWeeks } from "../lib/weeks";
 import Button from "../ui/Button";
 import Chip from "../ui/Chip";
 import Icon from "../ui/Icon";
+import Menu from "../ui/Menu";
 import StatusChip from "../ui/StatusChip";
 
 export interface LessonTableRow {
@@ -116,8 +118,9 @@ export default function LessonTable({
                   <td className="py-2 pr-4 font-mono text-[13px] text-muted">{formatWeeks(lesson.weeks)}</td>
                   <td className="py-2 pr-4 text-[13px] text-muted">{lesson.teacher ?? <Empty />}</td>
                   <td className="whitespace-nowrap py-2 text-right">
-                    <span className="inline-flex items-center gap-3">
-                      {unplaced ? (
+                    <span className="inline-flex items-center gap-2">
+                      {unplaced && (
+                        // Заняття без повних даних потребує виправлення: головна дія видима, решта — в меню.
                         <Button
                           id={row.buttonId}
                           variant="tonal"
@@ -128,26 +131,17 @@ export default function LessonTable({
                         >
                           Виправити
                         </Button>
-                      ) : (
-                        <Button
-                          id={row.buttonId}
-                          variant="link"
-                          busy={busy}
-                          onClick={() => onEdit(row)}
-                          aria-label={`Змінити заняття: ${label}`}
-                        >
-                          Змінити
-                        </Button>
                       )}
-                      <Button
-                        variant="link"
+                      <Menu
+                        // На тригер повертається фокус після закриття форми редагування (`edit-lesson-…`).
+                        id={unplaced ? `${row.buttonId}-menu` : row.buttonId}
+                        label={`Дії із заняттям: ${label}`}
                         busy={busy}
-                        onClick={() => onDelete(lesson)}
-                        aria-label={`Видалити заняття: ${label}`}
-                        className="!text-err-fg"
-                      >
-                        Видалити
-                      </Button>
+                        items={lessonActions(label).map((action) => ({
+                          ...action,
+                          onSelect: action.id === "edit" ? () => onEdit(row) : () => onDelete(lesson),
+                        }))}
+                      />
                     </span>
                   </td>
                 </tr>
