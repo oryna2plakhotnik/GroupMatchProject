@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { DisciplineDTO, GroupDTO, LessonDTO } from "../api";
-import DisciplineCard from "./DisciplineCard";
+import DisciplineDetail from "./DisciplineDetail";
 
 // 8.3: «Змінити» й «Видалити» для груп і занять, «Змінено вручну»; для дисципліни ІНП видалення немає.
 
@@ -41,7 +41,7 @@ const group = (provenance = clean) =>
 function render(g: GroupDTO, lessons: LessonDTO[]) {
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <DisciplineCard
+      <DisciplineDetail
         discipline={discipline}
         groups={[g]}
         lessons={lessons}
@@ -60,16 +60,21 @@ function render(g: GroupDTO, lessons: LessonDTO[]) {
 const lessons = [lesson("p1", "PRACTICE"), lesson("lec", "LECTURE")];
 
 describe("DisciplineCard: виправлення й видалення", () => {
-  it("група має «Змінити» і «Видалити» з доступною назвою", () => {
+  // E5a: дії «Змінити»/«Видалити» перенесено в контекстні меню (за погодженням команди). Вимога та сама: кожна дія має
+  // контекстну доступну назву. Точні назви пунктів перевіряє `lib/menuActions.test.ts`; тут — що меню є біля кожної
+  // групи й заняття (із доступною назвою), а пункти з'являються в розмітці лише відкритого меню.
+  it("дії над групою зібрано в меню з контекстною доступною назвою", () => {
     const html = render(group(), lessons);
-    expect(html).toContain('aria-label="Змінити групу 1: Алгебра"');
-    expect(html).toContain('aria-label="Видалити групу 1: Алгебра"');
+    expect(html).toContain('aria-label="Дії з групою 1: Алгебра"');
+    expect(html).toContain('aria-haspopup="menu"');
+    expect(html).not.toContain('aria-label="Видалити групу 1: Алгебра"');
   });
 
-  it("практичне заняття й спільна лекція мають «Змінити» і «Видалити»", () => {
+  it("практичне заняття й спільна лекція мають власні меню дій з контекстною назвою", () => {
     const html = render(group(), lessons);
-    expect(html.match(/aria-label="Змінити заняття/g)).toHaveLength(2);
-    expect(html.match(/aria-label="Видалити заняття/g)).toHaveLength(2);
+    expect(html.match(/aria-label="Дії із заняттям/g)).toHaveLength(2);
+    expect(html).toContain('aria-label="Дії із заняттям: практичне, Вт 10:00"');
+    expect(html).toContain('aria-label="Дії із заняттям: спільна лекція, Вт 10:00"');
   });
 
   it("дисципліну ІНП видалити не можна: кнопки немає, є пояснення", () => {
@@ -103,7 +108,7 @@ describe("DisciplineCard: практичне, спільне для кілько
     const g2 = { ...group(), id: "g2", name: "2", lessonIds: ["p1"] } as GroupDTO;
     const html = renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
-        <DisciplineCard
+        <DisciplineDetail
           discipline={discipline}
           groups={[g1, g2]}
           lessons={[shared]}

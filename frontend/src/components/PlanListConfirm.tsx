@@ -20,6 +20,10 @@ import ErrorNote from "./ErrorNote";
 interface Props {
   data: InputDTO;
   revision: number;
+  /** Спільна мутація підтвердження, якщо кнопка винесена окремо (нижня панель); інакше компонент створює власну. */
+  controller?: ReturnType<typeof usePlanListConfirm>;
+  /** Без кнопки підтвердження: лише прогалини й підсумок. */
+  hideAction?: boolean;
   /** Оновлення даних сесії; якщо повертає проміс, кнопка чекає на його завершення. */
   onChanged: () => void | Promise<unknown>;
 }
@@ -87,17 +91,9 @@ export function PlanListResult({ result, disciplines, groups }: ResultProps) {
   );
 }
 
-/**
- * Блок прогалин і підтвердження переліку дисциплін (US-06, US-10 частково; епік 2 §6.3–§6.4).
- * Прогалини — лише серверні `issues` і статуси файлів: фронтенд не обчислює «врахована / неврахована».
- * Переліки врахованого показуються з відповіді `POST /input/confirm`, поки `meta.inputRevision` відповіді збігається з поточною ревізією; після зміни даних чи перезавантаження зникають.
- */
-export default function PlanListConfirm({ data, revision, onChanged }: Props) {
-  const grouped = groupIssues(data.issues);
-  const failedFiles = data.files.filter((f) => f.status === "FAILED");
-
-  const busy = useBusy();
-  const confirm = useMutation({
+/** Підтвердження переліку (`POST /input/confirm`): мутація, спільна для кнопки й підсумку, навіть коли вони в різних місцях. */
+export function usePlanListConfirm(revision: number, onChanged: () => void | Promise<unknown>) {
+  return useMutation({
     mutationFn: () => api.confirmPlanList(revision),
     // Мутація лишається в очікуванні, доки дані не оновлено: наступний запит не піде зі старою ревізією.
     onSuccess: async () => {
@@ -105,6 +101,49 @@ export default function PlanListConfirm({ data, revision, onChanged }: Props) {
     },
     onError: onChanged,
   });
+}
+
+/**
+ * Дія підтвердження переліку (нижня панель). Стан «підтверджено» береться з даних сервера, а не з локального стану:
+ * сервер скидає його після змін складу дисциплін. Невизначений семестр дисципліни блокує підтвердження на сервері:
+ * кнопка пояснює, що робити.
+ */
+export function PlanListConfirmButton({
+  controller,
+  planListConfirmed,
+  periodUnconfirmed,
+}: {
+  controller: ReturnType<typeof usePlanListConfirm>;
+  planListConfirmed: boolean;
+  periodUnconfirmed: boolean;
+}) {
+  const busy = useBusy();
+  if (planListConfirmed) {
+    return <StatusChip view={{ tone: "ok", icon: "check-circle", label: "Перелік підтверджено" }} />;
+  }
+  return (
+    <div className="space-y-1.5">
+      <Button icon="check-circle" loading={controller.isPending} busy={busy} onClick={() => controller.mutate()}>
+        {CONFIRM_LABELS.planList}
+      </Button>
+      {periodUnconfirmed && <p className="max-w-[360px] text-small text-muted">{CONFIRM_LABELS.periodHint}</p>}
+      <ErrorNote error={controller.error} />
+    </div>
+  );
+}
+
+/**
+ * Блок прогалин і підтвердження переліку дисциплін (US-06, US-10 частково; епік 2 §6.3–§6.4).
+ * Прогалини — лише серверні `issues` і статуси файлів: фронтенд не обчислює «врахована / неврахована».
+ * Переліки врахованого показуються з відповіді `POST /input/confirm`, поки `meta.inputRevision` відповіді збігається з поточною ревізією; після зміни даних чи перезавантаження зникають.
+ */
+export default function PlanListConfirm({ data, revision, onChanged, controller, hideAction }: Props) {
+  const grouped = groupIssues(data.issues);
+  const failedFiles = data.files.filter((f) => f.status === "FAILED");
+
+  const busy = useBusy();
+  const own = usePlanListConfirm(revision, onChanged);
+  const confirm = controller ?? own;
 
   const disciplineName = (id: string) => disciplineNameOf(data.disciplines, id);
   const issueLine = (issue: InputIssue) => {
@@ -137,15 +176,17 @@ export default function PlanListConfirm({ data, revision, onChanged }: Props) {
         </div>
       )}
 
-      <div className="space-y-2 border-t border-line pt-3">
-        <Button icon="check-circle" loading={confirm.isPending} busy={busy} onClick={() => confirm.mutate()}>
-          {CONFIRM_LABELS.planList}
-        </Button>
-        {grouped.periodUnconfirmed.length > 0 && (
-          <p className="text-small text-muted">{CONFIRM_LABELS.periodHint}</p>
-        )}
-        <ErrorNote error={confirm.error} />
-      </div>
+      {!hideAction && (
+        <div className="space-y-2 border-t border-line pt-3">
+          <Button icon="check-circle" loading={confirm.isPending} busy={busy} onClick={() => confirm.mutate()}>
+            {CONFIRM_LABELS.planList}
+          </Button>
+          {grouped.periodUnconfirmed.length > 0 && (
+            <p className="text-small text-muted">{CONFIRM_LABELS.periodHint}</p>
+          )}
+          <ErrorNote error={confirm.error} />
+        </div>
+      )}
 
       <PlanListResult result={result} disciplines={data.disciplines} groups={data.groups} />
     </div>

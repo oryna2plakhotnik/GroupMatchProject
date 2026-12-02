@@ -55,6 +55,7 @@ export default function DeleteDialog({ target, groups, lessons, revision, onChan
       open={target !== null}
       title={title}
       confirmLabel="Видалити"
+      alert
       confirmBusy={busy}
       onCancel={close}
       onConfirm={() => {
