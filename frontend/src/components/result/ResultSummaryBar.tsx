@@ -35,9 +35,10 @@ function outcomeView(analysis: AnalysisDTO): OutcomeView {
 /**
  * Шапка результату у два рядки. Перший: заголовок, мітка висновку («Сумісний вибір знайдено» / «Сумісного рішення немає»)
  * і мітка покриття («Часткове покриття (4 з 6)»). Другий: «Накладки:» і окремі мітки перетинів за неминучістю —
- * «Неминучі», «Можна уникнути», «Не встановлено» (`isInevitable` = true / false / null) і «Накладка в групі». Пари блоку
- * `forcedConflicts` («неминучий за будь-якої групи») у переліку мають мітку «За будь-якої групи» і в «Не встановлено»
- * не рахуються; окремої мітки для них у шапці немає.
+ * «Неминучі», «Можна уникнути», «Не встановлено» (`isInevitable` = true / false / null) і «Накладка в групі». Кожна дисципліна блоку
+ * `forcedConflicts` («неминучий за будь-якої групи») дає щонайменше одну неминучу накладку, а блоки різних дисциплін
+ * не мають спільних пар, тож «Неминучі» = неминучі пари + дисципліни блоку, зі словом «щонайменше». Пари блоку в
+ * переліку мають мітку «Неминучий за будь-якої групи» і в «Не встановлено» не рахуються.
  * Замінює перелік попереджень; лише подання даних результату. Перетини «альтернативні групи однієї дисципліни» не є
  * конфліктом і не рахуються. Лічильники — пари загального огляду, а не накладки особистого плану студента.
  */
@@ -52,12 +53,21 @@ export default function ResultSummaryBar({ analysis, actions }: Props) {
   const inevitable = cross.filter((o) => o.isInevitable === true).length;
   const avoidable = cross.filter((o) => o.isInevitable === false).length;
   const internal = details.calendarOverlaps.filter((o) => o.kind === "INTERNAL_GROUP").length;
-  // Пари блоку `forcedConflicts` у переліку мають мітку «За будь-якої групи», а не «Не встановлено»: щоб шапка й
-  // перелік збігалися, «Не встановлено» їх не рахує; окремої мітки для них у шапці немає.
+  // Пари блоку `forcedConflicts` у переліку мають мітку «Неминучий за будь-якої групи», а не «Не встановлено»:
+  // щоб шапка й перелік збігалися, «Не встановлено» їх не рахує. Сама пара не `true`, але в кожній дисципліні блоку
+  // хоча б одна накладка неминуча (кожна група має накладку із заняттям, обов'язковим за будь-якого вибору), а пари
+  // різних блоків різні: нижня межа неминучих накладок — неминучі пари + дисципліни блоку.
   const forcedKeys = forcedPairKeys(details.forcedConflicts);
-  const forced = cross.filter((o) => o.isInevitable === null && isForcedPair(forcedKeys, o.lessonIds)).length;
-  const unknown = cross.filter((o) => o.isInevitable === null).length - forced;
-  const any = inevitable + avoidable + unknown + forced + internal > 0;
+  const forcedPairs = cross.filter((o) => o.isInevitable === null && isForcedPair(forcedKeys, o.lessonIds)).length;
+  const forcedDisciplines = details.forcedConflicts.length;
+  const unknown = cross.filter((o) => o.isInevitable === null).length - forcedPairs;
+  const inevitableTotal = inevitable + forcedDisciplines;
+  // За PARTIAL `isInevitable = true` не ставиться, а блок доведено лише для перевіреної частини: це видно в мітці.
+  const inevitableLabel =
+    forcedDisciplines === 0
+      ? `Неминучі: ${inevitableTotal}`
+      : `${partial ? "Неминучі в перевіреній частині" : "Неминучі"}: щонайменше ${inevitableTotal}`;
+  const any = inevitableTotal + avoidable + unknown + forcedPairs + internal > 0;
 
   const outcome = outcomeView(analysis);
 
@@ -80,10 +90,12 @@ export default function ResultSummaryBar({ analysis, actions }: Props) {
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="text-small text-muted">Накладки:</span>
-          {inevitable > 0 && (
-            <Chip tone="err" icon="alert">
-              Неминучі: {inevitable}
-            </Chip>
+          {inevitableTotal > 0 && (
+            <span title={forcedDisciplines > 0 ? "Неминучі пари плюс по одній накладці на кожну дисципліну з міткою «Неминучий за будь-якої групи»" : undefined}>
+              <Chip tone="err" icon="alert">
+                {inevitableLabel}
+              </Chip>
+            </span>
           )}
           {avoidable > 0 && (
             <Chip tone="info" icon="sliders">
