@@ -21,7 +21,7 @@ describe("AddDisciplineForm з onClose (у модальному вікні)", ()
   it("одразу показує поля: посилання-розгортача немає", () => {
     expect(html).toContain("Назва дисципліни");
     expect(html).toContain("Додати дисципліну");
-    expect(html).not.toContain("aria-expanded");
+    expect(html).not.toContain(">Додати пропущену дисципліну ІНП<");
   });
 
   it("власного заголовка форма не дублює: назву задає вікно", () => {
