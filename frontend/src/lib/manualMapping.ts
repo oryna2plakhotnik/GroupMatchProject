@@ -52,7 +52,7 @@ export function canConfirmSelection(selectedIds: readonly string[], options: rea
   });
 }
 
-/** Скелет (етап S): без поведінки. */
-export function manualMappingDirty(_open: boolean, _selectedIds: readonly string[]): boolean {
-  return false;
+/** Чернетка вибору існує, лише поки список відкрито: прихований вибір не повинен викликати діалог про зміни. */
+export function manualMappingDirty(open: boolean, selectedIds: readonly string[]): boolean {
+  return open && selectedIds.length > 0;
 }

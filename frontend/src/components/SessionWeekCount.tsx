@@ -14,13 +14,15 @@ interface Props {
   revision: number;
   /** Оновлення даних сесії; мутація лишається в очікуванні, доки дані не оновлено (наступний запит не зі старою ревізією). */
   onChanged: () => void | Promise<unknown>;
+  /** Значення збережено: вікно, у якому показано форму (якщо воно є), закривається. */
+  onDone?: () => void;
 }
 
 /**
  * Кількість навчальних тижнів сесії (2.5, `PATCH /session`). Семестр не змінюється. Межі 1–30 і наслідки
  * (`effectiveWeekCount` не нижче тижнів наявних занять) визначає backend; клієнт лише підказує.
  */
-export default function SessionWeekCount({ period, revision, onChanged }: Props) {
+export default function SessionWeekCount({ period, revision, onChanged, onDone }: Props) {
   const uid = useId();
   const queryClient = useQueryClient();
   const [text, setText] = useState(String(period.weekCount));
@@ -34,6 +36,7 @@ export default function SessionWeekCount({ period, revision, onChanged }: Props)
       // Backend скинув результат аналізу: кеш не показує застарілих категорій.
       void queryClient.invalidateQueries({ queryKey: ["analysis"] });
       await onChanged();
+      onDone?.();
     },
     onError: onChanged,
   });

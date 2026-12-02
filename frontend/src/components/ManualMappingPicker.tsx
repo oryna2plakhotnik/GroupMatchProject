@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type DisciplineDTO, type ScheduleCourseDTO } from "../api";
-import { canConfirmSelection, courseOptions, type MappingLike } from "../lib/manualMapping";
+import { canConfirmSelection, courseOptions, manualMappingDirty, type MappingLike } from "../lib/manualMapping";
 import { mappingErrorMessage } from "../lib/mapping";
 import { useBusy } from "../lib/useBusy";
 import Alert from "../ui/Alert";
@@ -41,7 +41,7 @@ export default function ManualMappingPicker({
   const [selected, setSelected] = useState<string[]>([]);
   const busy = useBusy();
   const options = courseOptions(courses, mappings, discipline.id, disciplineNames);
-  useDirtyForm({ dirty: selected.length > 0, label: "Вибір відповідника" });
+  useDirtyForm({ dirty: manualMappingDirty(open, selected), label: "Вибір відповідника" });
 
   const confirm = useMutation({
     mutationFn: () => api.confirmMapping(discipline.id, selected, revision),

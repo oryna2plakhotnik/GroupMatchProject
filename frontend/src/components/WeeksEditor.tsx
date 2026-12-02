@@ -35,7 +35,13 @@ export function WeeksEditorContent({ period, revision, onChanged }: ContentProps
         subtitle="Семестр змінити не можна"
         onClose={() => setOpen(false)}
       >
-        <SessionWeekCount key={period.weekCount} period={period} revision={revision} onChanged={onChanged} />
+        <SessionWeekCount
+          key={period.weekCount}
+          period={period}
+          revision={revision}
+          onChanged={onChanged}
+          onDone={() => setOpen(false)}
+        />
       </GuardedModal>
     </>
   );

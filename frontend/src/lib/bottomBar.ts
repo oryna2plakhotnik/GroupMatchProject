@@ -36,7 +36,8 @@ export function bottomBarView({ planListConfirmed, readiness, complete, total, f
   if (!planListConfirmed) hint = "Підтвердьте перелік дисциплін, щоб запустити аналіз.";
   else if (!full) hint = "Дані неповні: аналіз буде частковим і стосуватиметься лише перевіреної частини.";
   return {
-    runLabel: full ? "Запустити аналіз" : "Запустити частковий аналіз",
+    // Часткового аналізу без дисциплін немає: для EMPTY підпис звичайний (кнопка й так неактивна).
+    runLabel: full || readiness === "EMPTY" ? "Запустити аналіз" : "Запустити частковий аналіз",
     completeness: total === 0 ? "Дисциплін ще немає" : `Повні: ${complete} з ${total}`,
     filesLabel: filesNotProcessedLabel(failedFiles),
     hint,
