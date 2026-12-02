@@ -51,11 +51,11 @@ const minutesLabel = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0
  */
 export default function AllLessonsCalendar({ source, context, focusedGroupIds, onLessonClick, onWeekChange, week: weekProp, showUnplaced = true }: Props) {
   const [ownWeek, setWeek] = useState(1);
+  const week = weekProp ?? ownWeek;
   const weekCount = Math.max(1, context.effectiveWeekCount);
-  // Тиждень веде батько (`week`) або сам календар; кількість тижнів може зменшитися зі зміною джерела, тому показаний
-  // тиждень завжди стискається до меж семестру. Власний стан не перезаписується під час рендеру, і про стиснений тиждень
-  // батька повідомляє `onWeekChange` (ефект нижче).
-  const w = clampWeek(weekProp ?? ownWeek, weekCount);
+  // Кількість тижнів може зменшитися зі зміною джерела: стан тижня теж стискається, а не лише вивід.
+  const w = clampWeek(week, weekCount);
+  if (w !== week) setWeek(w);
   useEffect(() => {
     onWeekChange?.(w);
   }, [w, onWeekChange]);

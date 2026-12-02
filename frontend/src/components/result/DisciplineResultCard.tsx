@@ -10,7 +10,7 @@ interface Props {
   analysis: DisciplineAnalysis;
   groups: GroupAnalysis[];
   catalog: Catalog;
-  /** Перетини з результату: з них кожне заняття отримує стан «без перетину» або «перетин». */
+  /** Перетини з результату: з них кожне заняття отримує стан «вільно» або «перетин». */
   overlaps: CalendarOverlapDTO[];
   overviewComplete: boolean;
   /** Підсвічена за кліком по занятті календаря. */
@@ -32,11 +32,7 @@ function RowTitle({ title }: { title: string }) {
       type="button"
       title={title}
       aria-expanded={open}
-      onClick={(event) => {
-        // Розгортання назви не вмикає підсвічення картки.
-        event.stopPropagation();
-        setOpen((v) => !v);
-      }}
+      onClick={() => setOpen((v) => !v)}
       className={`max-w-[6rem] cursor-default text-center ${open ? "break-words" : "overflow-hidden text-ellipsis whitespace-nowrap"}`}
     >
       {title}
@@ -44,29 +40,29 @@ function RowTitle({ title }: { title: string }) {
   );
 }
 
-/** Картка дисципліни (§6.5) у скороченому вигляді: назва й мітка категорії, «тип · кількість груп» і по рядку на кожне заняття («без перетину» / «перетин»). */
+/** Картка дисципліни (§6.5) у скороченому вигляді: назва й мітка категорії, «тип · кількість груп» і по рядку на кожне заняття («вільно» / «перетин»). */
 export default function DisciplineResultCard({ analysis, groups, catalog, overlaps, overviewComplete, highlighted = false, onToggleHighlight }: Props) {
   const view = buildDisciplineCardView({ analysis, groups, catalog, overlaps, overviewComplete });
   return (
-    // Не `Card`: уся картка — ціль підсвічення для миші, а з клавіатури підсвічення вмикає кнопка з назвою дисципліни
-    // (її клік спливає до `onClick` картки). Сама картка не `role="button"`: вона містить інші кнопки (`RowTitle`).
+    // Не `Card`: це клікабельна ціль підсвічення (role="button"), яку можна активувати з клавіатури.
     <article
       id={`discipline-${analysis.disciplineId}`}
+      role="button"
+      tabIndex={0}
+      aria-pressed={highlighted}
       {...{ [FOCUS_TARGET_ATTR]: "" }}
       onClick={onToggleHighlight}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onToggleHighlight?.();
+        }
+      }}
       className={`cursor-pointer space-y-3 rounded-card border border-line bg-card p-5 lg:scroll-mt-44 ${highlighted ? "ring-2 ring-accent" : ""}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-h3">
-            <button
-              type="button"
-              aria-pressed={highlighted}
-              className="cursor-pointer text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              {disciplineName(catalog, analysis.disciplineId)}
-            </button>
-          </h3>
+          <h3 className="text-h3">{disciplineName(catalog, analysis.disciplineId)}</h3>
           {view.subtitle && <p className="text-small text-muted">{view.subtitle}</p>}
         </div>
         {view.chip && (

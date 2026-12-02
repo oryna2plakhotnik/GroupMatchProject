@@ -35,11 +35,6 @@ describe("clearsFocus: клік деінде скидає підсвічення
     expect(clearsFocus(target(true))).toBe(false);
   });
 
-  it("рев'ю PR #201 №10: клік по кнопці чи посиланню (збереження звіту, перемикач тижня) підсвічення не скидає", () => {
-    const control = { closest: (selector: string) => (selector === "button, a" ? {} : null) };
-    expect(clearsFocus(control)).toBe(false);
-  });
-
   it("порожня ціль (не елемент) теж скидає", () => {
     expect(clearsFocus(null)).toBe(true);
     expect(clearsFocus({})).toBe(true);

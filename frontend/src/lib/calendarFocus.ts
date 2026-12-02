@@ -27,10 +27,7 @@ export function toggleDisciplineFocus(current: Focus | null, disciplineId: strin
 /** Позначка на цілях підсвічення (заняття календаря, картка дисципліни): клік по них сам керує підсвіченням. */
 export const FOCUS_TARGET_ATTR = "data-focus-target";
 
-/**
- * Чи скидає клік по цій цілі підсвічення: так, якщо це не ціль підсвічення, не кнопка й не посилання. Клік по кнопці
- * (збереження звіту, перемикач тижня) підсвічення не скидає (рев'ю PR #201 №10).
- */
+/** Чи скидає клік по цій цілі підсвічення: так, якщо це не ціль підсвічення. */
 export function clearsFocus(target: { closest?: (selector: string) => unknown } | null): boolean {
-  return !target?.closest?.(`[${FOCUS_TARGET_ATTR}]`) && !target?.closest?.("button, a");
+  return !target?.closest?.(`[${FOCUS_TARGET_ATTR}]`);
 }

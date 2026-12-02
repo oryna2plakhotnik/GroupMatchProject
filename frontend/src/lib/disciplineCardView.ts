@@ -31,7 +31,7 @@ export interface CardRow {
   /** День і початок окремо — щоб вирівняти їх по колонках; `null`, коли час невідомий (тоді показується `time`). */
   day: string | null;
   start: string | null;
-  /** Короткий стан справа: «без перетину», «перетин» або «не перевірено». */
+  /** Короткий стан справа: «вільно», «перетин» або «не перевірено». */
   status: string;
   tone: RowTone;
   /** Дисципліни, з якими перетинається заняття; виводяться окремим рядком під заняттям. */
@@ -108,8 +108,8 @@ export function buildDisciplineCardView({ analysis, groups, catalog, overlaps, o
     return { conflict, names: [...byDiscipline].map(([name, what]) => `${name} (${[...what].join(", ")})`) };
   };
 
-  /** «Без перетину» — лише коли огляд перетинів повний і перетину немає; інакше відсутність перетину не доведена. Не «вільно»: даних про вільні місця немає. */
-  const lessonRow = (key: string, block: string, title: string, l: LessonDTO, checked: boolean, noOverlapLabel = "без перетину", noOverlapTone: RowTone = "ok"): CardRow => {
+  /** «Вільно» — лише коли огляд перетинів повний і перетину немає; інакше відсутність перетину не доведена. */
+  const lessonRow = (key: string, block: string, title: string, l: LessonDTO, checked: boolean, noOverlapLabel = "вільно", noOverlapTone: RowTone = "ok"): CardRow => {
     const { conflict, names } = overlapOf(l.id);
     const placed = l.day !== null && l.startTime !== null;
     let status = noOverlapLabel;
@@ -127,13 +127,13 @@ export function buildDisciplineCardView({ analysis, groups, catalog, overlaps, o
   const disciplineLessons = catalog.lessons.filter((l) => l.disciplineId === analysis.disciplineId);
   const rows: CardRow[] = disciplineLessons
     .filter((l) => l.type === "LECTURE")
-    // Лекцію студент не обирає: без кольору «ok», лише наявність перетину.
+    // Лекцію студент не обирає, тому «вільно» (вибір групи) їй не підходить: лише наявність перетину.
     .map((l) => lessonRow(l.id, "lectures", "Лекція", l, true, "без перетину", "plain"));
 
   for (const g of groups) {
     const group = catalog.groups.find((x) => x.id === g.groupId);
     const title = groupTitle(group?.name ?? "невідома група");
-    // Неповна (неперевірена) група не отримує «без перетину»: дані про її заняття можуть бути неповні.
+    // Неповна (неперевірена) група не отримує «вільно»: дані про її заняття можуть бути неповні.
     const checked = g.compatibility !== "UNCHECKED";
     const own = disciplineLessons.filter((l) => l.type !== "LECTURE" && l.groupIds.includes(g.groupId));
     if (own.length === 0) {
