@@ -14,7 +14,10 @@ export function disciplineProgress(disciplines: readonly { dataComplete: boolean
   return { complete: disciplines.filter((d) => d.dataComplete).length, total: disciplines.length };
 }
 
-// Скелет (етап S): без поведінки. Реалізація — у наступному коміті.
-export function lessonsCountLabel(_n: number): string {
-  return "";
+/** «5 занять», «1 заняття», «22 заняття»: число з правильною формою слова (1, 2–4 — «заняття», решта — «занять»). */
+export function lessonsCountLabel(n: number): string {
+  const last = n % 10;
+  const lastTwo = n % 100;
+  const few = last >= 1 && last <= 4 && !(lastTwo >= 11 && lastTwo <= 14);
+  return `${n} ${few ? "заняття" : "занять"}`;
 }
