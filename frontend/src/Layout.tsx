@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api, sessionStore } from "./api";
 import { DirtyFormsProvider, useRequestLeave } from "./components/DirtyFormsProvider";
+import { HeaderSlotContext } from "./components/HeaderSlot";
 import { SEMESTER_SHORT_LABELS } from "./lib/labels";
 import Button from "./ui/Button";
 import ConfirmDialog from "./ui/ConfirmDialog";
@@ -17,6 +18,7 @@ function LayoutShell() {
   const requestLeave = useRequestLeave();
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const storedId = sessionStore.get();
   const onStart = location.pathname === "/";
   const showNewSession = !onStart && Boolean(storedId);
@@ -55,6 +57,8 @@ function LayoutShell() {
                 <span className="hidden md:inline">
                   {SEMESTER_SHORT_LABELS[period.semester]} · {period.weekCount} тижнів
                 </span>
+                {/* Локальний slot: сторінка (зараз лише /check) виносить сюди редагування кількості тижнів. */}
+                <span ref={setSlot} className="inline-flex" />
               </span>
             ) : (
               onStart && (
@@ -82,7 +86,9 @@ function LayoutShell() {
       </header>
 
       <main className={`${CONTAINER} flex flex-1 flex-col py-6 md:py-8`}>
-        <Outlet />
+        <HeaderSlotContext.Provider value={slot}>
+          <Outlet />
+        </HeaderSlotContext.Provider>
       </main>
 
       <footer className="border-t border-line bg-footer py-5 text-small text-footer-fg">

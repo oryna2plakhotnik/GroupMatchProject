@@ -10,7 +10,8 @@ import UnprocessedFilesDialog from "../components/check/UnprocessedFilesDialog";
 import PlanListConfirm, { PlanListConfirmButton, usePlanListConfirm } from "../components/PlanListConfirm";
 import AnalysisWaiting from "../components/result/AnalysisWaiting";
 import RunAnalysisPanel from "../components/RunAnalysisPanel";
-import SessionWeekCount from "../components/SessionWeekCount";
+import { useHeaderSlot } from "../components/HeaderSlot";
+import WeeksEditor from "../components/WeeksEditor";
 import { needsAttention } from "../lib/attention";
 import { bottomBarView } from "../lib/bottomBar";
 import { checkView } from "../lib/checkView";
@@ -40,6 +41,7 @@ export default function CheckPage() {
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<unknown>(null);
   const [filesOpen, setFilesOpen] = useState(false);
+  const headerSlot = useHeaderSlot();
 
   const data = input.data?.data;
   const revision = input.data?.meta.inputRevision ?? 0;
@@ -147,7 +149,8 @@ export default function CheckPage() {
           </ul>
         </Alert>
       )}
-      <SessionWeekCount key={data.period.weekCount} period={data.period} revision={revision} onChanged={refresh} />
+      {/* Кількість тижнів змінюється олівцем у шапці (лише вона: семестр контракт не дозволяє). */}
+      <WeeksEditor slot={headerSlot} period={data.period} revision={revision} onChanged={refresh} />
       {data.period.effectiveWeekCount > data.period.weekCount && (
         <Alert tone="warn">
           Заняття сягають {data.period.effectiveWeekCount}-го тижня, а навчальних тижнів у семестрі —{" "}
