@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { LessonDTO } from "../api";
 import { lesson } from "../dev/fixtures/analysis/builders";
 import { compatibleCatalog, partialCatalog } from "../dev/fixtures/analysis";
-import { groupByDay, layoutDay, lessonsForWeek, timeAxis, toMinutes, visibleDays } from "./calendarLayout";
+import { emptySlots, groupByDay, layoutDay, lessonsForWeek, timeAxis, toMinutes, visibleDays } from "./calendarLayout";
 
 const ev = (id: string, startTime: string, endTime: string) => ({ id, startTime, endTime });
 
@@ -147,5 +147,20 @@ describe("timeAxis", () => {
 
   it("без занять — null", () => {
     expect(timeAxis([])).toBeNull();
+  });
+});
+
+describe("emptySlots", () => {
+  it("клітинки рядка вирівнюються за найповнішою: де менше занять, там порожні місця для пунктирної рамки", () => {
+    expect(emptySlots([0, 1, 2, 0, 1])).toEqual([2, 1, 0, 2, 1]);
+  });
+
+  it("рядок з однаковою кількістю занять порожніх місць не має", () => {
+    expect(emptySlots([1, 1, 1])).toEqual([0, 0, 0]);
+  });
+
+  it("порожній рядок не дає від'ємних значень", () => {
+    expect(emptySlots([])).toEqual([]);
+    expect(emptySlots([0, 0])).toEqual([0, 0]);
   });
 });

@@ -4,7 +4,9 @@ import { toCalendarSource } from "./analysisView";
 import { layoutClusters } from "./calendarLayout";
 import {
   eventAriaLabel,
+  eventSubtitle,
   groupsLabel,
+  lessonsCountLabel,
   lessonTone,
   lessonsOfGroup,
   overlapsForLesson,
@@ -28,6 +30,19 @@ describe("layoutClusters", () => {
   });
 });
 
+describe("lessonsCountLabel", () => {
+  it("відмінює «заняття»: 1 заняття, 2–4 заняття, 5+ і 11–14 занять", () => {
+    expect(lessonsCountLabel(1)).toBe("1 заняття");
+    expect(lessonsCountLabel(2)).toBe("2 заняття");
+    expect(lessonsCountLabel(4)).toBe("4 заняття");
+    expect(lessonsCountLabel(5)).toBe("5 занять");
+    expect(lessonsCountLabel(11)).toBe("11 занять");
+    expect(lessonsCountLabel(13)).toBe("13 занять");
+    expect(lessonsCountLabel(21)).toBe("21 заняття");
+    expect(lessonsCountLabel(0)).toBe("0 занять");
+  });
+});
+
 describe("calendarView", () => {
   const input = inputFor(compatibleCatalog);
   const source = toCalendarSource(input, compatible, INPUT_REVISION);
@@ -36,6 +51,15 @@ describe("calendarView", () => {
   it("спільна лекція — один рядок з усіма групами", () => {
     const lecture = compatibleCatalog.lessons.find((l) => l.id === "l-Г-лекція");
     expect(lecture && groupsLabel(ctx, lecture)).toBe("спільна лекція: групи Г1, Г2");
+  });
+
+  it("підпис події: лекція (спільна чи одногрупна) — просто «лекція», практичне — «Гр. …»", () => {
+    const shared = compatibleCatalog.lessons.find((l) => l.id === "l-Г-лекція")!;
+    expect(eventSubtitle(ctx, shared)).toBe("лекція");
+    expect(eventSubtitle(ctx, { ...shared, groupIds: [shared.groupIds[0]] })).toBe("лекція");
+    const practice = compatibleCatalog.lessons.find((l) => l.id === "l-А1")!;
+    expect(eventSubtitle(ctx, practice)).toBe(groupsLabel(ctx, practice));
+    expect(eventSubtitle(ctx, practice)).toMatch(/^Гр\. /);
   });
 
   it("aria-label містить дисципліну, групу й час", () => {

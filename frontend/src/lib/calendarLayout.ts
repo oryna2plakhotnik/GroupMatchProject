@@ -135,3 +135,12 @@ export function timeAxis(lessons: readonly LessonDTO[]): { startMinutes: number;
   }
   return Number.isFinite(start) ? { startMinutes: start, endMinutes: end } : null;
 }
+
+/**
+ * Порожні місця в клітинках одного рядка сітки: клітинки вирівнюються за найповнішою, щоб заняття повністю покривали
+ * свою клітинку, а пунктирна рамка лишалась лише там, де заняття немає.
+ */
+export function emptySlots(counts: readonly number[]): number[] {
+  const max = Math.max(0, ...counts);
+  return counts.map((count) => max - count);
+}

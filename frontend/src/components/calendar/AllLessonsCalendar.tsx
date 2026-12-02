@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { CalendarSource } from "../../lib/analysisView";
-import { clampWeek, layoutClusters, lessonsForWeek, timeAxis, toMinutes, visibleDays } from "../../lib/calendarLayout";
+import { clampWeek, emptySlots, layoutClusters, lessonsForWeek, timeAxis, toMinutes, visibleDays } from "../../lib/calendarLayout";
 import type { PlacedEvent, PlacedLesson } from "../../lib/calendarLayout";
 import {
   disciplineName,
-  feasibleLabel,
   eventAriaLabel,
+  eventSubtitle,
+  lessonsCountLabel,
   groupName,
-  groupsLabel,
   lessonTone,
   type CalendarContext,
 } from "../../lib/calendarView";
@@ -35,7 +35,7 @@ interface Props {
 const minutesLabel = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
 /**
- * Єдиний календар «Усі заняття» (ADR-0007). Лише відображає `CalendarSource`; перемикання тижня, картка й фокус групи —
+ * Єдиний календар занять (ADR-0007; у UI підписаний «Календар занять»). Лише відображає `CalendarSource`; перемикання тижня, картка й фокус групи —
  * локальний стан без запитів і мутацій. Одночасні події однієї комірки йдуть рядками одна під одною (дизайн 5.0).
  */
 export default function AllLessonsCalendar({ source, context, focusedGroupId, onFocusGroup, onOpenAlternatives, onWeekChange, showUnplaced = true }: Props) {
@@ -63,9 +63,8 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
   const renderEvent = (lesson: PlacedLesson) => (
     <LessonEvent
       key={lesson.id}
-      lesson={lesson}
       title={disciplineName(context, lesson.disciplineId)}
-      subtitle={groupsLabel(context, lesson)}
+      subtitle={eventSubtitle(context, lesson)}
       ariaLabel={eventAriaLabel(source, context, lesson, w)}
       tone={lessonTone(source, context, lesson, w)}
       focused={focusedGroupId !== null && lesson.groupIds.includes(focusedGroupId)}
@@ -77,9 +76,14 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
   return (
     <section aria-labelledby="calendar-title" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="calendar-title" className="text-[20px] font-semibold leading-7">
-          Усі заняття
-        </h2>
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h2 id="calendar-title" className="text-[20px] font-semibold leading-7">
+            Календар занять
+          </h2>
+          <span className="text-small text-muted">
+            {w} тиждень · {lessonsCountLabel(view.inWeek.length)}
+          </span>
+        </div>
         <WeekSwitcher
           week={w}
           weekCount={weekCount}
@@ -89,7 +93,7 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
 
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted">
         <li className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded-[3px] border border-ok-bd bg-ok-bg" /> {feasibleLabel(context.labelCtx?.coverage ?? null)}
+          <span className="inline-block h-3 w-3 rounded-[3px] border border-ok-bd bg-ok-bg" /> Без перетину
         </li>
         <li className="inline-flex items-center gap-1.5">
           <span className="inline-block h-3 w-3 rounded-[3px] border border-dashed border-line-strong" /> Не перевірено
@@ -113,19 +117,15 @@ export default function AllLessonsCalendar({ source, context, focusedGroupId, on
         </div>
       )}
 
-      {view.axis ? (
-        <p className="text-small text-muted">
-          Тиждень {w}: {view.inWeek.length} занять, {minutesLabel(view.axis.startMinutes)}–{minutesLabel(view.axis.endMinutes)}.
-        </p>
-      ) : (
+      {!view.axis && (
         <p className="text-small text-muted">У цьому тижні немає занять із підтвердженими днем, часом і тижнями.</p>
       )}
 
       {/* Широкі екрани: сітка днів × початків занять. Контейнер прокручується сам, сторінка — ні. */}
       <div className="hidden overflow-x-auto md:block">
         <div
-          className="grid min-w-[600px] gap-1.5 text-[12px]"
-          style={{ gridTemplateColumns: `56px repeat(${view.days.length}, minmax(96px, 1fr))` }}
+          className="grid min-w-[600px] gap-1 text-[12px]"
+          style={{ gridTemplateColumns: `40px repeat(${view.days.length}, minmax(96px, 1fr))` }}
         >
           <div />
           {view.days.map((d) => (
@@ -190,17 +190,29 @@ interface RowProps {
 }
 
 function RowCells({ start, view, renderEvent }: RowProps) {
+  const cells = view.byDay.map(({ day, clusters }) => ({
+    day,
+    here: clusters
+      .filter((c) => toMinutes(c[0].event.startTime) === start)
+      .flat()
+      .sort((a, b) => a.lane - b.lane),
+  }));
+  // Рамка пунктиром — одна на всю клітинку; картки лягають поверх її верхньої частини (від'ємні відступи на 1 px рамки),
+  // тож вона «ховається» за заняттями й видна лише навколо порожнього місця. Без порожнього місця рамка прозора.
+  const empties = emptySlots(cells.map((c) => c.here.length));
   return (
     <>
       <div className="pt-2 font-mono text-[12px] leading-4 text-muted">{minutesLabel(start)}</div>
-      {view.byDay.map(({ day, clusters }) => {
-        const here = clusters.filter((c) => toMinutes(c[0].event.startTime) === start).flat();
-        return (
-          <div key={day} className="flex min-h-[62px] flex-col gap-1 rounded-ctl border border-dashed border-line p-1">
-            {here.sort((a, b) => a.lane - b.lane).map((p) => renderEvent(p.event))}
-          </div>
-        );
-      })}
+      {cells.map(({ day, here }, i) => (
+        <div
+          key={day}
+          className={`flex min-h-[58px] flex-col gap-1 rounded-md border [&>button]:-mx-px [&>button:first-child]:-mt-px ${
+            empties[i] > 0 ? "border-dashed border-line" : "border-transparent"
+          }`}
+        >
+          {here.map((p) => renderEvent(p.event))}
+        </div>
+      ))}
     </>
   );
 }

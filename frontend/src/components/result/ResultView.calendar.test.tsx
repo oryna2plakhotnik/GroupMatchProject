@@ -53,15 +53,12 @@ describe("ResultView: слот календаря", () => {
     expect(html).not.toContain("lg:grid-cols-");
   });
 
-  it("календар закріплений на широкому екрані (sticky), щоб лишатися видимим під час прокрутки дисциплін", () => {
-    const html = view(noSolution, MARK);
-    const card = html.slice(0, html.indexOf("КАЛЕНДАР"));
-    expect(card.slice(card.lastIndexOf("<section"))).toContain("lg:sticky");
-  });
-
-  it("без результату (правої колонки немає) календар не закріплюється й не обмежується за висотою", () => {
-    const html = view(timedOut, MARK);
-    expect(html).not.toContain("lg:sticky");
-    expect(html).not.toContain("lg:max-h-");
+  it("календар не закріплений і не має внутрішньої прокрутки: деталі заняття з'являються під ним на сторінці", () => {
+    for (const analysis of [noSolution, timedOut]) {
+      const html = view(analysis, MARK);
+      expect(html).not.toContain("lg:sticky");
+      expect(html).not.toContain("lg:max-h-");
+      expect(html).not.toContain("lg:overflow-y-auto");
+    }
   });
 });

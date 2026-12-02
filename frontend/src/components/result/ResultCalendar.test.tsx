@@ -24,9 +24,10 @@ const view = (input: InputDTO, analysis: AnalysisDTO, revision = INPUT_REVISION)
 const text = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 
 describe("ResultCalendar: чинний COMPLETED", () => {
-  it("показує календар «Усі заняття» з перемикачем тижня й текстом, що це не особистий план", () => {
+  it("показує календар «Календар занять» з перемикачем тижня й текстом, що це не особистий план", () => {
     const t = text(view(inputFor(compatibleCatalog), compatible));
-    expect(t).toContain("Усі заняття");
+    expect(t).toContain("Календар занять");
+    expect(t).not.toContain("Усі заняття");
     expect(t).toContain("Тиждень 1 з 14");
     expect(t).toContain("не є особистим планом");
   });
@@ -34,8 +35,40 @@ describe("ResultCalendar: чинний COMPLETED", () => {
   it("усі групи каталогу видимі, позначки допустимості й перетинів — з результату", () => {
     const html = view(inputFor(compatibleCatalog), compatible);
     for (const d of compatibleCatalog.disciplines) expect(html).toContain(d.name);
-    expect(html).toContain("допустима група");
+    expect(html).toContain("без перетину");
+    expect(html).not.toContain("допустима група");
     expect(html).toContain("є перетин варіантів");
+  });
+
+  it("«N тиждень · M занять» — біля заголовка; окремого рядка «Тиждень N: … занять, год–год» немає", () => {
+    const t = text(view(inputFor(compatibleCatalog), compatible));
+    expect(t).toMatch(/Календар занять 1 тиждень · \d+ (заняття|занять) ‹ Тиждень/);
+    expect(t).not.toMatch(/Тиждень \d+: \d+ занять/);
+  });
+
+  it("легенда: «Без перетину» замість «Допустима група»", () => {
+    const t = text(view(inputFor(compatibleCatalog), compatible));
+    expect(t).toContain("Без перетину");
+    expect(t).not.toContain("Допустима група");
+  });
+
+  it("на картці події немає часу (він у лівій осі), а повний час лишається в aria-label", () => {
+    const html = view(inputFor(compatibleCatalog), compatible);
+    const cards = [...html.matchAll(/<button[^>]*aria-label="[^"]*"[^>]*>(.*?)<\/button>/g)].map((m) => m[1].replace(/<[^>]*>/g, ""));
+    expect(cards.length).toBeGreaterThan(0);
+    for (const card of cards) expect(card).not.toMatch(/\d{2}:\d{2}/);
+    expect(html).toMatch(/aria-label="[^"]*\d{2}:\d{2}–\d{2}:\d{2}/);
+  });
+
+  it("лекція підписана просто «лекція», без «спільна лекція: групи …»", () => {
+    const t = text(view(inputFor(compatibleCatalog), compatible));
+    expect(t).toContain("лекція");
+    expect(t).not.toMatch(/спільна лекція: групи|лекція: група/);
+  });
+
+  it("зеленої галочки на заняттях немає", () => {
+    const html = view(inputFor(compatibleCatalog), compatible);
+    expect(html).not.toContain("text-ok-fg");
   });
 
   it("без рішення: той самий календар усіх занять, перетини позначені, жодного режиму «приклад плану»", () => {
@@ -45,9 +78,10 @@ describe("ResultCalendar: чинний COMPLETED", () => {
     for (const d of noSolutionCatalog.disciplines) expect(html).toContain(d.name);
   });
 
-  it("часткові дані: допустима група з межею «лише для перевіреної частини»", () => {
+  it("часткові дані: календар показує заняття без перетину; неповні заняття — окремо, не в сітці", () => {
     const html = view(inputFor(partialCatalog, "PARTIAL"), partial);
-    expect(html).toContain("лише для перевіреної частини");
+    expect(html).toContain("без перетину");
+    expect(html).not.toContain("допустима група");
   });
 });
 
@@ -59,7 +93,7 @@ describe("ResultCalendar: джерело — InputDTO без позначок", 
   ])("%s: заняття з входу, без позначок допустимості й перетинів", (_name, analysis) => {
     const html = view(inputFor(compatibleCatalog), analysis);
     for (const d of compatibleCatalog.disciplines) expect(html).toContain(d.name);
-    expect(html).not.toContain("допустима група");
+    expect(html).not.toContain("без перетину");
     expect(html).not.toContain("є перетин варіантів");
     expect(html).not.toContain("внутрішня накладка групи");
     expect(text(html)).toContain("не є особистим планом");
@@ -67,7 +101,7 @@ describe("ResultCalendar: джерело — InputDTO без позначок", 
 
   it("результат для іншої редакції входу не показує своїх позначок і каталогу", () => {
     const html = view(inputFor(noSolutionCatalog), compatible, INPUT_REVISION + 1);
-    expect(html).not.toContain("допустима група");
+    expect(html).not.toContain("без перетину");
     expect(html).not.toContain("є перетин варіантів");
     for (const d of noSolutionCatalog.disciplines) expect(html).toContain(d.name);
     expect(html).not.toContain(compatibleCatalog.disciplines.find((d) => !noSolutionCatalog.disciplines.some((n) => n.id === d.id))!.name);
