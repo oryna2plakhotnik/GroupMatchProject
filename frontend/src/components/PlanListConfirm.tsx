@@ -20,6 +20,10 @@ import ErrorNote from "./ErrorNote";
 interface Props {
   data: InputDTO;
   revision: number;
+  /** Спільна мутація підтвердження, якщо кнопка винесена окремо (нижня панель); інакше компонент створює власну. */
+  controller?: ReturnType<typeof usePlanListConfirm>;
+  /** Без кнопки підтвердження: лише прогалини й підсумок. */
+  hideAction?: boolean;
   /** Оновлення даних сесії; якщо повертає проміс, кнопка чекає на його завершення. */
   onChanged: () => void | Promise<unknown>;
 }
@@ -87,17 +91,9 @@ export function PlanListResult({ result, disciplines, groups }: ResultProps) {
   );
 }
 
-/**
- * Блок прогалин і підтвердження переліку дисциплін (US-06, US-10 частково; епік 2 §6.3–§6.4).
- * Прогалини — лише серверні `issues` і статуси файлів: фронтенд не обчислює «врахована / неврахована».
- * Переліки врахованого показуються з відповіді `POST /input/confirm`, поки `meta.inputRevision` відповіді збігається з поточною ревізією; після зміни даних чи перезавантаження зникають.
- */
-export default function PlanListConfirm({ data, revision, onChanged }: Props) {
-  const grouped = groupIssues(data.issues);
-  const failedFiles = data.files.filter((f) => f.status === "FAILED");
-
-  const busy = useBusy();
-  const confirm = useMutation({
+/** Підтвердження переліку (`POST /input/confirm`): мутація, спільна для кнопки й підсумку, навіть коли вони в різних місцях. */
+export function usePlanListConfirm(revision: number, onChanged: () => void | Promise<unknown>) {
+  return useMutation({
     mutationFn: () => api.confirmPlanList(revision),
     // Мутація лишається в очікуванні, доки дані не оновлено: наступний запит не піде зі старою ревізією.
     onSuccess: async () => {
@@ -105,6 +101,29 @@ export default function PlanListConfirm({ data, revision, onChanged }: Props) {
     },
     onError: onChanged,
   });
+}
+
+/** Скелет (етап S): без поведінки. Реалізація — у наступному коміті. */
+export function PlanListConfirmButton(_props: {
+  controller: ReturnType<typeof usePlanListConfirm>;
+  planListConfirmed: boolean;
+  periodUnconfirmed: boolean;
+}) {
+  return null;
+}
+
+/**
+ * Блок прогалин і підтвердження переліку дисциплін (US-06, US-10 частково; епік 2 §6.3–§6.4).
+ * Прогалини — лише серверні `issues` і статуси файлів: фронтенд не обчислює «врахована / неврахована».
+ * Переліки врахованого показуються з відповіді `POST /input/confirm`, поки `meta.inputRevision` відповіді збігається з поточною ревізією; після зміни даних чи перезавантаження зникають.
+ */
+export default function PlanListConfirm({ data, revision, onChanged, controller, hideAction }: Props) {
+  const grouped = groupIssues(data.issues);
+  const failedFiles = data.files.filter((f) => f.status === "FAILED");
+
+  const busy = useBusy();
+  const own = usePlanListConfirm(revision, onChanged);
+  const confirm = controller ?? own;
 
   const disciplineName = (id: string) => disciplineNameOf(data.disciplines, id);
   const issueLine = (issue: InputIssue) => {
