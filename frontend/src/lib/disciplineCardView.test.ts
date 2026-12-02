@@ -54,6 +54,27 @@ describe("buildDisciplineCardView", () => {
     for (const r of rows) expect(r.status).not.toMatch(/ з /);
   });
 
+  it("перетин позначає, з чим саме: «Дисципліна (лекція)» або «Дисципліна (гр. 1)»; кілька — через кому", () => {
+    const d = compatible.details!;
+    const lectureId = "l-Г-лекція";
+    const catalog = {
+      ...d.catalog,
+      groups: d.catalog.groups.map((g) => (g.id === "g-Д1" ? { ...g, name: "1" } : g)),
+    };
+    const overlap = (a: string, b: string) => ({ ...d.calendarOverlaps[0], kind: "CROSS_DISCIPLINE" as const, lessonIds: [a, b] as [string, string] });
+    const v = buildDisciplineCardView({
+      analysis: d.disciplineAnalysis.find((x) => x.disciplineId === "d-А")!,
+      groups: d.groupCategories.filter((g) => g.disciplineId === "d-А"),
+      catalog,
+      overlaps: [overlap("l-А1", lectureId), overlap("l-А1", "l-Д1")],
+      overviewComplete: true,
+    });
+    expect(v.rows.find((r) => r.key.endsWith("l-А1"))!.conflictWith).toEqual([
+      "Дисципліна Г (лекція)",
+      "Дисципліна Д (гр.\u00A01)",
+    ]);
+  });
+
   it("кілька занять групи — окремі рядки з тією самою назвою групи", () => {
     const d = compatible.details!;
     const catalog = {

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { CalendarOverlapDTO, DisciplineAnalysis, GroupAnalysis } from "../../api";
 import { disciplineName } from "../../lib/analysisView";
 import { buildDisciplineCardView, type RowTone } from "../../lib/disciplineCardView";
@@ -15,6 +16,25 @@ interface Props {
 }
 
 const STATUS_TEXT: Record<RowTone, string> = { ok: "text-ok-fg", err: "text-err-fg", muted: "text-muted", plain: "" };
+
+/**
+ * Назва рядка («Лекція», «Гр. 1»). Довга назва обрізається до «…» і не розсуває день та час; клік (або Enter) розгортає її
+ * в межах тієї самої ширини колонки, переносячи по рядках, повторний клік згортає. Повна назва також у підказці.
+ */
+function RowTitle({ title }: { title: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <button
+      type="button"
+      title={title}
+      aria-expanded={open}
+      onClick={() => setOpen((v) => !v)}
+      className={`max-w-[6rem] cursor-default text-center ${open ? "break-words" : "overflow-hidden text-ellipsis whitespace-nowrap"}`}
+    >
+      {title}
+    </button>
+  );
+}
 
 /** Картка дисципліни (§6.5) у скороченому вигляді: назва й мітка категорії, «тип · кількість груп» і по рядку на кожне заняття («вільно» / «перетин»). */
 export default function DisciplineResultCard({ analysis, groups, catalog, overlaps, overviewComplete }: Props) {
@@ -37,9 +57,12 @@ export default function DisciplineResultCard({ analysis, groups, catalog, overla
 
       {view.rows.length > 0 && (
         <ul className="grid grid-cols-[auto_auto_auto_1fr_auto] items-baseline gap-x-2 gap-y-1.5 border-t border-line pt-3 text-small">
-          {view.rows.map((r) => (
-            <li key={r.key} className="col-span-full grid grid-cols-subgrid items-baseline">
-              <span className="whitespace-nowrap text-center">{r.title}</span>
+          {view.rows.map((r, i) => (
+            <li
+              key={r.key}
+              className={`col-span-full grid grid-cols-subgrid items-baseline ${i > 0 && view.rows[i - 1].block !== r.block ? "mt-2" : ""}`}
+            >
+              <RowTitle title={r.title} />
               <span aria-hidden="true">·</span>
               {r.day !== null && r.start !== null ? (
                 <>
@@ -49,7 +72,7 @@ export default function DisciplineResultCard({ analysis, groups, catalog, overla
               ) : (
                 <span className="col-span-2 font-mono font-semibold">{r.time}</span>
               )}
-              <span className={`text-right ${STATUS_TEXT[r.tone]}`}>{r.status}</span>
+              <span className={`whitespace-nowrap text-right ${STATUS_TEXT[r.tone]}`}>{r.status}</span>
               {r.conflictWith.length > 0 && (
                 <ul className="col-span-full text-err-fg">
                   {r.conflictWith.map((name) => (
