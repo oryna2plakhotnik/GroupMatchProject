@@ -14,6 +14,11 @@ interface Props {
   /** `groupCategories`: за ними визначаються допустимі групи для підказки «що змінити». */
   groups: GroupAnalysis[];
   overviewComplete: boolean;
+  /**
+   * Режим категоризації результату. Підказка «можна обрати …» лише за `GLOBAL`: за локального аналізу П-1 допустимість
+   * групи відносна (рев'ю PR #201 №5), тож підказки немає.
+   */
+  classificationMode: "GLOBAL" | "LOCAL" | "NONE";
 }
 
 interface Badge {
@@ -42,7 +47,7 @@ function rank(o: CalendarOverlapDTO): number {
 }
 
 /** Перелік перетинів (§6.7) у скороченому вигляді: два заняття, час і мітка «неминучий» / «можна уникнути» / «не встановлено». */
-export default function OverlapList({ overlaps, catalog, groups, overviewComplete }: Props) {
+export default function OverlapList({ overlaps, catalog, groups, overviewComplete, classificationMode }: Props) {
   const label = (lessonId: string) => {
     const lesson = catalog.lessons.find((l) => l.id === lessonId);
     if (!lesson) return "невідоме заняття";
@@ -78,11 +83,13 @@ export default function OverlapList({ overlaps, catalog, groups, overviewComplet
                   </Chip>
                 </div>
                 {o.isInevitable === false &&
+                  classificationMode === "GLOBAL" &&
                   avoidanceHints(o.lessonIds, catalog, groups).map((h, i) => (
                     <p key={h.disciplineName} className="flex gap-1.5 text-accent">
                       <span aria-hidden="true">{i === 0 ? "→" : "або"}</span>
                       <span className="min-w-0">
-                        оберіть {h.disciplineName}: {h.groupNames.join(", ")}
+                        можна обрати {h.disciplineName}: {h.groupNames.join(", ")}
+                        <span className="text-muted"> · умови щодо інших груп — у звіті</span>
                       </span>
                     </p>
                   ))}

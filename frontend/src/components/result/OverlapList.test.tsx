@@ -7,7 +7,7 @@ import OverlapList from "./OverlapList";
 const d = noSolution.details!;
 const html = (overlaps = d.calendarOverlaps, overviewComplete = true) =>
   renderToStaticMarkup(
-    <OverlapList overlaps={overlaps} catalog={d.catalog} groups={d.groupCategories} overviewComplete={overviewComplete} />,
+    <OverlapList overlaps={overlaps} catalog={d.catalog} groups={d.groupCategories} overviewComplete={overviewComplete} classificationMode="GLOBAL" />,
   );
 const text = (h: string) => h.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 
@@ -61,7 +61,7 @@ describe("OverlapList: скорочений вигляд", () => {
       singleReplacement: null,
       packageIds: [],
     }));
-    const render = (isInevitable: boolean | null) =>
+    const render = (isInevitable: boolean | null, classificationMode: "GLOBAL" | "LOCAL" | "NONE" = "GLOBAL") =>
       text(
         renderToStaticMarkup(
           <OverlapList
@@ -69,17 +69,28 @@ describe("OverlapList: скорочений вигляд", () => {
             catalog={catalog}
             groups={analyses}
             overviewComplete
+            classificationMode={classificationMode}
           />,
         ),
       );
 
-    it("«Можна уникнути» показує, групу якої дисципліни обрати, і всі підхожі групи", () => {
-      expect(render(false)).toContain("оберіть Дисципліна А: Гр. 2, Гр. 3");
+    it("«Можна уникнути» показує, групу якої дисципліни можна обрати, і всі підхожі групи", () => {
+      expect(render(false)).toContain("можна обрати Дисципліна А: Гр. 2, Гр. 3");
+    });
+
+    it("рев'ю PR #201 №5: підказка не безумовна — поруч сказано, що умови щодо інших груп є у звіті", () => {
+      expect(render(false)).toContain("умови щодо інших груп — у звіті");
+    });
+
+    it("рев'ю PR #201 №5: за локального аналізу П-1 (і без класифікації) підказки немає: допустимість групи там відносна", () => {
+      expect(render(false, "LOCAL")).not.toContain("можна обрати");
+      expect(render(false, "NONE")).not.toContain("можна обрати");
+      expect(render(false, "LOCAL")).toContain("Можна уникнути");
     });
 
     it("«Неминучий» і «Не встановлено» підказки не мають", () => {
-      expect(render(true)).not.toContain("оберіть");
-      expect(render(null)).not.toContain("оберіть");
+      expect(render(true)).not.toContain("можна обрати");
+      expect(render(null)).not.toContain("можна обрати");
     });
   });
 });
