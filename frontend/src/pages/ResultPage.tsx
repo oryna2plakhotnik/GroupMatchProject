@@ -42,18 +42,18 @@ export default function ResultPage() {
     if (!analysis.isFetching) void analysis.refetch();
   };
 
-  // Кнопка звіту — перша в правій колонці (дизайн 5.0). Звіт доступний лише для завершеного аналізу чинної редакції
+  // Кнопка звіту — у шапці «Оцінка сумісності груп». Звіт доступний лише для завершеного аналізу чинної редакції
   // (api.md §14); тиждень календаря передається у стані навігації.
   const reportAction = (
     <div className="space-y-2">
       {exportState.available ? (
-        <Link to="/report" state={{ week }} className={buttonClass({ variant: "primary", block: true })}>
+        <Link to="/report" state={{ week }} className={buttonClass({ variant: "primary" })}>
           Перейти до збереження звіту
           <Icon name="arrow-right" />
         </Link>
       ) : (
         <>
-          <Button block disabled>
+          <Button disabled>
             Перейти до збереження звіту
           </Button>
           <p className="text-small text-muted">{exportBlockedMessage(exportState.reason)}</p>

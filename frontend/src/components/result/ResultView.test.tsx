@@ -21,22 +21,25 @@ const view = (analysis: AnalysisDTO) =>
 const text = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 
 describe("ResultView: стани", () => {
-  it("COMPLETED / сумісний набір: «Сумісний вибір знайдено», календар — не особистий план", () => {
+  it("COMPLETED / сумісний набір: великого блоку статусу немає (лише мітка в шапці), календар — не особистий план", () => {
     const html = view(compatible);
-    expect(html).toContain("Сумісний вибір знайдено");
+    expect(html).not.toContain("Це висновок про існування сумісного набору");
+    expect(html).not.toContain("Запустити ще раз");
     expect(text(html)).toContain("не є особистим планом");
   });
 
-  it("COMPLETED / немає рішення: «Сумісного рішення немає»; локальна категорія — мітка «Перетин» на картці", () => {
+  it("COMPLETED / немає рішення: великого блоку немає (мітка «Сумісного рішення немає» лише в шапці); категорія — мітка «Перетин» на картці", () => {
     const t = text(view(noSolution));
     expect(t).toContain("Сумісного рішення немає");
+    expect(t).not.toContain("За поточних даних немає повної комбінації без накладок");
+    expect(t).not.toContain("Запустити ще раз");
     expect(t).toContain("Перетин");
   });
 
-  it("часткові дані: «Частковий аналіз» (межі висновку — у верхньому блоці сторінки)", () => {
+  it("часткові дані: блоку «Частковий аналіз» немає, покриття видно в шапці", () => {
     const t = text(view(partial));
-    expect(t).toContain("Частковий аналіз");
-    expect(t).toContain("Висновки стосуються лише перевіреної частини");
+    expect(t).not.toContain("Частковий аналіз");
+    expect(t).toContain("Часткове покриття");
   });
 
   it("TIMED_OUT: «Не вдалося завершити аналіз», без категорій, є «Запустити ще раз»", () => {
@@ -79,8 +82,11 @@ describe("ResultView: картки дисциплін", () => {
     expect(t).toMatch(/· \d+ (група|групи|груп)/);
   });
 
-  it("попередження DTO показуються через message", () => {
-    expect(text(view(noSolution))).toContain(noSolution.details!.warnings[0].message);
+  it("попередження DTO не виводяться переліком (замість них — шапка «Оцінка сумісності груп»)", () => {
+    const t = text(view(noSolution));
+    expect(noSolution.details!.warnings.length).toBeGreaterThan(0);
+    for (const w of noSolution.details!.warnings) expect(t).not.toContain(w.message);
+    expect(t).toContain("Оцінка сумісності груп");
   });
 });
 

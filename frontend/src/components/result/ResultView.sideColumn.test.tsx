@@ -10,7 +10,7 @@ import ResultCalendar from "./ResultCalendar";
 import ResultUnplaced from "./ResultUnplaced";
 import ResultView from "./ResultView";
 
-// Права колонка /result за дизайном 5.0 (#87): кнопка звіту → перетини → «Не вдалося розмістити» → категорії дисциплін.
+// Права колонка /result: перетини → «Не вдалося розмістити» → категорії дисциплін. Кнопка звіту — у шапці «Оцінка сумісності груп».
 
 const noop = () => {};
 const CAL = <p>КАЛЕНДАР</p>;
@@ -21,20 +21,23 @@ const view = (analysis: AnalysisDTO, slots: { calendar?: ReactNode; actions?: Re
   renderToStaticMarkup(<ResultView analysis={analysis} onRerun={noop} onCheckState={noop} busy={false} {...slots} />);
 
 describe("ResultView: порядок правої колонки", () => {
-  it("з результатом: дії, перетини, нерозміщені, категорії дисциплін — усе в <aside> і саме в такому порядку", () => {
+  it("з результатом: у <aside> перетини, нерозміщені, категорії дисциплін — саме в такому порядку; кнопка звіту — не тут", () => {
     const html = view(noSolution, { calendar: CAL, actions: ACTIONS, unplaced: UNPLACED });
     const at = (s: string) => html.indexOf(s);
+    const aside = html.slice(at("<aside"));
     expect(at("<aside")).toBeGreaterThan(at("КАЛЕНДАР"));
-    expect(at("ДІЇ-ЗВІТ")).toBeGreaterThan(at("<aside"));
-    expect(at("Перетини занять")).toBeGreaterThan(at("ДІЇ-ЗВІТ"));
-    expect(at("НЕРОЗМІЩЕНІ")).toBeGreaterThan(at("Перетини занять"));
-    expect(at("Категорії дисциплін")).toBeGreaterThan(at("НЕРОЗМІЩЕНІ"));
+    expect(aside).not.toContain("ДІЇ-ЗВІТ");
+    expect(aside.indexOf("Перетини занять")).toBeLessThan(aside.indexOf("НЕРОЗМІЩЕНІ"));
+    expect(aside.indexOf("НЕРОЗМІЩЕНІ")).toBeLessThan(aside.indexOf("Категорії дисциплін"));
   });
 
-  it("кнопка звіту стоїть першою в правій колонці: перед нею в <aside> нічого немає", () => {
+  it("кнопка звіту стоїть у шапці «Оцінка сумісності груп»: після заголовка й до календаря та правої колонки", () => {
     const html = view(compatible, { calendar: CAL, actions: ACTIONS, unplaced: UNPLACED });
-    const aside = html.slice(html.indexOf("<aside"));
-    expect(aside.replace(/^<aside[^>]*>/, "").startsWith("<p>ДІЇ-ЗВІТ</p>")).toBe(true);
+    const at = (s: string) => html.indexOf(s);
+    expect(at("ДІЇ-ЗВІТ")).toBeGreaterThan(at("Оцінка сумісності груп"));
+    expect(at("ДІЇ-ЗВІТ")).toBeLessThan(at("КАЛЕНДАР"));
+    expect(at("ДІЇ-ЗВІТ")).toBeLessThan(at("<aside"));
+    expect(html.match(/ДІЇ-ЗВІТ/g)).toHaveLength(1);
   });
 
   it.each([

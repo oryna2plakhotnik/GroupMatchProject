@@ -7,6 +7,7 @@ import Button from "../../ui/Button";
 import Card from "../../ui/Card";
 import DisciplineResultCard from "./DisciplineResultCard";
 import OverlapList from "./OverlapList";
+import ResultSummaryBar from "./ResultSummaryBar";
 
 const alertTone = (tone: Tone): AlertTone => (tone === "neu" || tone === "man" ? "info" : tone);
 
@@ -19,7 +20,7 @@ interface Props {
   onCheckState: () => void;
   /** Календар «Усі заняття» (`ResultCalendar`): його джерело — результат або `InputDTO`, тому слот не залежить від `details`. */
   calendar?: ReactNode;
-  /** Дії над результатом (кнопка звіту): перші в правій колонці, дизайн 5.0. */
+  /** Дії над результатом (кнопка звіту): у шапці «Оцінка сумісності груп»; без результату — під календарем. */
   actions?: ReactNode;
   /** «Не вдалося розмістити в календарі»: у правій колонці після перетинів. */
   unplaced?: ReactNode;
@@ -31,34 +32,32 @@ export default function ResultView({ analysis, busy, onRerun, onCheckState, cale
   const details = analysis.details;
   const running = analysis.executionStatus === "RUNNING";
   const rerunnable = analysis.executionStatus !== "NOT_CALCULATED" && !running;
+  // Для завершеного аналізу блок статусу («Сумісного рішення немає» тощо) не показується (рішення авторки): підсумок —
+  // у шапці. Помилка, таймаут, «виконується» й «не виконано» без нього лишилися б без жодного пояснення, тож він там є.
+  const showStatus = analysis.executionStatus !== "COMPLETED";
 
   return (
     <div className="space-y-6">
-      <Alert tone={alertTone(status.tone)} title={status.title}>
-        <p>{status.description}</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {running && (
-            <Button size="sm" variant="secondary" disabled={busy} onClick={onCheckState}>
-              Перевірити стан
-            </Button>
-          )}
-          {rerunnable && (
-            <Button size="sm" variant="secondary" disabled={busy} onClick={onRerun}>
-              Запустити ще раз
-            </Button>
-          )}
-        </div>
-      </Alert>
-
-      {details && details.warnings.length > 0 && (
-        <ul className="space-y-2">
-          {details.warnings.map((w) => (
-            <li key={`${w.code}-${w.message}`}>
-              <Alert tone="warn">{w.message}</Alert>
-            </li>
-          ))}
-        </ul>
+      {showStatus && (
+        <Alert tone={alertTone(status.tone)} title={status.title}>
+          <p>{status.description}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {running && (
+              <Button size="sm" variant="secondary" disabled={busy} onClick={onCheckState}>
+                Перевірити стан
+              </Button>
+            )}
+            {rerunnable && (
+              <Button size="sm" variant="secondary" disabled={busy} onClick={onRerun}>
+                Запустити ще раз
+              </Button>
+            )}
+          </div>
+        </Alert>
       )}
+
+      {/* Замість переліку попереджень: шапка з покриттям і перетинами за неминучістю (рішення авторки). */}
+      <ResultSummaryBar analysis={analysis} actions={actions} />
 
       {/* Дизайн 5.0 (#87): календар зліва, праворуч колонка 340 px з перетинами й картками дисциплін; на вузькій ширині —
           в один стовпчик, календар першим. Без результату (`details = null`) лишається лише календар із `InputDTO`. */}
@@ -77,9 +76,7 @@ export default function ResultView({ analysis, busy, onRerun, onCheckState, cale
         </Card>
 
         {details && (
-          <aside className="min-w-0 space-y-4" aria-label="Дії, перетини та категорії дисциплін">
-            {actions}
-
+          <aside className="min-w-0 space-y-4" aria-label="Перетини та категорії дисциплін">
             <OverlapList
               overlaps={details.calendarOverlaps}
               catalog={details.catalog}
