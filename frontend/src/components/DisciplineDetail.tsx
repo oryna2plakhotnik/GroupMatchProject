@@ -66,6 +66,8 @@ interface Props {
   /** Підтверджені зіставлення сесії й назви дисциплін: для ручного вибору відповідника (E8). */
   mappings?: MappingLike[];
   disciplineNames?: Record<string, string>;
+  /** Позиція у відфільтрованому списку («2 з 7») для рядка під заголовком. */
+  positionLabel?: string;
   onChanged: () => void | Promise<unknown>;
 }
 
@@ -84,6 +86,7 @@ export default function DisciplineDetail({
   sessionSemester,
   mappings = [],
   disciplineNames = {},
+  positionLabel,
   onChanged,
 }: Props) {
   // Ручне додавання й редагування заняття — в модальних вікнах; практичне, спільне для кількох груп, показано під
@@ -181,10 +184,11 @@ export default function DisciplineDetail({
   };
 
   return (
-    <Card as="li" className="space-y-3.5">
+    <Card as="article" className="space-y-3.5">
       <div className="min-w-0 space-y-2">
         <p className="text-small text-muted">
           {discipline.type ? DISCIPLINE_TYPE_LABELS[discipline.type] : "Тип не визначено"}
+          {positionLabel && ` · ${positionLabel}`}
           {sources.length > 0 && ` · Джерело: ${sources.join(", ")}`}
         </p>
         <div className="flex items-start justify-between gap-3">
