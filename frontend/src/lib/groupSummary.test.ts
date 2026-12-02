@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { disciplineProgress, groupProgress } from "./groupSummary";
+import { disciplineProgress, groupProgress, lessonsCountLabel } from "./groupSummary";
 
 // Підсумки для /check: «k з n перевірено» (групи) і «N з M повні» (дисципліни). Лічильники лише переказують серверні
 // значення (`GroupDTO.status`, `DisciplineDTO.dataComplete`): правил повноти тут немає (INV-01).
@@ -35,5 +35,29 @@ describe("disciplineProgress", () => {
 
   it("порожній перелік дає нулі", () => {
     expect(disciplineProgress([])).toEqual({ complete: 0, total: 0 });
+  });
+});
+
+describe("lessonsCountLabel", () => {
+  it.each([
+    [1, "1 заняття"],
+    [2, "2 заняття"],
+    [3, "3 заняття"],
+    [4, "4 заняття"],
+    [5, "5 занять"],
+    [10, "10 занять"],
+    [11, "11 занять"],
+    [12, "12 занять"],
+    [14, "14 занять"],
+    [21, "21 заняття"],
+    [22, "22 заняття"],
+    [25, "25 занять"],
+    [111, "111 занять"],
+  ])("%i → «%s»", (n, label) => {
+    expect(lessonsCountLabel(n)).toBe(label);
+  });
+
+  it("нуль — «0 занять»", () => {
+    expect(lessonsCountLabel(0)).toBe("0 занять");
   });
 });
