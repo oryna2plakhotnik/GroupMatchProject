@@ -1,10 +1,13 @@
 """Перетин, якого можна уникнути вибором групи: `isInevitable = false` (domain-model.md §9; api.md §8).
 
-Правило: обидва заняття пари в області перевірки й існує конкретна повна СУМІСНА комбінація (по одній COMPLETE-групі
-кожної врахованої дисципліни), яка не містить цієї пари. Локальної ознаки «заняття не обов'язкове для кожної групи»
-недостатньо: інша група може конфліктувати з рештою вибору (тести `NO_COMPATIBLE_ALTERNATIVE*`). Без спільного
-рішення `false` не встановлюється. `proofScope` — `FULL_PLAN` за FULL і `VERIFIED_SUBSET` за PARTIAL; пояснення за
-PARTIAL має застереження «лише для перевіреної частини». БД не потрібна.
+Є спільне рішення (F ≠ ∅): `false`, коли існує конкретна повна СУМІСНА комбінація (по одній COMPLETE-групі кожної
+врахованої дисципліни), що не містить цієї пари. Локальної ознаки «заняття не обов'язкове для кожної групи» недостатньо:
+інша група може конфліктувати з рештою вибору (тести `NO_COMPATIBLE_ALTERNATIVE*`).
+
+Немає спільного рішення (F = ∅): `false` за локальним правилом П-1, коли інша повна група дисципліни, яка не містить
+одного із занять пари, локально допустима (не створює накладок для своєї дисципліни). Пояснення це зазначає й не
+стверджує сумісності всього розкладу. `proofScope` — `FULL_PLAN` за FULL і `VERIFIED_SUBSET` за PARTIAL; пояснення
+за PARTIAL має застереження «лише для перевіреної частини». БД не потрібна.
 """
 
 import pytest
@@ -15,10 +18,13 @@ from analysis_examples import (
     D3_2,
     D5_1,
     PARTIAL_NO_SOLUTION,
+    all_selections,
     build,
     compatible_selections,
     lecture,
+    lessons_by_id,
     practice,
+    selection_conflicts,
     selection_lesson_ids,
 )
 from analysis_invariants import check_inevitability_rules_and_proofs, run
@@ -78,6 +84,33 @@ NO_COMPATIBLE_ALTERNATIVE_PARTIAL = build(
         practice("Б1", "Пн", "09:00", "10:20"),
         practice("В1", "Вт", "09:00", "10:20"),
         practice("Z1", "Чт", "08:30", "09:50", None),
+    ],
+    scope="VERIFIED_SUBSET",
+    unchecked=("Z1",),
+)
+
+# Немає спільного рішення: В1 і лекція Б (пн) перетинаються неминуче. А1 (пн) перетинає В1 і лекцію Б, але А2 (ср)
+# вільна з усіма: вибір А2 усуває обидва перетини А1, і для дисципліни А ця група локально допустима (П-1).
+LOCAL_AVOIDABLE = build(
+    "Без рішення: перетин усувається вибором вільної групи А2",
+    [
+        practice("В1", "Пн", "13:30", "14:50"),
+        lecture("Б", "Пн", "13:30", "14:50"),
+        practice("Б1", "Чт", "08:30", "09:50"),
+        practice("А1", "Пн", "13:30", "14:50"),
+        practice("А2", "Ср", "13:30", "14:50"),
+    ],
+)
+
+LOCAL_AVOIDABLE_PARTIAL = build(
+    "Без рішення й часткові дані: перетин усувається вибором вільної групи А2",
+    [
+        practice("В1", "Пн", "13:30", "14:50"),
+        lecture("Б", "Пн", "13:30", "14:50"),
+        practice("Б1", "Чт", "08:30", "09:50"),
+        practice("А1", "Пн", "13:30", "14:50"),
+        practice("А2", "Ср", "13:30", "14:50"),
+        practice("Z1", "Чт", "15:00", "16:20", None),
     ],
     scope="VERIFIED_SUBSET",
     unchecked=("Z1",),
@@ -148,7 +181,11 @@ def test_alternative_groups_of_one_discipline_stay_unset():
     assert all(o.is_inevitable is None and o.proof_scope is None for o in alternatives)
 
 
-@pytest.mark.parametrize("example", [AVOIDABLE, AVOIDABLE_PARTIAL, D1_CHANGED, D3_1], ids=lambda e: e.name)
+@pytest.mark.parametrize(
+    "example",
+    [AVOIDABLE, AVOIDABLE_PARTIAL, D1_CHANGED, D3_1, LOCAL_AVOIDABLE, LOCAL_AVOIDABLE_PARTIAL],
+    ids=lambda e: e.name,
+)
 def test_invariants_hold(example):
     check_inevitability_rules_and_proofs(example, run(example))
 
@@ -195,21 +232,72 @@ ALL_AVOIDABLE_CASES = [
     SAME_DISCIPLINE_WITH_ALTERNATIVE,
     SAME_DISCIPLINE_NO_ALTERNATIVE,
     PARTIAL_NO_SOLUTION,
+    LOCAL_AVOIDABLE,
+    LOCAL_AVOIDABLE_PARTIAL,
 ]
 
 
+def has_clean_alternative(snapshot, pair_ids):
+    """Незалежна перевірка перебором (П-1): є повний вибір без однієї з пари, де група дисципліни виключеного заняття
+    не має жодної накладки з рештою вибору. Накладки між іншими дисциплінами допускаються."""
+    lessons = lessons_by_id(snapshot)
+    for selection in all_selections(snapshot):
+        groups = list(selection.values())
+        present = selection_lesson_ids(snapshot, groups)
+        conflicting = {i for pair_conflict in selection_conflicts(snapshot, groups) for i in pair_conflict}
+        for excluded in pair_ids - present:
+            group = next(g for g in snapshot.groups if g.id == selection[lessons[excluded].discipline_id])
+            if not set(group.lesson_ids) & conflicting:
+                return True
+    return False
+
+
 @pytest.mark.parametrize("example", ALL_AVOIDABLE_CASES, ids=lambda e: e.name)
-def test_false_is_backed_by_a_concrete_compatible_combination_without_the_pair(example):
-    # Незалежна перевірка перебором: для кожного false існує повна СУМІСНА комбінація, що не містить обох занять.
+def test_false_is_backed_by_a_concrete_combination_without_the_pair(example):
+    # Незалежна перевірка перебором. Є спільне рішення — повна СУМІСНА комбінація без пари; немає — П-1: чиста
+    # альтернативна група, вибір якої усуває пару.
     result = run(example)
     witnesses = compatible_selections(example.snapshot)
     for overlap in result.calendar_overlaps:
-        if overlap.is_inevitable is False:
-            pair_ids = set(overlap.lesson_ids)
+        if overlap.is_inevitable is not False:
+            continue
+        pair_ids = set(overlap.lesson_ids)
+        if result.outcome == "COMPATIBLE_SELECTION_FOUND":
             assert any(
                 not pair_ids <= selection_lesson_ids(example.snapshot, list(w.values())) for w in witnesses
             ), "false без перевіреної сумісної комбінації"
-            assert result.outcome == "COMPATIBLE_SELECTION_FOUND"
+        else:
+            assert has_clean_alternative(example.snapshot, pair_ids), "false без локально допустимої альтернативи"
+
+
+def test_without_a_compatible_solution_a_pair_avoided_by_a_clean_group_is_false():
+    result = run(LOCAL_AVOIDABLE)
+    assert result.outcome == "NO_COMPATIBLE_SOLUTION" and result.coverage == "FULL"
+    overlaps = overlaps_by_pair(result)
+    inevitable = overlaps[pair(LOCAL_AVOIDABLE, "В1", "Лекція Б")]
+    assert inevitable.is_inevitable is True and inevitable.proof_scope == "FULL_PLAN"
+    for labels in (("А1", "В1"), ("А1", "Лекція Б")):
+        avoidable = overlaps[pair(LOCAL_AVOIDABLE, *labels)]
+        assert avoidable.is_inevitable is False and avoidable.proof_scope == "FULL_PLAN", labels
+
+
+def test_local_false_is_labelled_p1_and_does_not_claim_whole_schedule_compatibility():
+    overlaps = overlaps_by_pair(run(LOCAL_AVOIDABLE))
+    avoidable = overlaps[pair(LOCAL_AVOIDABLE, "А1", "В1")]
+    assert "П-1" in avoidable.explanation
+    assert "не гарантує" in avoidable.explanation
+    # Глобальне «можна уникнути» (є спільне рішення) П-1 не згадує.
+    assert "П-1" not in next(iter(run(AVOIDABLE).calendar_overlaps)).explanation
+
+
+def test_local_false_for_partial_data_is_verified_subset_and_inevitable_is_never_true():
+    result = run(LOCAL_AVOIDABLE_PARTIAL)
+    assert result.outcome == "NO_COMPATIBLE_SOLUTION" and result.coverage == "PARTIAL"
+    overlaps = overlaps_by_pair(result)
+    avoidable = overlaps[pair(LOCAL_AVOIDABLE_PARTIAL, "А1", "В1")]
+    assert avoidable.is_inevitable is False and avoidable.proof_scope == "VERIFIED_SUBSET"
+    assert "лише для перевіреної частини" in avoidable.explanation.lower() and "П-1" in avoidable.explanation
+    assert all(o.is_inevitable is not True for o in result.calendar_overlaps)
 
 
 def test_partial_explanation_says_it_holds_only_for_the_verified_part():
