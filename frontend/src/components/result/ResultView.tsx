@@ -83,7 +83,6 @@ export default function ResultView({ analysis, busy, onRerun, onCheckState, cale
             <OverlapList
               overlaps={details.calendarOverlaps}
               catalog={details.catalog}
-              coverage={analysis.coverage}
               overviewComplete={details.overlapOverviewComplete}
             />
 

@@ -73,6 +73,13 @@ function lessonTime(l: LessonDTO): string {
   return `${DAY_SHORT_LABELS[l.day]} ${l.startTime}`;
 }
 
+/** Чим є заняття: «лекція» або назва групи («гр. 1»; нерозривний пробіл, щоб «гр.» і номер не розривались між рядками). */
+export function lessonWhat(lesson: LessonDTO, catalog: Catalog): string {
+  if (lesson.type === "LECTURE") return "лекція";
+  const names = lesson.groupIds.map((id) => catalog.groups.find((g) => g.id === id)?.name).filter((n): n is string => !!n);
+  return names.length > 0 ? names.map((n) => (/^\d+$/.test(n) ? `гр.\u00A0${n}` : n)).join(", ") : "заняття";
+}
+
 interface BuildArgs {
   analysis: DisciplineAnalysis;
   groups: GroupAnalysis[];
@@ -86,13 +93,6 @@ export function buildDisciplineCardView({ analysis, groups, catalog, overlaps, o
   const nameOf = (disciplineId: string) => catalog.disciplines.find((d) => d.id === disciplineId)?.name ?? "невідома дисципліна";
   const discipline = catalog.disciplines.find((d) => d.id === analysis.disciplineId);
 
-  /** З чим саме перетинається заняття: «лекція» або назва групи («гр. 1»; нерозривний пробіл, щоб «гр.» і номер не розривались між рядками). */
-  const withWhat = (other: LessonDTO): string => {
-    if (other.type === "LECTURE") return "лекція";
-    const names = other.groupIds.map((id) => catalog.groups.find((g) => g.id === id)?.name).filter((n): n is string => !!n);
-    return names.length > 0 ? names.map((n) => (/^\d+$/.test(n) ? `гр.\u00A0${n}` : n)).join(", ") : "заняття";
-  };
-
   /** Перетини заняття; альтернативні групи однієї дисципліни — не перетин (ALTERNATIVE_GROUPS). */
   const overlapOf = (lessonId: string): { conflict: boolean; names: string[] } => {
     let conflict = false;
@@ -103,7 +103,7 @@ export function buildDisciplineCardView({ analysis, groups, catalog, overlaps, o
       const other = lessonById.get(o.lessonIds[0] === lessonId ? o.lessonIds[1] : o.lessonIds[0]);
       if (o.kind !== "CROSS_DISCIPLINE" || !other || other.disciplineId === analysis.disciplineId) continue;
       const name = nameOf(other.disciplineId);
-      byDiscipline.set(name, (byDiscipline.get(name) ?? new Set()).add(withWhat(other)));
+      byDiscipline.set(name, (byDiscipline.get(name) ?? new Set()).add(lessonWhat(other, catalog)));
     }
     return { conflict, names: [...byDiscipline].map(([name, what]) => `${name} (${[...what].join(", ")})`) };
   };
