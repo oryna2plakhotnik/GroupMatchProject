@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canConfirmSelection, canPickManually, courseOptions } from "./manualMapping";
+import { canConfirmSelection, canPickManually, courseOptions, manualMappingDirty } from "./manualMapping";
 
 // Ручний вибір відповідника серед курсів розкладів (US-06, US-08). Підтримує чинний API: PUT /disciplines/{id}/mapping
 // приймає будь-які курси чинних розкладів, не зайняті іншою дисципліною. Лише для дисциплін без підтвердженого
@@ -76,5 +76,19 @@ describe("canConfirmSelection", () => {
 
   it("невідомий курс не підтверджується", () => {
     expect(canConfirmSelection(["ghost"], options)).toBe(false);
+  });
+});
+
+describe("manualMappingDirty", () => {
+  it("брудна лише коли список відкрито й щось вибрано", () => {
+    expect(manualMappingDirty(true, ["c1"])).toBe(true);
+  });
+
+  it("список закрито: вибір не видно, тож діалог про незбережені зміни недоречний", () => {
+    expect(manualMappingDirty(false, ["c1"])).toBe(false);
+  });
+
+  it("нічого не вибрано — чиста", () => {
+    expect(manualMappingDirty(true, [])).toBe(false);
   });
 });

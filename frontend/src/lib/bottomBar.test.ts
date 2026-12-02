@@ -55,4 +55,8 @@ describe("bottomBarView", () => {
     expect(bottomBarView(base).filesLabel).toBeNull();
     expect(bottomBarView({ ...base, failedFiles: 1 }).filesLabel).toBe("1 файл не опрацьовано");
   });
+
+  it("дисциплін ще немає (EMPTY): підпис без слова «частковий», бо часткового аналізу немає", () => {
+    expect(bottomBarView({ ...base, readiness: "EMPTY", total: 0, complete: 0 }).runLabel).toBe("Запустити аналіз");
+  });
 });
