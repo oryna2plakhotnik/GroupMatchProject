@@ -13,3 +13,8 @@ export function disciplineProgress(disciplines: readonly { dataComplete: boolean
 } {
   return { complete: disciplines.filter((d) => d.dataComplete).length, total: disciplines.length };
 }
+
+// Скелет (етап S): без поведінки. Реалізація — у наступному коміті.
+export function lessonsCountLabel(_n: number): string {
+  return "";
+}
