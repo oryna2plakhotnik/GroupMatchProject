@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import type { AnalysisDTO } from "../../api";
 import { overallStatus } from "../../lib/analysisView";
+import { useElementHeight } from "../../lib/useElementHeight";
 import Alert, { type AlertTone } from "../../ui/Alert";
 import type { Tone } from "../../ui/Chip";
 import Button from "../../ui/Button";
@@ -8,6 +9,7 @@ import Card from "../../ui/Card";
 import DisciplineResultCard from "./DisciplineResultCard";
 import OverlapList from "./OverlapList";
 import ResultSummaryBar from "./ResultSummaryBar";
+import StickyTop from "./StickyTop";
 
 const alertTone = (tone: Tone): AlertTone => (tone === "neu" || tone === "man" ? "info" : tone);
 
@@ -35,6 +37,18 @@ export default function ResultView({ analysis, busy, onRerun, onCheckState, cale
   // Для завершеного аналізу блок статусу («Сумісного рішення немає» тощо) не показується (рішення авторки): підсумок —
   // у шапці. Помилка, таймаут, «виконується» й «не виконано» без нього лишилися б без жодного пояснення, тож він там є.
   const showStatus = analysis.executionStatus !== "COMPLETED";
+  // Шапка закріплена зверху; календар закріплюється під нею, тож його відступ дорівнює висоті шапки (разом із полями).
+  const barRef = useRef<HTMLDivElement>(null);
+  const barHeight = useElementHeight(barRef);
+  const calendarCard = (
+    <Card as="section" className="min-w-0 space-y-3">
+      {/* Календар сам містить застереження НП-9; без нього (слот порожній) застереження лишається тут. */}
+      {!calendar && (
+        <p className="text-small text-muted">Календар не є особистим планом: усі показані групи не потрібно відвідувати одночасно.</p>
+      )}
+      {calendar}
+    </Card>
+  );
 
   return (
     <div className="space-y-6">
@@ -57,20 +71,19 @@ export default function ResultView({ analysis, busy, onRerun, onCheckState, cale
       )}
 
       {/* Замість переліку попереджень: шапка з покриттям і перетинами за неминучістю (рішення авторки). */}
-      <ResultSummaryBar analysis={analysis} actions={actions} />
+      {details && (
+        <div ref={barRef} className="lg:sticky lg:top-0 lg:z-20 lg:-my-3 lg:bg-page lg:py-3">
+          <ResultSummaryBar analysis={analysis} actions={actions} />
+        </div>
+      )}
 
       {/* Дизайн 5.0 (#87): календар зліва, праворуч колонка 340 px з перетинами й картками дисциплін; на вузькій ширині —
           в один стовпчик, календар першим. Без результату (`details = null`) лишається лише календар із `InputDTO`. */}
       <div className={`grid items-start gap-4 ${details ? "lg:grid-cols-[minmax(0,1fr)_340px]" : ""}`}>
-        {/* Календар не закріплений і не прокручується всередині: він росте за вмістом, а картка заняття, що відкривається,
-            з'являється під ним на сторінці (рішення авторки). */}
-        <Card as="section" className="min-w-0 space-y-3">
-          {/* Календар сам містить застереження НП-9; без нього (слот порожній) застереження лишається тут. */}
-          {!calendar && (
-            <p className="text-small text-muted">Календар не є особистим планом: усі показані групи не потрібно відвідувати одночасно.</p>
-          )}
-          {calendar}
-        </Card>
+        {/* З результатом шапка й календар закріплені на широкому екрані: праворуч прокручуються дисципліни, а календар лишається
+            видимим. Внутрішньої прокрутки немає, картка заняття з'являється під календарем (`StickyTop` підлаштовує
+            закріплення під висоту). Без результату правої колонки немає, закріплювати нічого. */}
+        {details ? <StickyTop topOffset={barHeight}>{calendarCard}</StickyTop> : calendarCard}
 
         {details && (
           <aside className="min-w-0 space-y-4" aria-label="Перетини та категорії дисциплін">
