@@ -1,4 +1,6 @@
-// Скелет (етап S): без поведінки. Реалізація — у наступному коміті.
+// Ручний вибір відповідника серед курсів розкладів (US-06, US-08). Чинний API (`PUT /disciplines/{id}/mapping`)
+// приймає будь-які курси чинних розкладів, не зайняті іншою дисципліною. Тут лише відбір і підписи для показу:
+// остаточно перевіряє сервер (409 MAPPING_CONFLICT). Зміна вже підтвердженого відповідника поза PR1.
 
 export interface CourseLike {
   id: string;
@@ -12,22 +14,40 @@ export interface MappingLike {
 }
 
 export interface CourseOption extends CourseLike {
+  /** Назва дисципліни, з якою курс уже зіставлено; `null` — курс вільний. */
   takenBy: string | null;
 }
 
-export function canPickManually(_status: string, _courseCount: number): boolean {
-  return false;
+/** Лише для дисциплін без підтвердженого відповідника і коли є з чого вибирати. */
+export function canPickManually(status: string, courseCount: number): boolean {
+  return courseCount > 0 && (status === "NOT_FOUND_IN_SCHEDULE" || status === "NEEDS_MATCHING_CONFIRMATION");
 }
 
 export function courseOptions(
-  _courses: readonly CourseLike[],
-  _mappings: readonly MappingLike[],
-  _disciplineId: string,
-  _disciplineNames: Record<string, string>,
+  courses: readonly CourseLike[],
+  mappings: readonly MappingLike[],
+  disciplineId: string,
+  disciplineNames: Record<string, string>,
 ): CourseOption[] {
-  return [];
+  const owner = new Map<string, string>();
+  for (const mapping of mappings) {
+    if (mapping.disciplineId === disciplineId) continue;
+    for (const courseId of mapping.courseRecordIds) owner.set(courseId, mapping.disciplineId);
+  }
+  return courses.map((course) => {
+    const ownerId = owner.get(course.id);
+    return {
+      ...course,
+      takenBy: ownerId === undefined ? null : (disciplineNames[ownerId] ?? "іншою дисципліною"),
+    };
+  });
 }
 
-export function canConfirmSelection(_selectedIds: readonly string[], _options: readonly CourseOption[]): boolean {
-  return false;
+/** Потрібен хоча б один курс, усі відомі й вільні. */
+export function canConfirmSelection(selectedIds: readonly string[], options: readonly CourseOption[]): boolean {
+  if (selectedIds.length === 0) return false;
+  return selectedIds.every((id) => {
+    const option = options.find((o) => o.id === id);
+    return option !== undefined && option.takenBy === null;
+  });
 }

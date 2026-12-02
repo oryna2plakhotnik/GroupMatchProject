@@ -71,6 +71,7 @@ export default function CheckPage() {
   const shownDisciplines =
     filter === "attention" ? sortByAttention(data.disciplines, orderSnapshot.current) : data.disciplines;
   const { complete: completeCount } = disciplineProgress(data.disciplines);
+  const disciplineNames = Object.fromEntries(data.disciplines.map((d) => [d.id, d.name]));
 
   if (runner.busy) {
     return (
@@ -203,6 +204,8 @@ export default function CheckPage() {
                     revision={revision}
                     weekLimit={data.period.effectiveWeekCount}
                     sessionSemester={data.period.semester}
+                    mappings={data.mappings}
+                    disciplineNames={disciplineNames}
                     onChanged={refresh}
                   />
                 ))}

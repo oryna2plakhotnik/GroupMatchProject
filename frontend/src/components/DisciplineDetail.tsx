@@ -15,6 +15,7 @@ import { duplicateClusters, withClusterPeers } from "../lib/duplicates";
 import { firstExistingId, removalFocusCandidates } from "../lib/focusReturn";
 import { groupProgress, lessonsCountLabel } from "../lib/groupSummary";
 import { CONFIRM_LABELS, DAY_SHORT_LABELS, DISCIPLINE_TYPE_LABELS } from "../lib/labels";
+import { canPickManually, type MappingLike } from "../lib/manualMapping";
 import { emptyDisciplineNote } from "../lib/mapping";
 import { disciplineActions, groupActions } from "../lib/menuActions";
 import {
@@ -41,6 +42,7 @@ import GroupConfirmButton from "./GroupConfirmButton";
 import GroupRenameForm from "./GroupRenameForm";
 import GuardedModal from "./GuardedModal";
 import LessonForm from "./LessonForm";
+import ManualMappingPicker from "./ManualMappingPicker";
 import LessonTable, { type LessonTableRow } from "./LessonTable";
 import MappingBlock from "./MappingBlock";
 
@@ -61,6 +63,9 @@ interface Props {
   weekLimit: number;
   /** Семестр сесії: потрібен формі типу й семестру. Без нього форма не показується. */
   sessionSemester?: Semester;
+  /** Підтверджені зіставлення сесії й назви дисциплін: для ручного вибору відповідника (E8). */
+  mappings?: MappingLike[];
+  disciplineNames?: Record<string, string>;
   onChanged: () => void | Promise<unknown>;
 }
 
@@ -77,6 +82,8 @@ export default function DisciplineDetail({
   revision,
   weekLimit,
   sessionSemester,
+  mappings = [],
+  disciplineNames = {},
   onChanged,
 }: Props) {
   // Ручне додавання й редагування заняття — в модальних вікнах; практичне, спільне для кількох груп, показано під
@@ -125,6 +132,16 @@ export default function DisciplineDetail({
   const emptyPanel = groups.length === 0 && (notFound || noScheduledClasses);
   const hasCourses = courses.length > 0;
   const canDeclare = canDeclareNoClasses(discipline, groups);
+  const manualPicker = canPickManually(discipline.status, courses.length) && (
+    <ManualMappingPicker
+      discipline={discipline}
+      courses={courses}
+      mappings={mappings}
+      disciplineNames={disciplineNames}
+      revision={revision}
+      onChanged={onChanged}
+    />
+  );
   // «Немає планових занять» з меню використовує ту саму мутацію, що й видима кнопка в панелі стану.
   const attendance = useAttendanceToggle({ discipline, revision, onChanged });
   const disciplineMenu = disciplineActions({
@@ -222,6 +239,7 @@ export default function DisciplineDetail({
             onChanged={onChanged}
           />
         )}
+        {discipline.status === "NEEDS_MATCHING_CONFIRMATION" && manualPicker}
 
         {lectures.length > 0 && (
           <section className="rounded-ctl bg-soft px-4 py-3">
@@ -374,6 +392,7 @@ export default function DisciplineDetail({
               {notFound && addToggle("primary")}
               <AttendanceButton discipline={discipline} revision={revision} onChanged={onChanged} />
             </div>
+            {notFound && manualPicker}
           </div>
         )}
 
