@@ -116,13 +116,13 @@ describe("ResultView: підсвічена картка дисципліни", (
     expect(view(compatible)).not.toContain("ring-2");
   });
 
-  it("кожна картка дисципліни клікабельна: має позначку цілі підсвічення й доступна з клавіатури", () => {
+  it("кожна картка дисципліни клікабельна: має позначку цілі підсвічення, а з клавіатури підсвічення вмикає кнопка в заголовку (рев'ю PR #201 №10)", () => {
     const html = view(compatible);
     for (const d of compatible.details!.disciplineAnalysis) {
       const open = html.match(new RegExp(`<article id="discipline-${d.disciplineId}"[^>]*>`))?.[0] ?? "";
       expect(open).toContain("data-focus-target");
-      expect(open).toContain('tabindex="0"');
-      expect(open).toContain('role="button"');
+      expect(open).not.toContain('role="button"');
+      expect(html).toMatch(new RegExp(`<article id="discipline-${d.disciplineId}"[\\s\\S]*?<h3[^>]*><button[^>]*aria-pressed`));
     }
   });
 });

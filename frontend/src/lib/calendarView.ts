@@ -119,9 +119,10 @@ export function overlapsForLesson(source: CalendarSource, lessonId: string, week
 export const isMarkedOverlap = (o: CalendarOverlapDTO) => o.kind !== "ALTERNATIVE_GROUPS";
 
 /**
- * Тон події. Перетини — лише з `calendarOverlaps` (geometry сітки висновків не дає). Колір — стан самого заняття, а не
- * допустимість його групи: заняття без перетину зелене, навіть коли група недопустима через інші заняття.
- * «Без перетину» (`ok`) стверджується лише для чинного результату з повним оглядом перетинів; інакше — `plain`.
+ * Тон події. Перетини — лише з `calendarOverlaps` (geometry сітки висновків не дає). Колір — стан самого заняття.
+ * «Без перетину» (`ok`, зелений) стверджується лише для чинного результату з повним оглядом перетинів і лише там, де
+ * зелений не читається як «допустимо»: не для занять недопустимої групи (`NOT_FEASIBLE`) і не за локального аналізу П-1
+ * (рев'ю PR #201 №6). В інших випадках — `plain` (нічого не стверджує).
  */
 export function lessonTone(source: CalendarSource, ctx: CalendarContext, lesson: LessonDTO, week?: number): EventTone {
   const marked = overlapsForLesson(source, lesson.id, week).filter(isMarkedOverlap);
@@ -132,7 +133,8 @@ export function lessonTone(source: CalendarSource, ctx: CalendarContext, lesson:
   const analysis = source.kind === "ANALYSIS" ? ctx.groupAnalysis : null;
   const compat = lesson.groupIds.map((id) => analysis?.find((a) => a.groupId === id)?.compatibility);
   if (groups.some((g) => g?.status === "UNCHECKED_MISSING_DATA") || compat.some((c) => c === "UNCHECKED")) return "neu";
-  if (source.kind === "ANALYSIS" && source.overlapOverviewComplete === true) return "ok";
+  const readsAsAdmissible = compat.some((c) => c === "NOT_FEASIBLE") || ctx.labelCtx?.mode === "LOCAL";
+  if (source.kind === "ANALYSIS" && source.overlapOverviewComplete === true && !readsAsAdmissible) return "ok";
   return "plain";
 }
 

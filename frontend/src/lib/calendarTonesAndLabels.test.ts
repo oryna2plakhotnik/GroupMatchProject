@@ -42,9 +42,13 @@ describe("колір заняття — стан самого заняття (п
     ] as never,
   });
 
-  it("заняття без перетину за повного огляду — ok, навіть коли його група недопустима", () => {
+  it("заняття без перетину за повного огляду й без недопустимої групи — ok", () => {
     expect(lessonTone(source(), ctx("FULL"), a1)).toBe("ok");
-    expect(lessonTone(source(), notFeasible(), a1)).toBe("ok");
+  });
+
+  it("рев'ю PR #201 №6: «без перетину» не фарбується зеленим для недопустимої групи та за локального аналізу П-1 (читалося б як «допустимо»)", () => {
+    expect(lessonTone(source(), notFeasible(), a1)).toBe("plain");
+    expect(lessonTone(source(), { ...ctx("FULL"), labelCtx: { mode: "LOCAL", coverage: "FULL" } }, a1)).toBe("plain");
   });
 
   it("без повного огляду перетинів або без аналізу «без перетину» не стверджується: plain", () => {
