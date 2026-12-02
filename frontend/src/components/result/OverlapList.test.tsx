@@ -8,7 +8,7 @@ import OverlapList from "./OverlapList";
 const d = noSolution.details!;
 const html = (overlaps = d.calendarOverlaps, overviewComplete = true) =>
   renderToStaticMarkup(
-    <OverlapList overlaps={overlaps} catalog={d.catalog} groups={d.groupCategories} overviewComplete={overviewComplete} />,
+    <OverlapList overlaps={overlaps} catalog={d.catalog} groups={d.groupCategories} overviewComplete={overviewComplete} classificationMode="GLOBAL" />,
   );
 const text = (h: string) => h.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 
@@ -72,7 +72,7 @@ describe("OverlapList: скорочений вигляд", () => {
       singleReplacement: null,
       packageIds: [],
     }));
-    const render = (isInevitable: boolean | null) =>
+    const render = (isInevitable: boolean | null, classificationMode: "GLOBAL" | "LOCAL" | "NONE" = "GLOBAL") =>
       text(
         renderToStaticMarkup(
           <OverlapList
@@ -86,12 +86,22 @@ describe("OverlapList: скорочений вигляд", () => {
             catalog={catalog}
             groups={analyses}
             overviewComplete
+            classificationMode={classificationMode}
           />,
         ),
       );
 
     it("«Можна уникнути» показує, групу якої дисципліни можна обрати, і всі підхожі групи", () => {
       expect(render(false)).toContain("можна обрати Дисципліна А: Гр. 2, Гр. 3");
+    });
+
+    it("за локального П-1 довгого пояснення з умовами П-1 на сторінці немає (воно у звіті), підказка з групами лишається", () => {
+      for (const mode of ["LOCAL", "NONE"] as const) {
+        const t = render(false, mode);
+        expect(t).toContain("можна обрати Дисципліна А: Гр. 2, Гр. 3");
+        expect(t).not.toContain("Локально за П-1");
+        expect(t).not.toContain("Цей перетин можна уникнути");
+      }
     });
 
     it("«Можна уникнути»: поруч із підказкою — пояснення з DTO, що зробити й за яких умов (не безумовно)", () => {

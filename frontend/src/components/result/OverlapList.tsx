@@ -14,6 +14,8 @@ interface Props {
   /** `groupCategories`: за ними визначаються допустимі групи для підказки «що змінити». */
   groups: GroupAnalysis[];
   overviewComplete: boolean;
+  /** Режим категоризації: за `LOCAL` (П-1) довге пояснення з умовами П-1 на сторінці не показується — воно є у звіті. */
+  classificationMode: "GLOBAL" | "LOCAL" | "NONE";
 }
 
 interface Badge {
@@ -43,9 +45,9 @@ function rank(o: CalendarOverlapDTO): number {
 
 /**
  * Перелік перетинів (§6.7) у скороченому вигляді: два заняття, час і мітка «неминучий» / «можна уникнути» / «не встановлено».
- * Лише для «Можна уникнути» додається пояснення з DTO (що зробити, щоб уникнути, і за яких умов) та підказка з групами.
+ * Лише для «Можна уникнути» додається підказка з групами й (за глобальної категоризації) пояснення з DTO.
  */
-export default function OverlapList({ overlaps, catalog, groups, overviewComplete }: Props) {
+export default function OverlapList({ overlaps, catalog, groups, overviewComplete, classificationMode }: Props) {
   const label = (lessonId: string) => {
     const lesson = catalog.lessons.find((l) => l.id === lessonId);
     if (!lesson) return "невідоме заняття";
@@ -90,8 +92,8 @@ export default function OverlapList({ overlaps, catalog, groups, overviewComplet
                         </span>
                       </p>
                     ))}
-                    {/* Що зробити, щоб уникнути перетину, і за яких умов: дослівно з DTO (за П-1 тут умови локального контексту). */}
-                    <p className="text-muted">{o.explanation}</p>
+                    {/* Пояснення з DTO дослівно. За локального П-1 його текст — довгі умови опорного контексту: на сторінці їх немає (є у звіті). */}
+                    {classificationMode === "GLOBAL" && <p className="text-muted">{o.explanation}</p>}
                   </>
                 )}
               </li>
