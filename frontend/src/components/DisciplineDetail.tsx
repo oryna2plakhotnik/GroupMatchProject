@@ -18,6 +18,7 @@ import {
   EDIT_TOGGLE_OPEN,
   LESSON_TYPE_LABELS,
 } from "../lib/labels";
+import { disciplineSources } from "../lib/disciplineSource";
 import { emptyDisciplineNote, lessonSources, unplacedReasonLabels } from "../lib/mapping";
 import {
   dataCompleteView,
@@ -60,8 +61,6 @@ interface Props {
   weekLimit: number;
   /** Семестр сесії: потрібен формі типу й семестру. Без нього форма не показується. */
   sessionSemester?: Semester;
-  /** Початково згорнута: лишається заголовок зі станом, решту можна розгорнути (фільтр «Потребують дій» на /check). */
-  collapsedByDefault?: boolean;
   onChanged: () => void | Promise<unknown>;
 }
 
@@ -149,7 +148,6 @@ export default function DisciplineDetail({
   revision,
   weekLimit,
   sessionSemester,
-  collapsedByDefault = false,
   onChanged,
 }: Props) {
   const [open, setOpen] = useState(false);
@@ -166,59 +164,40 @@ export default function DisciplineDetail({
     `${l.type === "LECTURE" ? "спільна лекція" : l.type === "PRACTICE" ? "практичне" : "тип не визначено"}, ${l.day ? DAY_SHORT_LABELS[l.day] : "день не вказано"} ${l.startTime ?? "?"}`;
   const [editOpen, setEditOpen] = useState(false);
   const edited = manuallyEditedView(discipline.provenance.manuallyEditedFields);
-  const [expanded, setExpanded] = useState(!collapsedByDefault);
-  const bodyId = `discipline-${discipline.id}-body`;
   const lessonById = new Map(lessons.map((l) => [l.id, l]));
   const lectures = lessons.filter((l) => l.type === "LECTURE");
+  const sources = disciplineSources([...groups, ...lessons], files);
+  // «Немає планових занять» — окремий стан, а не оцінка зіставлення чи повноти: чипи «Відповідник» і «Повнота» не потрібні.
+  const noScheduledClasses = discipline.status === "NO_SCHEDULED_CLASSES";
+  const mappingView = disciplineStatusView(discipline.status);
+  const completeView = dataCompleteView(discipline.dataComplete);
 
   return (
     <Card as="li" className="space-y-3.5">
-      {/* Праворуч нагорі завжди чип повноти даних і стрілка розгортання. Назва й статус зіставлення — зліва: на desktop
-          статус стоїть біля назви, а за довгої назви переходить на новий рядок; на mobile (`max-sm:contents`) він завжди
-          окремим рядком на всю ширину під назвою, щоб текст чипа не ламався в вузькій колонці. */}
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 sm:flex-nowrap">
-        <div className="max-sm:contents sm:flex sm:min-w-0 sm:flex-1 sm:flex-wrap sm:items-start sm:gap-x-3 sm:gap-y-2">
-          <div className="min-w-0 max-w-full max-sm:flex-1">
-            <h3 ref={heading} tabIndex={-1} className="text-h3 outline-none">
-              {discipline.name}
-            </h3>
-            <p className="text-small text-muted">
-              {discipline.type ? DISCIPLINE_TYPE_LABELS[discipline.type] : "Тип не визначено"}
-              {!expanded && ` · груп: ${groups.length}`}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 max-sm:order-3 max-sm:basis-full">
-            <StatusChip view={disciplineStatusView(discipline.status)} />
-            {discipline.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
-            {edited && <StatusChip view={edited} />}
-          </div>
-        </div>
-        {/* Висота 24 px = висоті першого рядка заголовка: чип і стрілка стоять на його рівні, а не посередині блоку. */}
-        <div className="flex h-6 shrink-0 items-center gap-2 max-sm:order-2">
-          {(() => {
-            const view = dataCompleteView(discipline.dataComplete);
-            return (
-              <Chip tone={view.tone} icon={view.icon}>
-                {/* На вузькому екрані — коротко («Повні»/«Неповні»), щоб лишалось місце для назви. */}
-                <span className="sm:hidden">{discipline.dataComplete ? "Повні" : "Неповні"}</span>
-                <span className="hidden sm:inline">{view.label}</span>
-              </Chip>
-            );
-          })()}
-          <button
-            type="button"
-            aria-expanded={expanded}
-            aria-controls={bodyId}
-            aria-label={`${expanded ? "Згорнути" : "Розгорнути"} дисципліну: ${discipline.name}`}
-            onClick={() => setExpanded(!expanded)}
-            className="-my-1 grid h-8 w-8 place-items-center rounded-ctl text-muted hover:bg-soft hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            <Icon name={expanded ? "chevron-up" : "chevron-down"} size={20} />
-          </button>
+      <div className="min-w-0 space-y-2">
+        <p className="text-small text-muted">
+          {discipline.type ? DISCIPLINE_TYPE_LABELS[discipline.type] : "Тип не визначено"}
+          {sources.length > 0 && ` · Джерело: ${sources.join(", ")}`}
+        </p>
+        <h3 ref={heading} tabIndex={-1} className="text-h3 outline-none">
+          {discipline.name}
+        </h3>
+        {/* Два окремі стани: зіставлення з розкладом і повнота даних груп. Підтверджений відповідник не означає повноти. */}
+        <div className="flex flex-wrap items-center gap-2">
+          {noScheduledClasses ? (
+            <StatusChip view={mappingView} />
+          ) : (
+            <>
+              <StatusChip view={{ ...mappingView, label: `Відповідник: ${mappingView.label}` }} />
+              <StatusChip view={{ ...completeView, label: `Повнота: ${completeView.label}` }} />
+            </>
+          )}
+          {discipline.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
+          {edited && <StatusChip view={edited} />}
         </div>
       </div>
 
-      <div id={bodyId} hidden={!expanded} className="space-y-3.5">
+      <div className="space-y-3.5">
         {canDeclareNoClasses(discipline, groups) ? (
           <AttendanceButton discipline={discipline} revision={revision} onChanged={onChanged} />
         ) : (

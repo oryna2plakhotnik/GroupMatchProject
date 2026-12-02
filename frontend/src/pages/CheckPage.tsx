@@ -63,7 +63,7 @@ export default function CheckPage() {
   if (initialFilter.current === null) initialFilter.current = attentionIds.size > 0 ? "attention" : "all";
   if (orderSnapshot.current === null) orderSnapshot.current = attentionIds;
   const filter: Filter = filterChoice ?? initialFilter.current;
-  // У режимі «Потребують дій» такі дисципліни йдуть першими й розгорнуті, решта згорнута (не прихована).
+  // У режимі «Потребують дій» такі дисципліни йдуть першими, решта лишається нижче (не прихована).
   const shownDisciplines =
     filter === "attention" ? sortByAttention(data.disciplines, orderSnapshot.current) : data.disciplines;
   const { complete: completeCount } = disciplineProgress(data.disciplines);
@@ -105,7 +105,7 @@ export default function CheckPage() {
           <h1 className="text-h1">Перевірка дисциплін ІНП</h1>
           <p className="text-body text-muted">
           {filter === "attention"
-            ? "Спочатку показані дисципліни, які потребують вашої уваги. Решту згорнуто для зручності."
+            ? "Спочатку показані дисципліни, які потребують вашої уваги."
             : "Перевірте розпізнані дисципліни. Якщо чогось бракує, додайте групи й заняття вручну."}
           </p>
         </div>
@@ -182,14 +182,12 @@ export default function CheckPage() {
           {data.disciplines.length > 0 && (
             <section aria-label="Дисципліни ІНП" className="space-y-3">
               {filter === "attention" && attentionIds.size === 0 && (
-                <Alert tone="ok">Жодна дисципліна не потребує дій. Усі дисципліни згорнуто: розгорніть потрібну.</Alert>
+                <Alert tone="ok">Жодна дисципліна не потребує дій.</Alert>
               )}
               <ul className="space-y-3">
                 {shownDisciplines.map((d) => (
                   <DisciplineDetail
-                    // Ключ із режимом: після зміни фільтра картки отримують початковий стан (розгорнуті чи згорнуті).
-                    key={`${d.id}-${filter}`}
-                    collapsedByDefault={filter === "attention" && !attentionIds.has(d.id)}
+                    key={d.id}
                     discipline={d}
                     groups={data.groups.filter((g) => g.disciplineId === d.id)}
                     lessons={data.lessons.filter((l) => l.disciplineId === d.id)}
