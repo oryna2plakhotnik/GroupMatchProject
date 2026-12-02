@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { LessonDTO } from "../api";
 import { lesson } from "../dev/fixtures/analysis/builders";
 import { compatibleCatalog, partialCatalog } from "../dev/fixtures/analysis";
-import { emptySlots, groupByDay, layoutDay, lessonsForWeek, timeAxis, toMinutes, visibleDays } from "./calendarLayout";
+import { emptySlots, groupByDay, unplacedCount, layoutDay, lessonsForWeek, timeAxis, toMinutes, visibleDays } from "./calendarLayout";
 
 const ev = (id: string, startTime: string, endTime: string) => ({ id, startTime, endTime });
 
@@ -162,5 +162,20 @@ describe("emptySlots", () => {
   it("порожній рядок не дає від'ємних значень", () => {
     expect(emptySlots([])).toEqual([]);
     expect(emptySlots([0, 0])).toEqual([0, 0]);
+  });
+});
+
+describe("unplacedCount", () => {
+  const l = (id: string, over: Parameters<typeof lesson>[0]) => lesson({ ...over, id });
+  const ok = l("ok", { id: "ok", disciplineId: "d", groupIds: ["g"], weeks: [1, 2] });
+
+  it("розміщені заняття й відсутність записів — 0", () => {
+    expect(unplacedCount([ok], 0, 14)).toBe(0);
+  });
+
+  it("рахує нерозміщені заняття, придатні-за-статусом без придатних тижнів і нерозібрані записи", () => {
+    const unplaced = l("u", { id: "u", disciplineId: "d", groupIds: ["g"], unplacedReasons: ["MISSING_DAY"] });
+    const badWeeks = l("w", { id: "w", disciplineId: "d", groupIds: ["g"], weeks: [30] });
+    expect(unplacedCount([ok, unplaced, badWeeks], 2, 14)).toBe(4);
   });
 });

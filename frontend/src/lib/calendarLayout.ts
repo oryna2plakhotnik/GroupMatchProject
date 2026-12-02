@@ -144,3 +144,12 @@ export function emptySlots(counts: readonly number[]): number[] {
   const max = Math.max(0, ...counts);
   return counts.map((count) => max - count);
 }
+
+/**
+ * Скільки записів не вдалося розмістити: `UNPLACED`-заняття, `PLACEABLE`-заняття без придатних тижнів і нерозібрані
+ * записи. Один підрахунок для переліку й для рішення, чи показувати блок.
+ */
+export function unplacedCount(lessons: readonly LessonDTO[], recordCount: number, weekCount: number): number {
+  const unplaced = lessons.filter((l) => l.calendarPlacement.status === "UNPLACED").length;
+  return unplaced + placementIssues(lessons, weekCount).length + recordCount;
+}

@@ -1,5 +1,5 @@
 import type { LessonDTO, UnresolvedRecordDTO } from "../../api";
-import { placementIssues } from "../../lib/calendarLayout";
+import { placementIssues, unplacedCount } from "../../lib/calendarLayout";
 import { disciplineName, groupsLabel, type CalendarContext } from "../../lib/calendarView";
 import { PLACEABLE_UNUSABLE_TEXT, PLACEMENT_REASON_LABELS } from "../../lib/analysisLabels";
 import Chip from "../../ui/Chip";
@@ -16,7 +16,7 @@ interface Props {
 export default function UnplacedList({ lessons, records, ctx, weekCount }: Props) {
   const unplaced = lessons.filter((l) => l.calendarPlacement.status === "UNPLACED");
   const inconsistent = placementIssues(lessons, weekCount);
-  const total = unplaced.length + inconsistent.length + records.length;
+  const total = unplacedCount(lessons, records.length, weekCount);
   return (
     <section aria-labelledby="unplaced-title" className="space-y-2">
       <div className="flex items-center justify-between gap-2">
@@ -55,7 +55,6 @@ export default function UnplacedList({ lessons, records, ctx, weekCount }: Props
           ))}
         </ul>
       )}
-      <p className="text-small text-muted">Невідомі тижні не означають, що заняття проходить щотижня.</p>
     </section>
   );
 }

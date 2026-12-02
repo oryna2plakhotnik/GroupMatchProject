@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { compatible, compatibleCatalog, inputFor, INPUT_REVISION, noSolution, running, timedOut } from "../../dev/fixtures/analysis";
+import { compatible, compatibleCatalog, inputFor, INPUT_REVISION, noSolution, partial, partialCatalog, running, timedOut } from "../../dev/fixtures/analysis";
 import type { AnalysisDTO } from "../../api";
 import { toCalendarSource } from "../../lib/analysisView";
 import { buildCalendarContext } from "../../lib/calendarView";
@@ -61,9 +61,14 @@ describe("«Не вдалося розмістити»: окремо від ка
   const input = inputFor(compatibleCatalog);
   const props = { input, analysis: compatible, revision: INPUT_REVISION };
 
-  it("ResultCalendar більше не містить секції нерозміщених, ResultUnplaced містить", () => {
-    expect(renderToStaticMarkup(<ResultCalendar {...props} />)).not.toContain("Не вдалося розмістити в календарі");
-    expect(renderToStaticMarkup(<ResultUnplaced {...props} />)).toContain("Не вдалося розмістити в календарі");
+  it("ResultCalendar не містить секції нерозміщених; ResultUnplaced показує її, коли нерозміщені є", () => {
+    const withUnplaced = { input: inputFor(partialCatalog, "PARTIAL"), analysis: partial, revision: INPUT_REVISION };
+    expect(renderToStaticMarkup(<ResultCalendar {...withUnplaced} />)).not.toContain("Не вдалося розмістити в календарі");
+    expect(renderToStaticMarkup(<ResultUnplaced {...withUnplaced} />)).toContain("Не вдалося розмістити в календарі");
+  });
+
+  it("коли нерозміщених немає (0), блоку «Не вдалося розмістити» на /result немає зовсім", () => {
+    expect(renderToStaticMarkup(<ResultUnplaced {...props} />)).toBe("");
   });
 
   it("AllLessonsCalendar за замовчуванням лишає секцію (dev-сторінка), з showUnplaced={false} — прибирає", () => {
