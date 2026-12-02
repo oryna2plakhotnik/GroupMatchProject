@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { AnalysisDTO, AnalysisDetails } from "../api";
 import AllLessonsCalendar from "../components/calendar/AllLessonsCalendar";
 import { toCalendarSource } from "../lib/analysisView";
+import { toggleFocus, type Focus } from "../lib/calendarFocus";
 import { buildCalendarContext } from "../lib/calendarView";
 import Alert from "../ui/Alert";
 import {
@@ -29,7 +30,7 @@ const catalogOf = (details: AnalysisDetails | null | undefined) => details?.cata
 
 export default function ResultPreviewPage() {
   const [name, setName] = useState(Object.keys(FIXTURES)[0]);
-  const [focused, setFocused] = useState<string | null>(null);
+  const [focused, setFocused] = useState<Focus | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
   const analysis = FIXTURES[name];
@@ -66,9 +67,11 @@ export default function ResultPreviewPage() {
           key={name}
           source={source}
           context={context}
-          focusedGroupId={focused}
-          onFocusGroup={setFocused}
-          onOpenAlternatives={(id) => setNote(`Перехід до картки альтернатив дисципліни ${id} (на /result — прокручування).`)}
+          focusedGroupIds={focused ? focused.groupIds : []}
+          onLessonClick={(lesson) => {
+            setFocused(toggleFocus(focused, lesson));
+            setNote(`Клік по занятті: підсвічення групи; на /result також прогортання до картки дисципліни ${lesson.disciplineId}.`);
+          }}
         />
         {note && <p className="mt-3 text-small text-muted">{note}</p>}
       </div>

@@ -76,7 +76,7 @@ describe("«Не вдалося розмістити»: окремо від ка
     const context = buildCalendarContext(input, compatible, source);
     const render = (extra: { showUnplaced?: boolean }) =>
       renderToStaticMarkup(
-        <AllLessonsCalendar source={source} context={context} focusedGroupId={null} onFocusGroup={noop} {...extra} />,
+        <AllLessonsCalendar source={source} context={context} focusedGroupIds={[]} {...extra} />,
       );
     expect(render({})).toContain("Не вдалося розмістити в календарі");
     expect(render({ showUnplaced: false })).not.toContain("Не вдалося розмістити в календарі");

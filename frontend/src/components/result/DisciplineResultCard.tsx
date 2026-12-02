@@ -1,8 +1,8 @@
 import { useState } from "react";
+import { FOCUS_TARGET_ATTR } from "../../lib/calendarFocus";
 import type { CalendarOverlapDTO, DisciplineAnalysis, GroupAnalysis } from "../../api";
 import { disciplineName } from "../../lib/analysisView";
 import { buildDisciplineCardView, type RowTone } from "../../lib/disciplineCardView";
-import Card from "../../ui/Card";
 import Chip from "../../ui/Chip";
 import type { Catalog } from "./catalog";
 
@@ -13,6 +13,10 @@ interface Props {
   /** Перетини з результату: з них кожне заняття отримує стан «вільно» або «перетин». */
   overlaps: CalendarOverlapDTO[];
   overviewComplete: boolean;
+  /** Підсвічена за кліком по занятті календаря. */
+  highlighted?: boolean;
+  /** Клік (Enter, пробіл) по картці підсвічує її дисципліну в календарі. */
+  onToggleHighlight?: () => void;
 }
 
 const STATUS_TEXT: Record<RowTone, string> = { ok: "text-ok-fg", err: "text-err-fg", muted: "text-muted", plain: "" };
@@ -37,10 +41,25 @@ function RowTitle({ title }: { title: string }) {
 }
 
 /** Картка дисципліни (§6.5) у скороченому вигляді: назва й мітка категорії, «тип · кількість груп» і по рядку на кожне заняття («вільно» / «перетин»). */
-export default function DisciplineResultCard({ analysis, groups, catalog, overlaps, overviewComplete }: Props) {
+export default function DisciplineResultCard({ analysis, groups, catalog, overlaps, overviewComplete, highlighted = false, onToggleHighlight }: Props) {
   const view = buildDisciplineCardView({ analysis, groups, catalog, overlaps, overviewComplete });
   return (
-    <Card as="article" id={`discipline-${analysis.disciplineId}`} className="space-y-3">
+    // Не `Card`: це клікабельна ціль підсвічення (role="button"), яку можна активувати з клавіатури.
+    <article
+      id={`discipline-${analysis.disciplineId}`}
+      role="button"
+      tabIndex={0}
+      aria-pressed={highlighted}
+      {...{ [FOCUS_TARGET_ATTR]: "" }}
+      onClick={onToggleHighlight}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onToggleHighlight?.();
+        }
+      }}
+      className={`cursor-pointer space-y-3 rounded-card border border-line bg-card p-5 lg:scroll-mt-44 ${highlighted ? "ring-2 ring-accent" : ""}`}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-h3">{disciplineName(catalog, analysis.disciplineId)}</h3>
@@ -87,6 +106,6 @@ export default function DisciplineResultCard({ analysis, groups, catalog, overla
           ))}
         </ul>
       )}
-    </Card>
+    </article>
   );
 }

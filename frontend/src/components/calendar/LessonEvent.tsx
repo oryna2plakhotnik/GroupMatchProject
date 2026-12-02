@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { FOCUS_TARGET_ATTR } from "../../lib/calendarFocus";
 import { toneIcon, type EventTone } from "../../lib/calendarView";
 import Icon from "../../ui/Icon";
 
@@ -16,17 +17,16 @@ interface Props {
   ariaLabel: string;
   tone: EventTone;
   focused: boolean;
-  selected: boolean;
   onOpen: () => void;
 }
 
 /**
  * Одна подія календаря (фіксованої висоти: назва до двох рядків, підпис групи — один). Якщо назва не вміщується, сам
  * текст обрізається до «…» (підбирається виміром у прихованому дзеркалі, тож крапки не накладаються на літери й
- * не відриваються пробілом); підпис скорочується через `text-overflow`. Клік розгортає назву й підпис повністю — кнопка з повним `aria-label` (з часом). Час на картці не дублюється: він у лівій осі сітки.
+ * не відриваються пробілом); підпис скорочується через `text-overflow`. Клік розгортає назву й підпис повністю і веде до картки дисципліни справа (`onOpen`) — кнопка з повним `aria-label` (з часом). Час на картці не дублюється: він у лівій осі сітки.
  * Стан дублюється іконкою чи пунктиром, а для «без перетину» — лівою смугою й `aria-label`.
  */
-export default function LessonEvent({ title, subtitle, ariaLabel, tone, focused, selected, onOpen }: Props) {
+export default function LessonEvent({ title, subtitle, ariaLabel, tone, focused, onOpen }: Props) {
   const [expanded, setExpanded] = useState(false);
   const icon = toneIcon(tone);
   const [shown, setShown] = useState(title);
@@ -70,19 +70,18 @@ export default function LessonEvent({ title, subtitle, ariaLabel, tone, focused,
     return () => observer.disconnect();
   }, [title, expanded, icon]);
   const ring = focused ? "outline outline-2 outline-offset-1 outline-accent" : "";
-  const sel = selected ? "ring-2 ring-sel-hover" : "";
   return (
     <button
       type="button"
       aria-label={ariaLabel}
-      aria-current={selected || undefined}
       data-focused={focused || undefined}
+      {...{ [FOCUS_TARGET_ATTR]: "" }}
       aria-expanded={expanded}
       onClick={() => {
         setExpanded((v) => !v);
         onOpen();
       }}
-      className={`relative flex min-w-0 flex-col overflow-hidden rounded-md border px-1.5 py-1 text-left ${expanded ? "min-h-[58px]" : "h-[58px]"} text-[12px] leading-4 text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${TONES[tone]} ${ring} ${sel}`}
+      className={`relative flex min-w-0 flex-col overflow-hidden rounded-md border px-1.5 py-1 text-left ${expanded ? "min-h-[58px]" : "h-[58px]"} text-[12px] leading-4 text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${TONES[tone]} ${ring}`}
     >
       {icon && <Icon name={icon.name} size={13} className={`absolute right-1.5 top-1 ${icon.className}`} />}
       {/* Назва — до двох рядків, обрізана разом із «…»; підпис групи — один рядок (text-overflow). */}

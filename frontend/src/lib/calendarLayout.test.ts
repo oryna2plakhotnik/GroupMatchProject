@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { LessonDTO } from "../api";
 import { lesson } from "../dev/fixtures/analysis/builders";
 import { compatibleCatalog, partialCatalog } from "../dev/fixtures/analysis";
-import { emptySlots, groupByDay, unplacedCount, layoutDay, lessonsForWeek, timeAxis, toMinutes, visibleDays } from "./calendarLayout";
+import { emptySlots, groupByDay, unplacedCount, weekForDiscipline, layoutDay, lessonsForWeek, timeAxis, toMinutes, visibleDays } from "./calendarLayout";
 
 const ev = (id: string, startTime: string, endTime: string) => ({ id, startTime, endTime });
 
@@ -177,5 +177,33 @@ describe("unplacedCount", () => {
     const unplaced = l("u", { id: "u", disciplineId: "d", groupIds: ["g"], unplacedReasons: ["MISSING_DAY"] });
     const badWeeks = l("w", { id: "w", disciplineId: "d", groupIds: ["g"], weeks: [30] });
     expect(unplacedCount([ok, unplaced, badWeeks], 2, 14)).toBe(4);
+  });
+});
+
+describe("weekForDiscipline: тиждень, на який перекинути календар при виборі дисципліни", () => {
+  const d = (id: string, weeks: number[] | null, disciplineId = "dA", extra: Parameters<typeof lesson>[0] extends infer T ? Partial<T> : never = {}) =>
+    lesson({ id, disciplineId, groupIds: ["g"], weeks, ...extra });
+  const starts7 = [d("a", [7, 8, 9, 10]), d("b", [9, 10, 11])];
+
+  it("дисципліни немає в поточному тижні — перший тиждень, де вона зустрічається (7)", () => {
+    expect(weekForDiscipline(starts7, "dA", 1, 15)).toBe(7);
+  });
+
+  it("у поточному тижні заняття дисципліни вже є — тиждень не змінюється", () => {
+    expect(weekForDiscipline(starts7, "dA", 9, 15)).toBe(9);
+  });
+
+  it("тижні перераховані не підряд — береться найменший; чужі дисципліни не враховуються", () => {
+    const lessons = [d("a", [12, 3, 8]), d("b", [1], "dB")];
+    expect(weekForDiscipline(lessons, "dA", 1, 15)).toBe(3);
+  });
+
+  it("тижні поза 1..weekCount і нерозміщені заняття ігноруються", () => {
+    const lessons = [d("a", [20, 30]), d("b", [5], "dA", { day: null })];
+    expect(weekForDiscipline(lessons, "dA", 2, 15)).toBe(2);
+  });
+
+  it("заняття без тижнів (невідомо) тиждень не змінюють: невідомі тижні не означають «щотижня»", () => {
+    expect(weekForDiscipline([d("a", null)], "dA", 4, 15)).toBe(4);
   });
 });

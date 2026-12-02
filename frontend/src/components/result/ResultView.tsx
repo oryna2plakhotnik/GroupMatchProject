@@ -26,10 +26,14 @@ interface Props {
   actions?: ReactNode;
   /** «Не вдалося розмістити в календарі»: у правій колонці після перетинів. */
   unplaced?: ReactNode;
+  /** Дисципліна, підсвічена кліком по занятті календаря: її картка отримує рамку. */
+  highlightedDisciplineId?: string | null;
+  /** Клік по картці дисципліни: підсвічує її в календарі (повторний — знімає). */
+  onDisciplineClick?: (disciplineId: string) => void;
 }
 
 /** Вміст сторінки результату для чинного запису аналізу (epics/05 §6.4–§6.5). Тексти пояснень — дослівно з DTO. */
-export default function ResultView({ analysis, busy, onRerun, onCheckState, calendar, actions, unplaced }: Props) {
+export default function ResultView({ analysis, busy, onRerun, onCheckState, calendar, actions, unplaced, highlightedDisciplineId = null, onDisciplineClick }: Props) {
   const status = overallStatus(analysis);
   const details = analysis.details;
   const running = analysis.executionStatus === "RUNNING";
@@ -108,6 +112,8 @@ export default function ResultView({ analysis, busy, onRerun, onCheckState, cale
                   catalog={details.catalog}
                   overlaps={details.calendarOverlaps}
                   overviewComplete={details.overlapOverviewComplete}
+                  highlighted={d.disciplineId === highlightedDisciplineId}
+                  onToggleHighlight={() => onDisciplineClick?.(d.disciplineId)}
                 />
               ))}
             </section>

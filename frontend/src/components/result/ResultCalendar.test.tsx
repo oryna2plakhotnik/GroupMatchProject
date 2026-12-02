@@ -74,6 +74,35 @@ describe("ResultCalendar: чинний COMPLETED", () => {
     expect(t).not.toMatch(/спільна лекція: групи|лекція: група/);
   });
 
+  it("підсвічення: заняття групи позначені, решта ні; банера з кнопкою «Зняти підсвічування» немає", () => {
+    const focus = { key: "l-А1", disciplineId: "d-А", groupIds: ["g-А1"] };
+    const html = renderToStaticMarkup(
+      <ResultCalendar input={inputFor(compatibleCatalog)} analysis={compatible} revision={INPUT_REVISION} focus={focus} onFocusChange={noop} />,
+    );
+    const expected = compatibleCatalog.lessons.filter((l) => l.groupIds.includes("g-А1") && l.weeks?.includes(1)).length;
+    expect(expected).toBeGreaterThan(0);
+    // Кожне заняття є і в сітці (широкий екран), і в переліку за днями (вузький): позначки по дві на заняття.
+    expect(html.match(/data-focused="true"/g) ?? []).toHaveLength(expected * 2);
+    expect(html).not.toContain("Зняти підсвічування");
+    expect(html).not.toContain("Підсвічено групу");
+  });
+
+  it("кожне заняття календаря має позначку, за якою клік по ньому не вважається кліком деінде", () => {
+    const html = view(inputFor(compatibleCatalog), compatible);
+    expect(html).toContain("data-focus-target");
+  });
+
+  it("тиждень можна задати ззовні (перекидання при виборі дисципліни справа)", () => {
+    const html = renderToStaticMarkup(
+      <ResultCalendar input={inputFor(compatibleCatalog)} analysis={compatible} revision={INPUT_REVISION} week={7} />,
+    );
+    expect(text(html)).toContain("Тиждень 7 з");
+  });
+
+  it("без підсвічення жодне заняття не позначене", () => {
+    expect(view(inputFor(compatibleCatalog), compatible)).not.toContain("data-focused");
+  });
+
   it("зеленої галочки на заняттях немає", () => {
     const html = view(inputFor(compatibleCatalog), compatible);
     expect(html).not.toContain("text-ok-fg");

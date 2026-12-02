@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import ErrorNote from "../components/ErrorNote";
 import ResultCalendar from "../components/result/ResultCalendar";
@@ -6,6 +6,8 @@ import ResultUnplaced from "../components/result/ResultUnplaced";
 import ResultView from "../components/result/ResultView";
 import AnalysisWaiting from "../components/result/AnalysisWaiting";
 import { exportAvailability, resultValidity } from "../lib/analysisView";
+import { clearsFocus, toggleDisciplineFocus, type Focus } from "../lib/calendarFocus";
+import { weekForDiscipline } from "../lib/calendarLayout";
 import { exportBlockedMessage } from "../report/reportFlow";
 import { chooseScope } from "../lib/runAnalysis";
 import { useAnalysis } from "../lib/useAnalysis";
@@ -23,6 +25,17 @@ export default function ResultPage() {
   const runner = useRunAnalysis();
   // Тиждень, показаний у календарі: передається у `/report`, щоб знімок збігався з побаченим (epics/06 §6.6).
   const [week, setWeek] = useState(1);
+  // Підсвічення за кліком по занятті календаря: підсвічує групу в календарі й картку дисципліни справа.
+  const [focus, setFocus] = useState<Focus | null>(null);
+  // Клік деінде (не по занятті календаря) скидає підсвічення; по занятті — його переносить чи знімає `toggleFocus`.
+  useEffect(() => {
+    if (!focus) return;
+    const onClick = (event: MouseEvent) => {
+      if (clearsFocus(event.target as Element | null)) setFocus(null);
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, [focus]);
 
   if (!sessionId) return <Navigate to="/" replace />;
   if (input.isPending || analysis.isPending) return <p className="text-muted">Завантажуємо результат…</p>;
@@ -93,7 +106,28 @@ export default function ResultPage() {
             busy={runner.busy || analysis.isFetching}
             onRerun={rerun}
             onCheckState={checkState}
-            calendar={<ResultCalendar input={input.data.data} analysis={current} revision={revision} onWeekChange={setWeek} />}
+            calendar={
+              <ResultCalendar
+                input={input.data.data}
+                analysis={current}
+                revision={revision}
+                onWeekChange={setWeek}
+                week={week}
+                focus={focus}
+                onFocusChange={setFocus}
+              />
+            }
+            highlightedDisciplineId={focus?.disciplineId ?? null}
+            onDisciplineClick={(disciplineId) => {
+              const details = current.details;
+              const groupIds = (details?.catalog.groups ?? []).filter((g) => g.disciplineId === disciplineId).map((g) => g.id);
+              const next = toggleDisciplineFocus(focus, disciplineId, groupIds);
+              setFocus(next);
+              // Обрано дисципліну: календар перекидається на тиждень, де вона зустрічається (на поточному, якщо вона там є).
+              if (next && details) {
+                setWeek(weekForDiscipline(details.catalog.lessons, disciplineId, week, details.period.effectiveWeekCount));
+              }
+            }}
             actions={reportAction}
             unplaced={<ResultUnplaced input={input.data.data} analysis={current} revision={revision} />}
           />

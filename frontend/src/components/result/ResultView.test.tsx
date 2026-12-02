@@ -99,3 +99,30 @@ describe("ResultView: перетини", () => {
     expect(t).not.toContain("Перетин при поєднанні цих груп");
   });
 });
+
+describe("ResultView: підсвічена картка дисципліни", () => {
+  const cardClass = (html: string, id: string) => html.match(new RegExp(`<article id="discipline-${id}"[^>]*class="([^"]*)"`))?.[1] ?? "";
+  const id = compatible.details!.disciplineAnalysis[0].disciplineId;
+
+  it("картка обраної дисципліни має рамку-підсвічення, решта — ні", () => {
+    const html = renderToStaticMarkup(
+      <ResultView analysis={compatible} onRerun={noop} onCheckState={noop} busy={false} highlightedDisciplineId={id} />,
+    );
+    expect(cardClass(html, id)).toContain("ring-2");
+    for (const d of compatible.details!.disciplineAnalysis.slice(1)) expect(cardClass(html, d.disciplineId)).not.toContain("ring-2");
+  });
+
+  it("без підсвічення жодна картка не підсвічена", () => {
+    expect(view(compatible)).not.toContain("ring-2");
+  });
+
+  it("кожна картка дисципліни клікабельна: має позначку цілі підсвічення й доступна з клавіатури", () => {
+    const html = view(compatible);
+    for (const d of compatible.details!.disciplineAnalysis) {
+      const open = html.match(new RegExp(`<article id="discipline-${d.disciplineId}"[^>]*>`))?.[0] ?? "";
+      expect(open).toContain("data-focus-target");
+      expect(open).toContain('tabindex="0"');
+      expect(open).toContain('role="button"');
+    }
+  });
+});
