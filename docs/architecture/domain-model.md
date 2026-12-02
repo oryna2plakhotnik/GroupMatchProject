@@ -510,7 +510,7 @@ COMPLETED + PARTIAL + classificationComplete = true допустиме.
 
 `isInevitable = true` встановлюється лише за FULL-даних (`proofScope = FULL_PLAN`).
 За PARTIAL `true` не встановлюється: неперевірена група могла б дозволити уникнути пари.
-`false` за PARTIAL допустимий з `proofScope = VERIFIED_SUBSET`: знайдена перевірена комбінація без цієї пари є прямим доказом усувності.
+`false` за PARTIAL допустимий з `proofScope = VERIFIED_SUBSET`: знайдена перевірена комбінація без цієї пари (за F ≠ ∅ — сумісна, за F = ∅ — допустима за П-1) є прямим доказом усувності в межах перевіреної частини.
 
 Для ALTERNATIVE_GROUPS:
 
