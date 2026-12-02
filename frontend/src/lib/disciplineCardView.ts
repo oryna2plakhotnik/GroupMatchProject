@@ -66,7 +66,7 @@ function typeLabel(type: "MANDATORY" | "ELECTIVE_PROFESSIONAL" | "ELECTIVE_FREE_
   return null;
 }
 
-const groupTitle = (name: string) => (/^\d+$/.test(name) ? `Гр. ${name}` : name);
+export const groupTitle = (name: string) => (/^\d+$/.test(name) ? `Гр. ${name}` : name);
 
 function lessonTime(l: LessonDTO): string {
   if (l.day === null || l.startTime === null) return "час не вказано";

@@ -1,11 +1,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { noSolution } from "../../dev/fixtures/analysis";
+import { discipline, group, lesson, overlap } from "../../dev/fixtures/analysis/builders";
 import OverlapList from "./OverlapList";
 
 const d = noSolution.details!;
 const html = (overlaps = d.calendarOverlaps, overviewComplete = true) =>
-  renderToStaticMarkup(<OverlapList overlaps={overlaps} catalog={d.catalog} overviewComplete={overviewComplete} />);
+  renderToStaticMarkup(
+    <OverlapList overlaps={overlaps} catalog={d.catalog} groups={d.groupCategories} overviewComplete={overviewComplete} />,
+  );
 const text = (h: string) => h.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 
 describe("OverlapList: скорочений вигляд", () => {
@@ -38,5 +41,45 @@ describe("OverlapList: скорочений вигляд", () => {
   it("неповний огляд лишає застереження", () => {
     expect(text(html(d.calendarOverlaps, false))).toContain("відсутність перетину не доведена");
     expect(text(html([]))).toContain("Перетинів не знайдено");
+  });
+
+  describe("підказка, що змінити, щоб уникнути перетину", () => {
+    const disciplines = [discipline("dA", "Дисципліна А"), discipline("dB", "Дисципліна Б")];
+    const lessons = [
+      lesson({ id: "a1", disciplineId: "dA", groupIds: ["gA1"] }),
+      lesson({ id: "a2", disciplineId: "dA", groupIds: ["gA2"] }),
+      lesson({ id: "a3", disciplineId: "dA", groupIds: ["gA3"] }),
+      lesson({ id: "b1", disciplineId: "dB", groupIds: ["gB1"] }),
+    ];
+    const groups = [group("gA1", "dA", "1", ["a1"]), group("gA2", "dA", "2", ["a2"]), group("gA3", "dA", "3", ["a3"]), group("gB1", "dB", "1", ["b1"])];
+    const catalog = { disciplines, groups, lessons, unresolvedRecords: [], issues: [] };
+    const analyses = groups.map((g) => ({
+      groupId: g.id,
+      disciplineId: g.disciplineId,
+      compatibility: "FEASIBLE" as const,
+      replacementType: null,
+      singleReplacement: null,
+      packageIds: [],
+    }));
+    const render = (isInevitable: boolean | null) =>
+      text(
+        renderToStaticMarkup(
+          <OverlapList
+            overlaps={[overlap(["a1", "b1"], "CROSS_DISCIPLINE", { isInevitable, proofScope: isInevitable === null ? null : "FULL_PLAN" })]}
+            catalog={catalog}
+            groups={analyses}
+            overviewComplete
+          />,
+        ),
+      );
+
+    it("«Можна уникнути» показує, групу якої дисципліни обрати, і всі підхожі групи", () => {
+      expect(render(false)).toContain("оберіть Дисципліна А: Гр. 2, Гр. 3");
+    });
+
+    it("«Неминучий» і «Не встановлено» підказки не мають", () => {
+      expect(render(true)).not.toContain("оберіть");
+      expect(render(null)).not.toContain("оберіть");
+    });
   });
 });

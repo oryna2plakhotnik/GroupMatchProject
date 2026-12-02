@@ -1,5 +1,6 @@
-import type { CalendarOverlapDTO } from "../../api";
+import type { CalendarOverlapDTO, GroupAnalysis } from "../../api";
 import { lessonWhat } from "../../lib/disciplineCardView";
+import { avoidanceHints } from "../../lib/overlapHints";
 import { DAY_SHORT_LABELS } from "../../lib/labels";
 import { formatWeeks } from "../../lib/weeks";
 import Card from "../../ui/Card";
@@ -10,6 +11,8 @@ import type { Catalog } from "./catalog";
 interface Props {
   overlaps: CalendarOverlapDTO[];
   catalog: Catalog;
+  /** `groupCategories`: за ними визначаються допустимі групи для підказки «що змінити». */
+  groups: GroupAnalysis[];
   overviewComplete: boolean;
 }
 
@@ -39,7 +42,7 @@ function rank(o: CalendarOverlapDTO): number {
 }
 
 /** Перелік перетинів (§6.7) у скороченому вигляді: два заняття, час і мітка «неминучий» / «можна уникнути» / «не встановлено». */
-export default function OverlapList({ overlaps, catalog, overviewComplete }: Props) {
+export default function OverlapList({ overlaps, catalog, groups, overviewComplete }: Props) {
   const label = (lessonId: string) => {
     const lesson = catalog.lessons.find((l) => l.id === lessonId);
     if (!lesson) return "невідоме заняття";
@@ -74,6 +77,15 @@ export default function OverlapList({ overlaps, catalog, overviewComplete }: Pro
                     {badge.label}
                   </Chip>
                 </div>
+                {o.isInevitable === false &&
+                  avoidanceHints(o.lessonIds, catalog, groups).map((h, i) => (
+                    <p key={h.disciplineName} className="flex gap-1.5 text-accent">
+                      <span aria-hidden="true">{i === 0 ? "→" : "або"}</span>
+                      <span className="min-w-0">
+                        оберіть {h.disciplineName}: {h.groupNames.join(", ")}
+                      </span>
+                    </p>
+                  ))}
               </li>
             );
           })}
