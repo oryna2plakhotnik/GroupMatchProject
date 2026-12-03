@@ -16,6 +16,7 @@ import { disciplineSources } from "../lib/disciplineSource";
 import { duplicateClusters, withClusterPeers } from "../lib/duplicates";
 import { firstExistingId, removalFocusCandidates } from "../lib/focusReturn";
 import { groupProgress, lessonsCountLabel } from "../lib/groupSummary";
+import { hasIncompleteData } from "../lib/lessonCompleteness";
 import {
   CONFIRM_LABELS,
   DAY_SHORT_LABELS,
@@ -149,7 +150,7 @@ export default function DisciplineDetail({
   const progress = groupProgress(groups);
   const bulk = useBulkConfirm({ groups, revision, onChanged });
   // Спільна лекція без дня, часу чи тижнів блокує підтвердження групи, тому її повноту показуємо так само, як групи.
-  const lecturesComplete = lectures.every((l) => l.calendarPlacement.status !== "UNPLACED");
+  const lecturesComplete = lectures.every((l) => !hasIncompleteData(l));
   // Порожня дисципліна без відповідника чи з підтвердженою відсутністю занять має власну панель з діями.
   const emptyPanel = groups.length === 0 && (notFound || noScheduledClasses);
   const hasCourses = courses.length > 0;
@@ -210,8 +211,8 @@ export default function DisciplineDetail({
           {positionLabel && ` · ${positionLabel}`}
           {sources.length > 0 && ` · Джерело: ${sources.join(", ")}`}
         </p>
-        <div className="flex items-start justify-between gap-3">
-          <h3 ref={heading} tabIndex={-1} className="text-h3 outline-none">
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+          <h3 ref={heading} tabIndex={-1} className="min-w-[12rem] flex-1 text-h3 outline-none">
             {discipline.name}
           </h3>
           <div className="flex shrink-0 items-center gap-2">
@@ -239,7 +240,12 @@ export default function DisciplineDetail({
           {discipline.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
           {edited && <StatusChip view={edited} />}
         </div>
-        <BulkConfirmFeedback bulk={bulk} groups={groups} lessons={lessons} duplicateGroupIds={duplicateGroupIds} />
+        <BulkConfirmFeedback
+          bulk={bulk}
+          groups={groups}
+          lessons={lessons}
+          duplicateGroupIds={duplicateGroupIds ?? new Set()}
+        />
       </div>
 
       <div className="space-y-3.5">

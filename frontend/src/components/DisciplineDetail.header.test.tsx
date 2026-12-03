@@ -123,6 +123,12 @@ describe("DisciplineDetail: кнопка «Підтвердити розклад
     expect(html.indexOf("Підтвердити розклад")).toBeLessThan(groupsHeading);
   });
 
+  it("пояснення про неповні групи — у title кнопки, а підсумку «Підтверджено груп» немає", () => {
+    const html = render();
+    expect(html).toContain('title="Групи з неповними або некоректними даними лишаться непідтвердженими."');
+    expect(html).not.toContain("Підтверджено груп");
+  });
+
   it("без непідтверджених груп кнопки немає", () => {
     const confirmed = { ...group(), status: "COMPLETE" } as GroupDTO;
     expect(render({ groups: [confirmed] })).not.toContain("Підтвердити розклад");

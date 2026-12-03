@@ -14,7 +14,7 @@ function Probe({ groups }: { groups: GroupDTO[] }) {
   return (
     <>
       <BulkConfirmButton bulk={bulk} disciplineName="Алгебра" />
-      <BulkConfirmFeedback bulk={bulk} />
+      <BulkConfirmFeedback bulk={bulk} groups={groups} lessons={[]} duplicateGroupIds={new Set()} />
     </>
   );
 }
@@ -26,8 +26,18 @@ describe("BulkConfirmButton", () => {
     expect(html).toContain("Підтвердити розклад");
     expect(html).toContain('title="Групи з неповними або некоректними даними лишаться непідтвердженими."');
     expect(html).not.toContain("Підтверджено груп");
-    expect(html).not.toMatch(/Підтвердити розклад[^<]*\d/);
+    // Видимий текст кнопки — без числа (id для aria-describedby може містити цифри, тому перевіряємо саме текст).
+    expect(html).toContain(">Підтвердити розклад</button>");
     expect(html).toContain('aria-label="Підтвердити розклад: Алгебра"');
+  });
+
+  it("пояснення доступне й без наведення: aria-describedby указує на прихований підпис із тим самим текстом", () => {
+    const html = render([group("a", "UNCHECKED_MISSING_DATA")]);
+    const id = /aria-describedby="([^"]+)"/.exec(html)?.[1];
+    expect(id).toBeDefined();
+    expect(html).toContain(
+      `<span id="${id}" class="sr-only">Групи з неповними або некоректними даними лишаться непідтвердженими.</span>`,
+    );
   });
 
   it("нічого не показує, коли всі групи вже підтверджені або груп немає", () => {

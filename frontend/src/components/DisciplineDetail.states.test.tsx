@@ -143,6 +143,17 @@ describe("DisciplineDetail: спільні лекції", () => {
     expect(html).not.toContain("Дані спільної лекції неповні");
   });
 
+  it("лекція, не розміщена лише через нерозвʼязаний дубль, неповною не вважається: правка лекції цього не змінить", () => {
+    const duplicate = lesson("lec", {
+      type: "LECTURE",
+      groupIds: [],
+      calendarPlacement: { status: "UNPLACED", reasons: ["UNRESOLVED_DUPLICATE"] },
+    });
+    const h = render({ groups: [g1], lessons: [lesson("p1"), duplicate] });
+    expect(lecturesHeader(h)).toContain("Дані повні");
+    expect(h).not.toContain("Дані спільної лекції неповні");
+  });
+
   it("блок лекцій не з'являється, коли спільних лекцій немає", () => {
     const none = render({ groups: [group("g1", "1", ["p1"])], lessons: [lesson("p1")] });
     expect(none).not.toContain("Спільні лекції");

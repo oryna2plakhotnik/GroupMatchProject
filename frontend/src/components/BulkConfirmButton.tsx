@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+import { useId } from "react";
 import { api, type GroupDTO, type LessonDTO } from "../api";
 import { bulkConfirm, isBulkResultCurrent } from "../lib/bulkConfirm";
 import { CONFIRM_LABELS } from "../lib/labels";
@@ -43,43 +44,51 @@ export type BulkConfirm = ReturnType<typeof useBulkConfirm>;
 
 export default function BulkConfirmButton({ bulk, disciplineName }: { bulk: BulkConfirm; disciplineName: string }) {
   const busy = useBusy();
+  const hintId = useId();
   if (!bulk.hasCandidates) return null;
   return (
-    <Button
-      variant="tonal"
-      size="sm"
-      icon="check-circle"
-      loading={bulk.mutation.isPending}
-      busy={busy}
-      onClick={() => bulk.mutation.mutate()}
-      aria-label={`${CONFIRM_LABELS.bulkConfirm}: ${disciplineName}`}
-      title={CONFIRM_LABELS.bulkHint}
-    >
-      {CONFIRM_LABELS.bulkConfirm}
-    </Button>
+    <>
+      {/* Пояснення: підказка для миші (title) і прихований підпис для зчитувачів та дотикових екранів (aria-describedby). */}
+      <Button
+        variant="tonal"
+        size="sm"
+        icon="check-circle"
+        loading={bulk.mutation.isPending}
+        busy={busy}
+        onClick={() => bulk.mutation.mutate()}
+        aria-label={`${CONFIRM_LABELS.bulkConfirm}: ${disciplineName}`}
+        aria-describedby={hintId}
+        title={CONFIRM_LABELS.bulkHint}
+      >
+        {CONFIRM_LABELS.bulkConfirm}
+      </Button>
+      <span id={hintId} className="sr-only">
+        {CONFIRM_LABELS.bulkHint}
+      </span>
+    </>
   );
 }
 
 interface FeedbackProps {
   bulk: BulkConfirm;
   /** Групи й заняття дисципліни та групи з нерозвʼязаним дублем: з них складаються причини, чому групу не підтверджено. */
-  groups?: readonly GroupDTO[];
-  lessons?: readonly LessonDTO[];
-  duplicateGroupIds?: ReadonlySet<string>;
+  groups: readonly GroupDTO[];
+  lessons: readonly LessonDTO[];
+  duplicateGroupIds: ReadonlySet<string>;
 }
 
 /**
  * Повідомлення про успіх не виводимо: стан груп видно за їхніми чипами. Показуємо лише те, що потребує уваги, і
  * називаємо причини (дубль групи, неповна лекція), а не загальне «неповні дані або помилка».
  */
-export function BulkConfirmFeedback({ bulk, groups = [], lessons = [], duplicateGroupIds }: FeedbackProps) {
+export function BulkConfirmFeedback({ bulk, groups, lessons, duplicateGroupIds }: FeedbackProps) {
   const { mutation, result, notConfirmed } = bulk;
   const reasons = result
     ? notConfirmedReasons({
         groups,
         lessons,
         skippedGroupIds: [...result.skipped, ...result.remaining],
-        duplicateGroupIds: duplicateGroupIds ?? new Set(),
+        duplicateGroupIds,
       })
     : [];
   return (

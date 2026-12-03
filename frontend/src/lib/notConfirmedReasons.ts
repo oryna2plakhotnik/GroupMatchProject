@@ -36,7 +36,7 @@ export function notConfirmedReasons(options: {
     if (groupReasons.length === 0) unexplained = true;
   }
   const ordered = [DUPLICATE, PRACTICE, LECTURE].filter((r) => found.has(r));
-  return unexplained && ordered.length === 0 ? [OTHER] : unexplained ? [...ordered, OTHER] : ordered;
+  return unexplained ? [...ordered, OTHER] : ordered;
 }
 
 /** «Не підтверджено: 2. Причини: …» (без причин — лише кількість). */
