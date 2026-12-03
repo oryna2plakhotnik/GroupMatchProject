@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ApiError } from "../../api";
+import { ApiError, type ErrorObject } from "../../api";
 import RefreshErrorBanner from "./RefreshErrorBanner";
 
 // Один блок замість вкладених: заголовок, причина й кнопка повтору разом. Закриття вручну немає (зникає після успішного оновлення).
@@ -21,11 +21,12 @@ describe("RefreshErrorBanner", () => {
   });
 
   it("показує деталі помилки без повторів і підказку про оновлені дані", () => {
+    const detail = (message: string): ErrorObject["details"][number] => ({ path: "body", code: "INCONSISTENT_VALUE", message });
     const error = new ApiError("Не вдалося", 412, "INPUT_REVISION_MISMATCH", [
-      { message: "Перша деталь" },
-      { message: "Перша деталь" },
-      { message: "Друга деталь" },
-    ] as never);
+      detail("Перша деталь"),
+      detail("Перша деталь"),
+      detail("Друга деталь"),
+    ]);
     const html = render(error);
     expect(html.match(/Перша деталь/g)).toHaveLength(1);
     expect(html).toContain("Друга деталь");
