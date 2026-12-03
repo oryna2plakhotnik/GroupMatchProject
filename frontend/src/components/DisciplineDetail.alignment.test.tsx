@@ -51,15 +51,13 @@ const html = renderToStaticMarkup(
 );
 
 describe("DisciplineDetail: вирівнювання рядків", () => {
-  it("дії в заголовку групи (кнопка підтвердження й меню) центруються по вертикалі", () => {
+  it("дії в заголовку групи (меню) центруються по вертикалі", () => {
     expect(html).toContain("ml-auto flex items-center gap-2");
     expect(html).not.toContain("ml-auto flex items-start");
   });
 
-  it("обгортка кнопки підтвердження групи не має верхнього відступу (mt-*), що зсуває її відносно меню", () => {
-    const wrapper = html.match(/<div class="([^"]*)"><button[^>]*aria-label="Підтвердити склад занять/);
-    expect(wrapper).not.toBeNull();
-    expect(wrapper![1]).not.toMatch(/(^|\s)-?mt-/);
+  it("у рядку групи немає видимої кнопки підтвердження: дія в меню групи", () => {
+    expect(html).not.toContain('aria-label="Підтвердити склад занять');
   });
 
   it("рядок заняття вирівняно по центру, а не по верху", () => {

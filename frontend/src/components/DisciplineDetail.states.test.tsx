@@ -225,7 +225,7 @@ describe("DisciplineDetail: заняття з неповними даними", 
     expect(html).toContain("заняття з неповними даними");
     expect(html).toContain(">Виправити<");
     expect(html).toContain("не вказано день");
-    expect(html).toContain("Підтвердити склад занять");
+    expect(html).toContain("Підтвердити розклад");
   });
 
   it("кнопка «Виправити» відкриває те саме редагування: доступна назва не змінюється", () => {

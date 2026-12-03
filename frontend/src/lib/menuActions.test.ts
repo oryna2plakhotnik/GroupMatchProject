@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CONFIRM_LABELS, EDIT_TOGGLE_OPEN } from "./labels";
-import { disciplineActions, groupActions, lessonActions, type MenuAction } from "./menuActions";
+import type { GroupDTO } from "../api";
+import { disciplineActions, groupActions, groupConfirmAction, lessonActions, type MenuAction } from "./menuActions";
 
 // Дії контекстних меню (E5): що саме в меню групи, заняття й дисципліни. Меню лише збирає дії, які вже є в застосунку:
 // нових можливостей воно не додає. Кожна дія має контекстну доступну назву (WCAG 2.5.3: видимий підпис входить у неї).
@@ -115,5 +116,21 @@ describe("disciplineActions", () => {
     const actions = disciplineActions(base);
     expect(new Set(actions.map((a) => a.id)).size).toBe(actions.length);
     expect(labelInName(actions)).toBe(true);
+  });
+});
+
+const menuGroup = (status: string) => ({ id: "g1", name: "a", status }) as unknown as GroupDTO;
+
+describe("groupConfirmAction (меню групи)", () => {
+  it("непідтверджена група: «Підтвердити склад занять», підтверджена: «Скасувати підтвердження»", () => {
+    expect(groupConfirmAction(menuGroup("UNCHECKED_MISSING_DATA"), "Алгебра")).toMatchObject({
+      id: "confirm",
+      label: "Підтвердити склад занять",
+      ariaLabel: "Підтвердити склад занять: група a, Алгебра",
+    });
+    expect(groupConfirmAction(menuGroup("COMPLETE"), "Алгебра")).toMatchObject({
+      id: "unconfirm",
+      label: "Скасувати підтвердження",
+    });
   });
 });

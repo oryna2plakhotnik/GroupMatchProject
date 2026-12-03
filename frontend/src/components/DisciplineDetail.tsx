@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import type {
   DisciplineDTO,
@@ -9,6 +10,7 @@ import type {
   Semester,
   UnresolvedRecordDTO,
 } from "../api";
+import { api } from "../api";
 import { canDeclareNoClasses } from "../lib/confirmUi";
 import { disciplineSources } from "../lib/disciplineSource";
 import { duplicateClusters, withClusterPeers } from "../lib/duplicates";
@@ -17,7 +19,7 @@ import { groupProgress, lessonsCountLabel } from "../lib/groupSummary";
 import { CONFIRM_LABELS, DAY_SHORT_LABELS, DISCIPLINE_TYPE_LABELS } from "../lib/labels";
 import { canPickManually, type MappingLike } from "../lib/manualMapping";
 import { emptyDisciplineNote } from "../lib/mapping";
-import { disciplineActions, groupActions } from "../lib/menuActions";
+import { disciplineActions, groupActions, groupConfirmAction } from "../lib/menuActions";
 import {
   dataCompleteView,
   disciplineStatusView,
@@ -38,7 +40,7 @@ import DeleteDialog, { type DeleteTarget } from "./DeleteDialog";
 import DisciplineEditForm from "./DisciplineEditForm";
 import DuplicateResolution from "./DuplicateResolution";
 import ErrorNote from "./ErrorNote";
-import GroupConfirmButton from "./GroupConfirmButton";
+import BulkConfirmButton from "./BulkConfirmButton";
 import GroupRenameForm from "./GroupRenameForm";
 import GuardedModal from "./GuardedModal";
 import LessonForm from "./LessonForm";
@@ -95,6 +97,15 @@ export default function DisciplineDetail({
   const [editing, setEditing] = useState<LessonTableRow | null>(null);
   const lastEditing = useRef<LessonTableRow | null>(null);
   const busy = useBusy();
+  // Індивідуальне підтвердження або скасування з меню групи (раніше — видима кнопка в рядку групи).
+  const confirmGroup = useMutation({
+    mutationFn: (g: GroupDTO) => api.confirmGroup(g.id, g.status !== "COMPLETE", revision),
+    // Мутація лишається в очікуванні, доки дані не оновлено: наступний запит не піде зі старою ревізією.
+    onSuccess: async () => {
+      await onChanged();
+    },
+    onError: onChanged,
+  });
   const [renamingGroupId, setRenamingGroupId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   // Куди повернути фокус після видалення: сусід, запасний елемент, заголовок (тригер видаленого вже не існує).
@@ -281,6 +292,11 @@ export default function DisciplineDetail({
               <h4 className="text-[15px] font-semibold leading-6">Академічні групи</h4>
               <Chip tone="neu">{`${progress.verified} з ${progress.total} перевірено`}</Chip>
             </div>
+            <BulkConfirmButton disciplineName={discipline.name} groups={groups} revision={revision} onChanged={onChanged} />
+            {confirmGroup.error && (
+              <p className="text-small text-muted">{`Група ${confirmGroup.variables?.name ?? ""}: помилка підтвердження`}</p>
+            )}
+            <ErrorNote error={confirmGroup.error} />
             <ul className="space-y-2.5">
               {groups.map((g) => {
                 // Спільні лекції прив'язані до кожної групи в даних, але показані один раз над групами.
@@ -290,7 +306,7 @@ export default function DisciplineDetail({
                 const incomplete = own.filter((l) => l.calendarPlacement.status === "UNPLACED").length;
                 return (
                   <li key={g.id} className="rounded-ctl bg-soft px-4 py-3">
-                    <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2.5 pb-2">
                       <span className="text-[14px] font-semibold leading-5">Група {g.name}</span>
                       <StatusChip view={groupStatusView(g.status)} />
                       {own.length > 0 && <span className="text-small text-muted">{lessonsCountLabel(own.length)}</span>}
@@ -299,21 +315,17 @@ export default function DisciplineDetail({
                         <StatusChip view={manuallyEditedView(g.provenance.manuallyEditedFields)!} />
                       )}
                       <div className="ml-auto flex items-center gap-2">
-                        <GroupConfirmButton
-                          group={g}
-                          disciplineName={discipline.name}
-                          revision={revision}
-                          onChanged={onChanged}
-                        />
                         <Menu
                           // На тригер повертається фокус після закриття форми перейменування.
                           id={`rename-group-${g.id}`}
                           label={`Дії з групою ${g.name}: ${discipline.name}`}
                           busy={busy}
-                          items={groupActions(g.name, discipline.name).map((action) => ({
+                          items={[groupConfirmAction(g, discipline.name), ...groupActions(g.name, discipline.name)].map((action) => ({
                             ...action,
                             onSelect:
-                              action.id === "rename"
+                              action.id === "confirm" || action.id === "unconfirm"
+                                ? () => confirmGroup.mutate(g)
+                                : action.id === "rename"
                                 ? () => setRenamingGroupId(g.id)
                                 : () => {
                                     // Після видалення групи фокус іде на меню сусідньої групи, потім на кнопку додавання.
