@@ -49,4 +49,17 @@ describe("ReportNotice", () => {
     expect(cls).toContain("absolute");
     expect(cls).toContain("bottom-full");
   });
+
+  // Проміжок між шапкою й контентом: py-6 (24 px) на мобільному, md:py-8 (32 px) на desktop (Layout). Банер заввишки 26 px
+  // (border 2 + py-0.5 4 + рядок 20) має лишати однакові відступи зверху й знизу: 3 px на desktop; на мобільному він на 1 px
+  // вищий за проміжок.
+  it("банер центровано в проміжку між шапкою й індикатором: висота 26 px і симетричні відступи", () => {
+    const html = render(ok);
+    const wrapper = html.match(/^<div[^>]*class="([^"]*)"/)?.[1] ?? "";
+    expect(wrapper).toContain("md:mb-[3px]");
+    expect(wrapper).toContain("mb-[-1px]");
+    expect(html).toContain("py-0.5");
+    expect(html).toContain("h-5 w-5");
+    expect(wrapper).not.toContain("mb-0.5");
+  });
 });
