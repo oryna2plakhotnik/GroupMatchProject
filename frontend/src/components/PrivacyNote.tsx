@@ -6,8 +6,8 @@ import Icon from "../ui/Icon";
  */
 export default function PrivacyNote() {
   return (
-    <details className="group rounded-ctl border border-line bg-card text-[14px] leading-5 text-ink">
-      <summary className="flex cursor-pointer list-none items-center gap-3 rounded-ctl px-4 py-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
+    <details className="group rounded-ctl border border-line bg-card text-ink">
+      <summary className="flex cursor-pointer list-none items-center gap-3 rounded-ctl px-4 py-3 text-[14px] font-semibold leading-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
         <Icon name="lock" size={18} className="text-muted" />
         <span className="flex-1">Як обробляються ваші дані</span>
         <Icon name="chevron-down" size={20} className="text-muted group-open:rotate-180" />

@@ -5,6 +5,7 @@ import { api, type FileDTO } from "../api";
 import {
   FILE_NAME_NOT_STORED_NOTE,
   MAX_FILES_PER_REQUEST,
+  hiddenFilesNotice,
   namesByFileId,
   scheduleRowLabels,
   scheduleTitle,
@@ -23,6 +24,7 @@ import Icon from "../ui/Icon";
 import ErrorNote from "./ErrorNote";
 import FileName from "./FileName";
 import ReplaceConfirmDialog from "./ReplaceConfirmDialog";
+import { replaceActionClass } from "./replaceActionStyle";
 
 /** Перелік довший за це число згортається до перших `COLLAPSED_SHOWN` файлів (макет: «Переглянути всі файли (ще 3)»). */
 const COLLAPSE_AFTER = 3;
@@ -91,6 +93,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
   const hiddenFiles = schedules.slice(visible.length);
   const hiddenFailedCount = hiddenFiles.filter((f) => f.status === "FAILED").length;
   const hiddenWarnedCount = hiddenFiles.filter((f) => f.status !== "FAILED" && f.warnings.length > 0).length;
+  const hiddenNotice = hiddenFilesNotice(hiddenFailedCount, hiddenWarnedCount);
   const nameUnknown = schedules.some((f) => !names[f.id]);
   // Рядок про створений файл дублює його картку; окремо лишаються повтори й невідомі результати (§6.5).
   const attention = linesNeedingAttention(results);
@@ -103,17 +106,19 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
 
   return (
     <Card className="flex flex-col space-y-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-h3">2. Розклади факультетів</h2>
-        {schedules.length > 0 && (
-          <Chip tone="neu">
-            {schedules.length} {filesWord(schedules.length)}
-          </Chip>
-        )}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-h3">2. Розклади факультетів</h2>
+          {schedules.length > 0 && (
+            <Chip tone="neu">
+              {schedules.length} {filesWord(schedules.length)}
+            </Chip>
+          )}
+        </div>
+        <p id="schedule-upload-hint" className="text-small text-muted">
+          XLSX або DOCX (до {MAX_FILES_PER_REQUEST} за раз)
+        </p>
       </div>
-      <p id="schedule-upload-hint" className="text-small text-muted">
-        XLSX або DOCX (до {MAX_FILES_PER_REQUEST} за раз)
-      </p>
 
       {/* Початковий стан: кнопка притиснута донизу картки й вирівнюється з кнопкою ІНП. */}
       <div className={schedules.length === 0 ? "!mt-auto pt-3.5" : undefined}>
@@ -189,18 +194,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
           ))}
         </ul>
       )}
-      {hiddenFailedCount + hiddenWarnedCount > 0 && (
-        <Alert tone="warn">
-          Серед схованих файлів:{" "}
-          {[
-            hiddenFailedCount > 0 && `не опрацьовано — ${hiddenFailedCount}`,
-            hiddenWarnedCount > 0 && `з попередженнями — ${hiddenWarnedCount}`,
-          ]
-            .filter(Boolean)
-            .join(", ")}
-          . Розгорніть список, щоб переглянути причини.
-        </Alert>
-      )}
+      {hiddenNotice && <Alert tone="warn">{hiddenNotice}</Alert>}
       {nameUnknown && <p className="text-small text-muted">{FILE_NAME_NOT_STORED_NOTE}</p>}
       {collapsible && (
         <button
@@ -265,10 +259,8 @@ function ScheduleRow({ file, name, revision, inpReady, busy, onReplaced, onChang
       {failed && (
         // Повідомлення й «Замінити» в одному рядку; стан очікування й помилка заміни переносяться під нього (basis-full).
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-ctl border border-err-bd bg-err-bg px-2.5 py-1.5 text-xs leading-4 text-err-fg">
-          <span className="flex min-w-0 flex-1 items-start gap-2">
-            <Icon name="x-circle" size={16} className="mt-0.5" />
-            {file.error?.message ?? "Файл не вдалося опрацювати."}
-          </span>
+          {/* Іконка помилки вже стоїть біля назви файлу: тут лише причина. */}
+          <span className="min-w-0 flex-1">{file.error?.message ?? "Файл не вдалося опрацювати."}</span>
           <ReplaceButton
             file={file}
             title={title}
@@ -338,11 +330,7 @@ export function ReplaceButton({ file, title, revision, busy, onReplaced, onChang
     <>
       <label
         aria-disabled={busy || undefined}
-        className={`inline-flex min-h-6 shrink-0 items-center rounded text-xs font-semibold underline ${
-          replace.isPending || busy ? "text-muted" : processed ? "text-accent" : "text-err-fg"
-        } ${
-          replace.isPending || busy ? "pointer-events-none" : "cursor-pointer"
-        } focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
+        className={replaceActionClass(processed ? "accent" : "err", replace.isPending || busy)}
       >
         {replace.isPending ? "Обробляємо…" : "Замінити"}
         <input

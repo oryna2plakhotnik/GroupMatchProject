@@ -13,6 +13,7 @@ import StatusChip from "../ui/StatusChip";
 import ErrorNote from "./ErrorNote";
 import FileName from "./FileName";
 import ReplaceConfirmDialog from "./ReplaceConfirmDialog";
+import { REPLACE_FOCUS, replaceActionClass } from "./replaceActionStyle";
 
 interface Props {
   file: FileDTO | undefined;
@@ -20,8 +21,6 @@ interface Props {
   onChanged: () => void;
 }
 
-const PICKER_FOCUS =
-  "focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent";
 
 /**
  * Додавання ІНП і заміна файлу, який не вдалося опрацювати (US-04, US-05.1).
@@ -60,7 +59,7 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
   const picker = (className: string, label: ReactNode) => (
     <label
       aria-disabled={busy || undefined}
-      className={`${className} ${PICKER_FOCUS} ${busy ? "pointer-events-none aria-disabled:text-muted" : "cursor-pointer"}`}
+      className={`${className} ${REPLACE_FOCUS} ${busy ? "pointer-events-none aria-disabled:text-muted" : "cursor-pointer"}`}
     >
       {processing && <Icon name="spinner" />}
       {processing ? "Обробляємо…" : label}
@@ -99,7 +98,7 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
             <FileName name={shownName ?? file.filename} className="text-xs font-semibold" />
           </span>
           {canReplace(file) && picker(
-            "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded text-xs font-semibold text-accent hover:underline",
+            replaceActionClass("accent", false),
             // Видима дія одна — «Замінити» (і для FAILED, і для опрацьованого; опрацьований — з підтвердженням
             // втрати правок). Доступна назва уточнює, який файл.
             <>
