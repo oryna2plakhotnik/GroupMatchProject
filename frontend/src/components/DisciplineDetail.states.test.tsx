@@ -101,6 +101,59 @@ describe("DisciplineDetail: спільні лекції", () => {
     }
   });
 
+  // Фрагмент блоку лекцій: від його заголовка до таблиці, щоб не плутати з чипами шапки й груп.
+  const lecturesHeader = (h: string) => h.slice(h.indexOf("Спільні лекції"), h.indexOf("<table"));
+
+  it("чип «Дані лекцій: повні» біля лекцій, коли всі розміщені в календарі", () => {
+    expect(lecturesHeader(html)).toContain("Дані лекцій: повні");
+    expect(lecturesHeader(html)).not.toContain("неповні");
+  });
+
+  it("чип «Дані лекцій: неповні» біля лекцій, коли в одній немає дня чи часу", () => {
+    const unplaced = lesson("lec", {
+      type: "LECTURE",
+      groupIds: [],
+      day: null,
+      startTime: null,
+      endTime: null,
+      weeks: null,
+      calendarPlacement: { status: "UNPLACED", reasons: ["MISSING_DAY"] },
+    });
+    const partial = render({ groups: [g1], lessons: [lesson("p1"), unplaced] });
+    expect(lecturesHeader(partial)).toContain("Дані лекцій: неповні");
+    expect(lecturesHeader(partial)).not.toContain("Дані лекцій: повні");
+  });
+
+  // Фрагмент від заголовка блоку лекцій до списку груп: попередження про лекцію стоїть у блоці лекцій.
+  const lecturesBlock = (h: string) => h.slice(h.indexOf("Спільні лекції"), h.indexOf("Академічні групи"));
+
+  it("попередження біля неповної лекції пояснює, що групи не підтвердяться, доки її не виправлено", () => {
+    const unplaced = lesson("lec", {
+      type: "LECTURE",
+      groupIds: [],
+      weeks: null,
+      calendarPlacement: { status: "UNPLACED", reasons: ["MISSING_WEEKS"] },
+    });
+    const partial = render({ groups: [g1], lessons: [lesson("p1"), unplaced] });
+    expect(lecturesBlock(partial)).toContain("Дані спільної лекції неповні");
+    expect(lecturesBlock(partial)).toContain("не можна підтвердити");
+  });
+
+  it("попередження про лекцію немає, коли лекції повні", () => {
+    expect(html).not.toContain("Дані спільної лекції неповні");
+  });
+
+  it("лекція, не розміщена лише через нерозвʼязаний дубль, неповною не вважається: правка лекції цього не змінить", () => {
+    const duplicate = lesson("lec", {
+      type: "LECTURE",
+      groupIds: [],
+      calendarPlacement: { status: "UNPLACED", reasons: ["UNRESOLVED_DUPLICATE"] },
+    });
+    const h = render({ groups: [g1], lessons: [lesson("p1"), duplicate] });
+    expect(lecturesHeader(h)).toContain("Дані лекцій: повні");
+    expect(h).not.toContain("Дані спільної лекції неповні");
+  });
+
   it("блок лекцій не з'являється, коли спільних лекцій немає", () => {
     const none = render({ groups: [group("g1", "1", ["p1"])], lessons: [lesson("p1")] });
     expect(none).not.toContain("Спільні лекції");

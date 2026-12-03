@@ -1,14 +1,15 @@
 import { useMutation } from "@tanstack/react-query";
+import { useId } from "react";
 import { api, type GroupDTO } from "../api";
 import { bulkConfirm, isBulkResultCurrent } from "../lib/bulkConfirm";
 import { CONFIRM_LABELS } from "../lib/labels";
+import { notConfirmedMessage, notConfirmedReasons } from "../lib/notConfirmedReasons";
 import { useBusy } from "../lib/useBusy";
 import Alert from "../ui/Alert";
 import Button from "../ui/Button";
 import ErrorNote from "./ErrorNote";
 
-interface Props {
-  disciplineName: string;
+interface HookOptions {
   groups: GroupDTO[];
   revision: number;
   /** Оновлення даних сесії; кнопка чекає на його завершення. */
@@ -16,11 +17,11 @@ interface Props {
 }
 
 /**
- * Масове підтвердження складу занять усіх непідтверджених груп дисципліни. Кількість не виводиться на кнопці:
- * точний підсумок показано після виконання, бо які групи підтвердяться, вирішує сервер (409 GROUP_INCOMPLETE — пропуск).
+ * Масове підтвердження складу занять усіх непідтверджених груп дисципліни. Кількість не виводиться: які групи
+ * підтвердяться, вирішує сервер (409 GROUP_INCOMPLETE — пропуск). Кнопка стоїть у шапці дисципліни, а підсумок
+ * про непідтверджені групи й помилку зупинки — окремо під нею (`BulkConfirmFeedback`), тож стан живе в хуку.
  */
-export default function BulkConfirmButton({ disciplineName, groups, revision, onChanged }: Props) {
-  const busy = useBusy();
+export function useBulkConfirm({ groups, revision, onChanged }: HookOptions) {
   const mutation = useMutation({
     mutationFn: () =>
       bulkConfirm({
@@ -35,36 +36,53 @@ export default function BulkConfirmButton({ disciplineName, groups, revision, on
   });
   const hasCandidates = groups.some((g) => g.status === "UNCHECKED_MISSING_DATA");
   const result = isBulkResultCurrent(mutation.data, revision) ? mutation.data : undefined;
-  if (!hasCandidates && !result) return null;
   const notConfirmed = result ? result.skipped.length + result.remaining.length : 0;
+  return { mutation, hasCandidates, result, notConfirmed };
+}
 
+export type BulkConfirm = ReturnType<typeof useBulkConfirm>;
+
+export default function BulkConfirmButton({ bulk, disciplineName }: { bulk: BulkConfirm; disciplineName: string }) {
+  const busy = useBusy();
+  const hintId = useId();
+  if (!bulk.hasCandidates) return null;
   return (
-    <div className="space-y-2">
-      {hasCandidates && (
-        // Пояснення зліва, кнопка праворуч — як «Підтвердити відповідник» у блоці зіставлення.
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-          <p className="min-w-0 text-small text-muted">{CONFIRM_LABELS.bulkHint}</p>
-          <Button
-            variant="tonal"
-            size="sm"
-            icon="check-circle"
-            loading={mutation.isPending}
-            busy={busy}
-            onClick={() => mutation.mutate()}
-            aria-label={`${CONFIRM_LABELS.bulkConfirm}: ${disciplineName}`}
-          >
-            {CONFIRM_LABELS.bulkConfirm}
-          </Button>
-        </div>
-      )}
-      {result && !mutation.isPending && (
-        <Alert tone={notConfirmed > 0 ? "warn" : "ok"}>
-          {`Підтверджено груп: ${result.confirmed.length}.`}
-          {notConfirmed > 0 && ` Не підтверджено: ${notConfirmed} (неповні дані або помилка).`}
-        </Alert>
+    <>
+      {/* Пояснення: підказка для миші (title) і прихований підпис для зчитувачів та дотикових екранів (aria-describedby). */}
+      <Button
+        variant="tonal"
+        size="sm"
+        icon="check-circle"
+        loading={bulk.mutation.isPending}
+        busy={busy}
+        onClick={() => bulk.mutation.mutate()}
+        aria-label={`${CONFIRM_LABELS.bulkConfirm}: ${disciplineName}`}
+        aria-describedby={hintId}
+        title={CONFIRM_LABELS.bulkHint}
+      >
+        {CONFIRM_LABELS.bulkConfirm}
+      </Button>
+      <span id={hintId} className="sr-only">
+        {CONFIRM_LABELS.bulkHint}
+      </span>
+    </>
+  );
+}
+
+/**
+ * Повідомлення про успіх не виводимо: стан груп видно за їхніми чипами. Показуємо лише те, що потребує уваги, і
+ * називаємо причини зі відповіді сервера (`details[].code` у `409 GROUP_INCOMPLETE`), а не загальне «неповні дані».
+ */
+export function BulkConfirmFeedback({ bulk }: { bulk: BulkConfirm }) {
+  const { mutation, result, notConfirmed } = bulk;
+  const reasons = result ? notConfirmedReasons(result.skippedReasons) : [];
+  return (
+    <>
+      {result && !mutation.isPending && notConfirmed > 0 && (
+        <Alert tone="warn">{notConfirmedMessage(notConfirmed, reasons)}</Alert>
       )}
       {/* Помилку зупинки (напр. 412) лишаємо видимою й після оновлення ревізії: до наступного запуску. */}
       {mutation.data?.stoppedBy !== undefined && <ErrorNote error={mutation.data.stoppedBy} />}
-    </div>
+    </>
   );
 }

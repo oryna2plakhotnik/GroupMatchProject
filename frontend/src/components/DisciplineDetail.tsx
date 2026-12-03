@@ -16,6 +16,7 @@ import { disciplineSources } from "../lib/disciplineSource";
 import { duplicateClusters, withClusterPeers } from "../lib/duplicates";
 import { firstExistingId, removalFocusCandidates } from "../lib/focusReturn";
 import { groupProgress, lessonsCountLabel } from "../lib/groupSummary";
+import { hasIncompleteData } from "../lib/lessonCompleteness";
 import {
   CONFIRM_LABELS,
   DAY_SHORT_LABELS,
@@ -26,11 +27,11 @@ import { canPickManually, type MappingLike } from "../lib/manualMapping";
 import { emptyDisciplineNote } from "../lib/mapping";
 import { disciplineActions, groupActions, groupConfirmAction } from "../lib/menuActions";
 import {
-  dataCompleteView,
   disciplineStatusView,
   groupStatusView,
   MANUAL_VIEW,
   manuallyEditedView,
+  scopedDataCompleteView,
 } from "../lib/status";
 import { useBusy } from "../lib/useBusy";
 import Alert from "../ui/Alert";
@@ -41,7 +42,7 @@ import Icon from "../ui/Icon";
 import Menu from "../ui/Menu";
 import StatusChip from "../ui/StatusChip";
 import AttendanceButton, { useAttendanceToggle } from "./AttendanceButton";
-import BulkConfirmButton from "./BulkConfirmButton";
+import BulkConfirmButton, { BulkConfirmFeedback, useBulkConfirm } from "./BulkConfirmButton";
 import DeleteDialog, { type DeleteTarget } from "./DeleteDialog";
 import DisciplineEditForm from "./DisciplineEditForm";
 import DuplicateResolution from "./DuplicateResolution";
@@ -54,7 +55,6 @@ import ManualMappingPicker from "./ManualMappingPicker";
 import LessonTable, { type LessonTableRow } from "./LessonTable";
 import MappingBlock from "./MappingBlock";
 import { groupLabel } from "../lib/groupLabel";
-import { hasIncompleteData } from "../lib/lessonCompleteness";
 
 interface Props {
   discipline: DisciplineDTO;
@@ -148,8 +148,10 @@ export default function DisciplineDetail({
   const noScheduledClasses = discipline.status === "NO_SCHEDULED_CLASSES";
   const notFound = discipline.status === "NOT_FOUND_IN_SCHEDULE";
   const mappingView = disciplineStatusView(discipline.status);
-  const completeView = dataCompleteView(discipline.dataComplete);
   const progress = groupProgress(groups);
+  const bulk = useBulkConfirm({ groups, revision, onChanged });
+  // Спільна лекція без дня, часу чи тижнів блокує підтвердження групи, тому її повноту показуємо так само, як групи.
+  const lecturesComplete = lectures.every((l) => !hasIncompleteData(l));
   // Порожня дисципліна без відповідника чи з підтвердженою відсутністю занять має власну панель з діями.
   const emptyPanel = groups.length === 0 && (notFound || noScheduledClasses);
   const hasCourses = courses.length > 0;
@@ -210,18 +212,21 @@ export default function DisciplineDetail({
           {positionLabel && ` · ${positionLabel}`}
           {sources.length > 0 && ` · Джерело: ${sources.join(", ")}`}
         </p>
-        <div className="flex items-start justify-between gap-3">
-          <h3 ref={heading} tabIndex={-1} className="text-h3 outline-none">
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+          <h3 ref={heading} tabIndex={-1} className="min-w-[12rem] flex-1 text-h3 outline-none">
             {discipline.name}
           </h3>
-          {disciplineMenu.length > 0 && (
-            <Menu
-              id={`discipline-menu-${discipline.id}`}
-              label={`Дії з дисципліною: ${discipline.name}`}
-              busy={busy}
-              items={disciplineMenu}
-            />
-          )}
+          <div className="flex shrink-0 items-center gap-2">
+            <BulkConfirmButton bulk={bulk} disciplineName={discipline.name} />
+            {disciplineMenu.length > 0 && (
+              <Menu
+                id={`discipline-menu-${discipline.id}`}
+                label={`Дії з дисципліною: ${discipline.name}`}
+                busy={busy}
+                items={disciplineMenu}
+              />
+            )}
+          </div>
         </div>
         {/* Два окремі стани: зіставлення з розкладом і повнота даних груп. Підтверджений відповідник не означає повноти. */}
         <div className="flex flex-wrap items-center gap-2">
@@ -230,12 +235,13 @@ export default function DisciplineDetail({
           ) : (
             <>
               <StatusChip view={{ ...mappingView, label: `Відповідник: ${mappingView.label}` }} />
-              <StatusChip view={{ ...completeView, label: `Повнота: ${completeView.label}` }} />
+              <StatusChip view={scopedDataCompleteView("дисципліни", discipline.dataComplete)} />
             </>
           )}
           {discipline.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
           {edited && <StatusChip view={edited} />}
         </div>
+        <BulkConfirmFeedback bulk={bulk} />
       </div>
 
       <div className="space-y-3.5">
@@ -267,9 +273,17 @@ export default function DisciplineDetail({
         {lectures.length > 0 && (
           <section className="rounded-ctl bg-soft px-4 py-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <h4 className="text-[15px] font-semibold leading-6">Спільні лекції</h4>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h4 className="text-[15px] font-semibold leading-6">Спільні лекції</h4>
+                <StatusChip view={scopedDataCompleteView("лекцій", lecturesComplete)} />
+              </div>
               <span className="text-small text-muted">Обов’язкові для всіх груп</span>
             </div>
+            {!lecturesComplete && (
+              <Alert tone="warn" className="mt-2">
+                Дані спільної лекції неповні: групи цієї дисципліни не можна підтвердити, доки лекцію не виправлено.
+              </Alert>
+            )}
             <LessonTable
               {...tableProps}
               onDelete={(row, rows) => requestLessonDelete(row, rows, [])}
@@ -296,19 +310,9 @@ export default function DisciplineDetail({
 
         {groups.length > 0 && (
           <section className="space-y-2">
-            {/* Заголовок і рядок масового підтвердження щільно разом: пояснення читається як підзаголовок.
-                Нижній відступ до карток груп дорівнює видимому проміжку між заголовком і поясненням. */}
-            <div className="space-y-1 pb-2">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h4 className="text-[15px] font-semibold leading-6">Академічні групи</h4>
-                <Chip tone="neu">{`${progress.verified} з ${progress.total} перевірено`}</Chip>
-              </div>
-              <BulkConfirmButton
-                disciplineName={discipline.name}
-                groups={groups}
-                revision={revision}
-                onChanged={onChanged}
-              />
+            <div className="flex flex-wrap items-center gap-2.5 pb-2">
+              <h4 className="text-[15px] font-semibold leading-6">Академічні групи</h4>
+              <Chip tone="neu">{`${progress.verified} з ${progress.total} перевірено`}</Chip>
             </div>
             {confirmGroup.error && (
               <p className="text-small text-muted">{groupConfirmErrorLabel(confirmGroup.variables?.name)}</p>

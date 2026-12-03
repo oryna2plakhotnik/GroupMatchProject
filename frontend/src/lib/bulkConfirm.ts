@@ -10,6 +10,8 @@ export interface BulkConfirmResult {
   confirmed: string[];
   /** Групи, які сервер відхилив як неповні (409 GROUP_INCOMPLETE): лишаються непідтвердженими. */
   skipped: string[];
+  /** Для кожної пропущеної групи — коди прогалин із `details[].code` відповіді (порожньо, якщо сервер їх не назвав). */
+  skippedReasons: Record<string, string[]>;
   /** Групи, до яких не дійшло через зупинку (разом із тією, що її спричинила). */
   remaining: string[];
   /** Помилка, що зупинила цикл (мережа, 5xx, 412, інший 409); `undefined`, якщо пройдено всі групи. */
@@ -30,7 +32,13 @@ export async function bulkConfirm(options: {
   confirm: (groupId: string, revision: number) => Promise<{ revision: number }>;
 }): Promise<BulkConfirmResult> {
   const candidates = options.groups.filter((g) => g.status === "UNCHECKED_MISSING_DATA");
-  const result: BulkConfirmResult = { confirmed: [], skipped: [], remaining: [], revision: options.revision };
+  const result: BulkConfirmResult = {
+    confirmed: [],
+    skipped: [],
+    skippedReasons: {},
+    remaining: [],
+    revision: options.revision,
+  };
   for (const [index, group] of candidates.entries()) {
     try {
       const done = await options.confirm(group.id, result.revision);
@@ -39,6 +47,7 @@ export async function bulkConfirm(options: {
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && error.code === "GROUP_INCOMPLETE") {
         result.skipped.push(group.id);
+        result.skippedReasons[group.id] = error.details.map((item) => item.code);
         continue;
       }
       result.stoppedBy = error;

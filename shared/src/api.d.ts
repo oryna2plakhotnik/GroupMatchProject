@@ -716,7 +716,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "REQUIRED" | "INVALID_TYPE" | "INVALID_FORMAT" | "OUT_OF_RANGE" | "DUPLICATE" | "INVALID_REFERENCE" | "INCONSISTENT_VALUE";
+            code: "REQUIRED" | "INVALID_TYPE" | "INVALID_FORMAT" | "OUT_OF_RANGE" | "DUPLICATE" | "INVALID_REFERENCE" | "INCONSISTENT_VALUE" | "NO_LESSONS" | "UNPLACED_LESSON" | "UNRESOLVED_DUPLICATE" | "UNRESOLVED_RECORD";
             /** Message */
             message: string;
         };

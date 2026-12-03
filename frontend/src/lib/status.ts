@@ -68,6 +68,12 @@ export const dataCompleteView = (complete: boolean): StatusView =>
     ? { tone: "ok", icon: "check-circle", label: "Дані повні" }
     : { tone: "warn", icon: "alert", label: "Дані неповні" };
 
+/** Чип повноти з назвою предмета («Дані дисципліни: повні», «Дані лекцій: неповні»): однакові чипи поруч розрізняються. */
+export const scopedDataCompleteView = (scope: string, complete: boolean): StatusView => ({
+  ...dataCompleteView(complete),
+  label: `Дані ${scope}: ${complete ? "повні" : "неповні"}`,
+});
+
 export const MANUAL_VIEW: StatusView = { tone: "man", icon: "pencil", label: "Додано вручну" };
 
 /** ІНП опрацьовано (з попередженнями чи без): можна переходити до перевірки даних. */
