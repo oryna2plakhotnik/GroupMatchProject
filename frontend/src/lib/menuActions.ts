@@ -1,3 +1,4 @@
+import type { GroupDTO } from "../api";
 import { CONFIRM_LABELS, EDIT_TOGGLE_OPEN } from "./labels";
 
 /**
@@ -53,4 +54,15 @@ export function disciplineActions(options: {
     });
   }
   return actions;
+}
+
+/** Індивідуальне підтвердження або скасування складу занять групи (US-06): дія з рядка групи тепер у її меню. */
+export function groupConfirmAction(group: GroupDTO, disciplineName: string): MenuAction {
+  const confirmed = group.status === "COMPLETE";
+  const label = confirmed ? CONFIRM_LABELS.groupCancel : CONFIRM_LABELS.groupConfirm;
+  return {
+    id: confirmed ? "unconfirm" : "confirm",
+    label,
+    ariaLabel: `${label}: група ${group.name}, ${disciplineName}`,
+  };
 }

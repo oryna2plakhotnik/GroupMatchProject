@@ -93,6 +93,8 @@ export const EDIT_TOGGLE_OPEN = "Змінити тип або семестр";
 export const CONFIRM_LABELS = {
   groupConfirm: "Підтвердити склад занять",
   groupCancel: "Скасувати підтвердження",
+  bulkConfirm: "Підтвердити розклад",
+  bulkHint: "Групи з неповними або некоректними даними лишаться непідтвердженими.",
   noClasses: "Немає планових занять",
   regular: "Повернути регулярні заняття",
   noClassesHidden:
