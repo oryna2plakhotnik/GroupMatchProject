@@ -8,6 +8,8 @@ import ReportAction from "./ReportAction";
 const base = { disabled: false, saving: false, blockedMessage: null, note: null, onDownload: () => {} };
 const render = (over: Partial<Parameters<typeof ReportAction>[0]> = {}) =>
   renderToStaticMarkup(<ReportAction {...base} {...over} />);
+// Атрибут кнопки, а не слово в класах (`disabled:cursor-not-allowed`).
+const isDisabled = (html: string) => /<button[^>]*\sdisabled(=""|\s|>)/.test(html);
 const note = { tone: "ok" as const, text: "Звіт збережено. Файл відкривається без інтернету й без входу в сервіс." };
 
 describe("ReportAction", () => {
@@ -15,18 +17,18 @@ describe("ReportAction", () => {
     const html = render();
     expect(html).toContain("Завантажити звіт");
     expect(html).not.toContain("Звіт збережено");
-    expect(html).not.toContain("disabled");
+    expect(isDisabled(html)).toBe(false);
   });
 
   it("під час формування — «Формуємо звіт…» і неактивна кнопка", () => {
     const html = render({ saving: true });
     expect(html).toContain("Формуємо звіт…");
-    expect(html).toContain("disabled");
+    expect(isDisabled(html)).toBe(true);
   });
 
   it("експорт недоступний — неактивна кнопка й причина", () => {
     const html = render({ disabled: true, blockedMessage: "Дані змінено — запустіть аналіз ще раз" });
-    expect(html).toContain("disabled");
+    expect(isDisabled(html)).toBe(true);
     expect(html).toContain("Дані змінено — запустіть аналіз ще раз");
   });
 
