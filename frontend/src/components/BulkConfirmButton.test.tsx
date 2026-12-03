@@ -14,7 +14,7 @@ function Probe({ groups }: { groups: GroupDTO[] }) {
   return (
     <>
       <BulkConfirmButton bulk={bulk} disciplineName="Алгебра" />
-      <BulkConfirmFeedback bulk={bulk} groups={groups} lessons={[]} duplicateGroupIds={new Set()} />
+      <BulkConfirmFeedback bulk={bulk} />
     </>
   );
 }

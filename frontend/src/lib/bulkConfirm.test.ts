@@ -75,8 +75,46 @@ describe("bulkConfirm", () => {
   });
 });
 
+describe("bulkConfirm: причини пропуску", () => {
+  const incompleteWith = (...codes: ("NO_LESSONS" | "UNPLACED_LESSON" | "UNRESOLVED_DUPLICATE" | "UNRESOLVED_RECORD")[]) =>
+    new ApiError(
+      "Групу не можна підтвердити",
+      409,
+      "GROUP_INCOMPLETE",
+      codes.map((code) => ({ path: "/confirmed", code, message: "пояснення" })),
+    );
+
+  it("збирає коди прогалин із details відповіді 409 для кожної пропущеної групи", async () => {
+    const confirm = vi.fn(async (id: string, rev: number) => {
+      if (id === "b") throw incompleteWith("UNPLACED_LESSON", "UNRESOLVED_DUPLICATE");
+      if (id === "c") throw incompleteWith("NO_LESSONS");
+      return { revision: rev };
+    });
+    const r = await bulkConfirm({ groups: [g("a"), g("b"), g("c")], revision: 1, confirm });
+    expect(r.skippedReasons).toEqual({ b: ["UNPLACED_LESSON", "UNRESOLVED_DUPLICATE"], c: ["NO_LESSONS"] });
+  });
+
+  it("409 без details (стара відповідь) лишає групу пропущеною з порожнім переліком причин", async () => {
+    const confirm = vi.fn(async () => {
+      throw incomplete();
+    });
+    const r = await bulkConfirm({ groups: [g("a")], revision: 1, confirm });
+    expect(r.skipped).toEqual(["a"]);
+    expect(r.skippedReasons).toEqual({ a: [] });
+  });
+
+  it("підтверджені й зупинені групи причин не мають", async () => {
+    const confirm = vi.fn(async (id: string, rev: number) => {
+      if (id === "b") throw new ApiError("збій", 503);
+      return { revision: rev };
+    });
+    const r = await bulkConfirm({ groups: [g("a"), g("b")], revision: 1, confirm });
+    expect(r.skippedReasons).toEqual({});
+  });
+});
+
 describe("isBulkResultCurrent", () => {
-  const result = { confirmed: ["a"], skipped: ["b"], remaining: [], revision: 7 };
+  const result = { confirmed: ["a"], skipped: ["b"], skippedReasons: {}, remaining: [], revision: 7 };
 
   it("підсумок актуальний, поки ревізія даних збігається з ревізією після запуску", () => {
     expect(isBulkResultCurrent(result, 7)).toBe(true);

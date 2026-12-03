@@ -27,11 +27,11 @@ import { canPickManually, type MappingLike } from "../lib/manualMapping";
 import { emptyDisciplineNote } from "../lib/mapping";
 import { disciplineActions, groupActions, groupConfirmAction } from "../lib/menuActions";
 import {
-  dataCompleteView,
   disciplineStatusView,
   groupStatusView,
   MANUAL_VIEW,
   manuallyEditedView,
+  scopedDataCompleteView,
 } from "../lib/status";
 import { useBusy } from "../lib/useBusy";
 import Alert from "../ui/Alert";
@@ -146,7 +146,6 @@ export default function DisciplineDetail({
   const noScheduledClasses = discipline.status === "NO_SCHEDULED_CLASSES";
   const notFound = discipline.status === "NOT_FOUND_IN_SCHEDULE";
   const mappingView = disciplineStatusView(discipline.status);
-  const completeView = dataCompleteView(discipline.dataComplete);
   const progress = groupProgress(groups);
   const bulk = useBulkConfirm({ groups, revision, onChanged });
   // Спільна лекція без дня, часу чи тижнів блокує підтвердження групи, тому її повноту показуємо так само, як групи.
@@ -234,18 +233,13 @@ export default function DisciplineDetail({
           ) : (
             <>
               <StatusChip view={{ ...mappingView, label: `Відповідник: ${mappingView.label}` }} />
-              <StatusChip view={completeView} />
+              <StatusChip view={scopedDataCompleteView("дисципліни", discipline.dataComplete)} />
             </>
           )}
           {discipline.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
           {edited && <StatusChip view={edited} />}
         </div>
-        <BulkConfirmFeedback
-          bulk={bulk}
-          groups={groups}
-          lessons={lessons}
-          duplicateGroupIds={duplicateGroupIds ?? new Set()}
-        />
+        <BulkConfirmFeedback bulk={bulk} />
       </div>
 
       <div className="space-y-3.5">
@@ -279,7 +273,7 @@ export default function DisciplineDetail({
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h4 className="text-[15px] font-semibold leading-6">Спільні лекції</h4>
-                <StatusChip view={dataCompleteView(lecturesComplete)} />
+                <StatusChip view={scopedDataCompleteView("лекцій", lecturesComplete)} />
               </div>
               <span className="text-small text-muted">Обов’язкові для всіх груп</span>
             </div>

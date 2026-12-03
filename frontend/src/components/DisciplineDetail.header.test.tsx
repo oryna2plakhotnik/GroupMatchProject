@@ -97,16 +97,16 @@ describe("DisciplineDetail: чип зіставлення «Відповідни
 });
 
 describe("DisciplineDetail: чип повноти даних", () => {
-  it("повні дані: чип без підпису «Повнота:»", () => {
+  it("повні дані: чип називає, чиї дані повні, без підпису «Повнота:»", () => {
     const html = render({ discipline: { dataComplete: true } });
-    expect(html).toContain("Дані повні");
+    expect(html).toContain("Дані дисципліни: повні");
     expect(html).not.toContain("Повнота:");
   });
 
   it("неповні дані: підтверджений відповідник не означає повноти груп", () => {
     const html = render({ discipline: { status: "CONFIRMED", dataComplete: false } });
     expect(html).toContain("Відповідник: Підтверджено");
-    expect(html).toContain("Дані неповні");
+    expect(html).toContain("Дані дисципліни: неповні");
     expect(html).not.toContain("Повнота:");
   });
 });

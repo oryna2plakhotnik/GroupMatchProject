@@ -104,12 +104,12 @@ describe("DisciplineDetail: спільні лекції", () => {
   // Фрагмент блоку лекцій: від його заголовка до таблиці, щоб не плутати з чипами шапки й груп.
   const lecturesHeader = (h: string) => h.slice(h.indexOf("Спільні лекції"), h.indexOf("<table"));
 
-  it("чип «Дані повні» біля лекцій, коли всі розміщені в календарі", () => {
-    expect(lecturesHeader(html)).toContain("Дані повні");
-    expect(lecturesHeader(html)).not.toContain("Дані неповні");
+  it("чип «Дані лекцій: повні» біля лекцій, коли всі розміщені в календарі", () => {
+    expect(lecturesHeader(html)).toContain("Дані лекцій: повні");
+    expect(lecturesHeader(html)).not.toContain("неповні");
   });
 
-  it("чип «Дані неповні» біля лекцій, коли в одній немає дня чи часу", () => {
+  it("чип «Дані лекцій: неповні» біля лекцій, коли в одній немає дня чи часу", () => {
     const unplaced = lesson("lec", {
       type: "LECTURE",
       groupIds: [],
@@ -120,8 +120,8 @@ describe("DisciplineDetail: спільні лекції", () => {
       calendarPlacement: { status: "UNPLACED", reasons: ["MISSING_DAY"] },
     });
     const partial = render({ groups: [g1], lessons: [lesson("p1"), unplaced] });
-    expect(lecturesHeader(partial)).toContain("Дані неповні");
-    expect(lecturesHeader(partial)).not.toContain("Дані повні");
+    expect(lecturesHeader(partial)).toContain("Дані лекцій: неповні");
+    expect(lecturesHeader(partial)).not.toContain("Дані лекцій: повні");
   });
 
   // Фрагмент від заголовка блоку лекцій до списку груп: попередження про лекцію стоїть у блоці лекцій.
@@ -150,7 +150,7 @@ describe("DisciplineDetail: спільні лекції", () => {
       calendarPlacement: { status: "UNPLACED", reasons: ["UNRESOLVED_DUPLICATE"] },
     });
     const h = render({ groups: [g1], lessons: [lesson("p1"), duplicate] });
-    expect(lecturesHeader(h)).toContain("Дані повні");
+    expect(lecturesHeader(h)).toContain("Дані лекцій: повні");
     expect(h).not.toContain("Дані спільної лекції неповні");
   });
 

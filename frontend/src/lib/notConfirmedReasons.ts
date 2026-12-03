@@ -1,41 +1,30 @@
-import type { GroupDTO, LessonDTO } from "../api";
-import { hasIncompleteData } from "./lessonCompleteness";
+// Причини, чому «Підтвердити розклад» не підтвердив групи. Їх називає сервер у `details[].code` відповіді
+// `409 GROUP_INCOMPLETE` (api.md §6); тут лише підписи кодів, власних правил повноти немає.
 
-const DUPLICATE = "нерозв’язаний дубль групи";
-const PRACTICE = "у групі є заняття з неповними даними";
-const LECTURE = "спільна лекція має неповні дані";
+/** Підписи кодів прогалин; порядок ключів — порядок показу. Лекція входить до занять кожної групи, тож окремого коду не має. */
+const GAP_LABELS: Record<string, string> = {
+  UNRESOLVED_DUPLICATE: "нерозв’язаний дубль групи",
+  UNPLACED_LESSON: "є заняття (у групі чи спільна лекція) без відомих часу, тижнів чи підтвердженого періоду",
+  NO_LESSONS: "у групі немає занять",
+  UNRESOLVED_RECORD: "є нерозв’язані записи розкладу, що можуть стосуватися групи",
+};
 const OTHER = "неповні або некоректні дані";
 
 /**
- * Чому «Підтвердити розклад» не підтвердив групи (сервер відхилив їх як `409 GROUP_INCOMPLETE`). Причини беруться з
- * даних, які вже віддав сервер: нерозвʼязаний дубль групи (`issues`), причини `UNPLACED` її занять і спільних лекцій;
- * власних правил повноти тут немає. Порядок сталий: дубль, практичні заняття, лекція; без повторів. Запасна причина
- * показується, лише коли жодної з названих не видно (немає занять, нерозвʼязані записи).
+ * Підписи причин пропущених груп без повторів, у сталому порядку. Запасна причина додається, коли сервер для
+ * якоїсь групи не назвав жодного відомого коду (стара відповідь без `details`, невідомий код).
  */
-export function notConfirmedReasons(options: {
-  groups: readonly GroupDTO[];
-  lessons: readonly LessonDTO[];
-  skippedGroupIds: readonly string[];
-  duplicateGroupIds: ReadonlySet<string>;
-}): string[] {
-  const skipped = new Set(options.skippedGroupIds);
-  const byId = new Map(options.lessons.map((l) => [l.id, l]));
-  // Спільна лекція обовʼязкова для кожної групи дисципліни, тож її неповнота стосується всіх груп.
-  const lectureIncomplete = options.lessons.some((l) => l.type === "LECTURE" && hasIncompleteData(l));
+export function notConfirmedReasons(skippedReasons: Readonly<Record<string, readonly string[]>>): string[] {
   const found = new Set<string>();
   let unexplained = false;
-  for (const group of options.groups) {
-    if (!skipped.has(group.id)) continue;
-    const own = group.lessonIds.map((id) => byId.get(id)).filter((l): l is LessonDTO => l !== undefined);
-    const groupReasons = [
-      options.duplicateGroupIds.has(group.id) && DUPLICATE,
-      own.some((l) => l.type !== "LECTURE" && hasIncompleteData(l)) && PRACTICE,
-      lectureIncomplete && LECTURE,
-    ].filter((r): r is string => typeof r === "string");
-    for (const reason of groupReasons) found.add(reason);
-    if (groupReasons.length === 0) unexplained = true;
+  for (const codes of Object.values(skippedReasons)) {
+    const known = codes.filter((code) => code in GAP_LABELS);
+    for (const code of known) found.add(code);
+    if (known.length === 0) unexplained = true;
   }
-  const ordered = [DUPLICATE, PRACTICE, LECTURE].filter((r) => found.has(r));
+  const ordered = Object.keys(GAP_LABELS)
+    .filter((code) => found.has(code))
+    .map((code) => GAP_LABELS[code]);
   return unexplained ? [...ordered, OTHER] : ordered;
 }
 

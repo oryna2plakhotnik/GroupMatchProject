@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useId } from "react";
-import { api, type GroupDTO, type LessonDTO } from "../api";
+import { api, type GroupDTO } from "../api";
 import { bulkConfirm, isBulkResultCurrent } from "../lib/bulkConfirm";
 import { CONFIRM_LABELS } from "../lib/labels";
 import { notConfirmedMessage, notConfirmedReasons } from "../lib/notConfirmedReasons";
@@ -69,28 +69,13 @@ export default function BulkConfirmButton({ bulk, disciplineName }: { bulk: Bulk
   );
 }
 
-interface FeedbackProps {
-  bulk: BulkConfirm;
-  /** Групи й заняття дисципліни та групи з нерозвʼязаним дублем: з них складаються причини, чому групу не підтверджено. */
-  groups: readonly GroupDTO[];
-  lessons: readonly LessonDTO[];
-  duplicateGroupIds: ReadonlySet<string>;
-}
-
 /**
  * Повідомлення про успіх не виводимо: стан груп видно за їхніми чипами. Показуємо лише те, що потребує уваги, і
- * називаємо причини (дубль групи, неповна лекція), а не загальне «неповні дані або помилка».
+ * називаємо причини зі відповіді сервера (`details[].code` у `409 GROUP_INCOMPLETE`), а не загальне «неповні дані».
  */
-export function BulkConfirmFeedback({ bulk, groups, lessons, duplicateGroupIds }: FeedbackProps) {
+export function BulkConfirmFeedback({ bulk }: { bulk: BulkConfirm }) {
   const { mutation, result, notConfirmed } = bulk;
-  const reasons = result
-    ? notConfirmedReasons({
-        groups,
-        lessons,
-        skippedGroupIds: [...result.skipped, ...result.remaining],
-        duplicateGroupIds,
-      })
-    : [];
+  const reasons = result ? notConfirmedReasons(result.skippedReasons) : [];
   return (
     <>
       {result && !mutation.isPending && notConfirmed > 0 && (
