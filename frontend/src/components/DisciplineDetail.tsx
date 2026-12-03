@@ -239,7 +239,7 @@ export default function DisciplineDetail({
           {discipline.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
           {edited && <StatusChip view={edited} />}
         </div>
-        <BulkConfirmFeedback bulk={bulk} />
+        <BulkConfirmFeedback bulk={bulk} groups={groups} lessons={lessons} duplicateGroupIds={duplicateGroupIds} />
       </div>
 
       <div className="space-y-3.5">
@@ -277,6 +277,11 @@ export default function DisciplineDetail({
               </div>
               <span className="text-small text-muted">Обов’язкові для всіх груп</span>
             </div>
+            {!lecturesComplete && (
+              <Alert tone="warn" className="mt-2">
+                Дані спільної лекції неповні: групи цієї дисципліни не можна підтвердити, доки лекцію не виправлено.
+              </Alert>
+            )}
             <LessonTable
               {...tableProps}
               onDelete={(row, rows) => requestLessonDelete(row, rows, [])}

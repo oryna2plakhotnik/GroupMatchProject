@@ -1,7 +1,8 @@
 import { useMutation } from "@tanstack/react-query";
-import { api, type GroupDTO } from "../api";
+import { api, type GroupDTO, type LessonDTO } from "../api";
 import { bulkConfirm, isBulkResultCurrent } from "../lib/bulkConfirm";
 import { CONFIRM_LABELS } from "../lib/labels";
+import { notConfirmedMessage, notConfirmedReasons } from "../lib/notConfirmedReasons";
 import { useBusy } from "../lib/useBusy";
 import Alert from "../ui/Alert";
 import Button from "../ui/Button";
@@ -59,13 +60,32 @@ export default function BulkConfirmButton({ bulk, disciplineName }: { bulk: Bulk
   );
 }
 
-/** Повідомлення про успіх не виводимо: стан груп видно за їхніми чипами. Показуємо лише те, що потребує уваги. */
-export function BulkConfirmFeedback({ bulk }: { bulk: BulkConfirm }) {
+interface FeedbackProps {
+  bulk: BulkConfirm;
+  /** Групи й заняття дисципліни та групи з нерозвʼязаним дублем: з них складаються причини, чому групу не підтверджено. */
+  groups?: readonly GroupDTO[];
+  lessons?: readonly LessonDTO[];
+  duplicateGroupIds?: ReadonlySet<string>;
+}
+
+/**
+ * Повідомлення про успіх не виводимо: стан груп видно за їхніми чипами. Показуємо лише те, що потребує уваги, і
+ * називаємо причини (дубль групи, неповна лекція), а не загальне «неповні дані або помилка».
+ */
+export function BulkConfirmFeedback({ bulk, groups = [], lessons = [], duplicateGroupIds }: FeedbackProps) {
   const { mutation, result, notConfirmed } = bulk;
+  const reasons = result
+    ? notConfirmedReasons({
+        groups,
+        lessons,
+        skippedGroupIds: [...result.skipped, ...result.remaining],
+        duplicateGroupIds: duplicateGroupIds ?? new Set(),
+      })
+    : [];
   return (
     <>
       {result && !mutation.isPending && notConfirmed > 0 && (
-        <Alert tone="warn">{`Не підтверджено: ${notConfirmed} (неповні дані або помилка).`}</Alert>
+        <Alert tone="warn">{notConfirmedMessage(notConfirmed, reasons)}</Alert>
       )}
       {/* Помилку зупинки (напр. 412) лишаємо видимою й після оновлення ревізії: до наступного запуску. */}
       {mutation.data?.stoppedBy !== undefined && <ErrorNote error={mutation.data.stoppedBy} />}
