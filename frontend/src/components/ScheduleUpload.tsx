@@ -5,6 +5,7 @@ import { api, type FileDTO } from "../api";
 import {
   FILE_NAME_NOT_STORED_NOTE,
   MAX_FILES_PER_REQUEST,
+  filesWord,
   hiddenFilesNotice,
   namesByFileId,
   scheduleRowLabels,
@@ -12,6 +13,7 @@ import {
   tooManyFilesMessage,
 } from "../lib/scheduleFiles";
 import { linesNeedingAttention, uploadResultLines, type UploadResultLine } from "../lib/uploadResults";
+import UploadAttention from "./UploadAttention";
 import { fileStatusView } from "../lib/status";
 import { useBusy } from "../lib/useBusy";
 import { canReplace } from "../lib/replacementImpact";
@@ -34,14 +36,6 @@ const COLLAPSED_SHOWN = 2;
 const ACCEPT =
   ".xlsx,.docx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet," +
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-
-/** Українське слово «файл» після числа (1 файл, 2–4 файли, 5+ файлів). */
-function filesWord(n: number): string {
-  const last = n % 10;
-  if (n % 100 >= 11 && n % 100 <= 14) return "файлів";
-  if (last === 1) return "файл";
-  return last >= 2 && last <= 4 ? "файли" : "файлів";
-}
 
 interface Props {
   files: FileDTO[];
@@ -168,15 +162,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
         )}
       </div>
       <div role="status" className="empty:!mt-0">
-        {attention.length > 0 && (
-          <Alert tone="info" title="Результат завантаження">
-            <ul className="mt-1 space-y-1">
-              {attention.map((r) => (
-                <li key={r.key}>{r.text}</li>
-              ))}
-            </ul>
-          </Alert>
-        )}
+        {attention.length > 0 && <UploadAttention lines={attention} />}
       </div>
 
       {schedules.length > 0 && (
@@ -268,7 +254,7 @@ function ScheduleRow({ file, name, revision, busy, onReplaced, onChanged }: RowP
             busy={busy}
             onReplaced={onReplaced}
             onChanged={onChanged}
-            processed={!failed}
+            tone="accent"
           />
         )}
       </div>
@@ -303,15 +289,15 @@ interface ReplaceProps {
   busy: boolean;
   onReplaced: (fileId: string, name: string) => void;
   onChanged: () => void;
-  /** Опрацьований файл: підпис «Завантажити новий файл» і нейтральний колір (для FAILED — «Замінити файл», червоний). */
-  processed?: boolean;
+  /** Колір дії: `accent` (лавандовий) на /add; `err` (за замовчуванням) — у діалозі неопрацьованих файлів на червоному тлі. */
+  tone?: "accent" | "err";
 }
 
 /**
  * Заміна розкладу (PUT /files/{id}); сервер не перевіряє, що це «той самий» розклад (§6.5). Для опрацьованого файлу,
  * від якого залежать правки, сервер вимагає підтвердження втрати (8.4): діалог показує наслідки, повтор — лише за явною дією.
  */
-export function ReplaceButton({ file, title, revision, busy, onReplaced, onChanged, processed = false }: ReplaceProps) {
+export function ReplaceButton({ file, title, revision, busy, onReplaced, onChanged, tone = "err" }: ReplaceProps) {
   const replace = useReplaceFile({
     file,
     revision,
@@ -325,7 +311,7 @@ export function ReplaceButton({ file, title, revision, busy, onReplaced, onChang
     <>
       <label
         aria-disabled={busy || undefined}
-        className={replaceActionClass(processed ? "accent" : "err", replace.isPending || busy)}
+        className={replaceActionClass(tone, replace.isPending || busy)}
       >
         {replace.isPending ? "Обробляємо…" : "Замінити"}
         <input

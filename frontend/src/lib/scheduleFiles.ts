@@ -68,26 +68,20 @@ export function namesByFileId<T extends UploadItemLike>(
   return result;
 }
 
-/** «1 прихований файл», «2 приховані файли», «5 прихованих файлів». */
-function hiddenFiles(n: number): string {
+/** Українське слово «файл» після числа (1 файл, 2–4 файли, 5+ файлів). */
+export function filesWord(n: number): string {
   const last = n % 10;
-  const form =
-    n % 100 >= 11 && n % 100 <= 14
-      ? "прихованих файлів"
-      : last === 1
-        ? "прихований файл"
-        : last >= 2 && last <= 4
-          ? "приховані файли"
-          : "прихованих файлів";
-  return `${n} ${form}`;
+  if (n % 100 >= 11 && n % 100 <= 14) return "файлів";
+  if (last === 1) return "файл";
+  return last >= 2 && last <= 4 ? "файли" : "файлів";
 }
 
 /** Попередження про проблемні файли у згорнутій частині переліку; `null`, якщо таких немає. */
 export function hiddenFilesNotice(failed: number, warned: number): string | null {
   if (failed + warned === 0) return null;
   const sentences = [
-    failed > 0 && `${hiddenFiles(failed)} не опрацьовано.`,
-    warned > 0 && `${hiddenFiles(warned)} опрацьовано з попередженнями.`,
+    failed > 0 && `Не опрацьовано ще ${failed} ${filesWord(failed)}.`,
+    warned > 0 && `Опрацьовано з попередженнями ще ${warned} ${filesWord(warned)}.`,
     "Розгорніть список, щоб переглянути причини.",
   ];
   return sentences.filter(Boolean).join(" ");
