@@ -73,7 +73,7 @@ export default function StartPage() {
     setWeekCount(String(Math.min(WEEKS_MAX, Math.max(WEEKS_MIN, shownWeeks + delta))));
 
   return (
-    <div className="mx-auto w-full max-w-[848px] space-y-4 md:space-y-5 -mt-2.5 md:-mt-1">
+    <div className="mx-auto w-full max-w-[848px] space-y-4 md:space-y-5">
       <div className="space-y-4 text-center">
         <p className="mx-auto inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-ink">
           <Icon name="calendar" size={14} />4 кроки · від ІНП до звіту
@@ -118,7 +118,7 @@ export default function StartPage() {
                     key={option.value}
                     className={`flex flex-1 cursor-pointer items-center justify-center rounded-md border px-2 text-small font-medium focus-within:outline focus-within:outline-2 focus-within:outline-halo ${
                       semester === option.value
-                        ? "border-transparent bg-sel text-ink"
+                        ? "border-transparent bg-sel font-semibold text-ink"
                         : "border-transparent text-muted hover:bg-info-bg"
                     }`}
                   >

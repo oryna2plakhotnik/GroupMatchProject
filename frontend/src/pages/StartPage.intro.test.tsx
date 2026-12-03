@@ -87,6 +87,23 @@ describe("StartPage: вступ", () => {
     expect(startPageSource).not.toContain('<Icon name="play"');
   });
 
+  it("відступ від хедера задає Layout (mainPadding), а не від’ємні відступи сторінки", () => {
+    expect(startPageSource).not.toContain("-mt-2.5");
+    expect(startPageSource).not.toContain("md:-mt-1");
+  });
+
+  it("вибраний семестр без внутрішньої обводки, але жирнішим текстом (не лише фоном)", () => {
+    const html = render();
+    const labels = html.match(/<label[^>]*>(?:(?!<\/label>).)*<\/label>/gs) ?? [];
+    const semesters = labels.filter((l) => l.includes('name="semester"'));
+    expect(semesters).toHaveLength(3);
+    const selected = semesters.filter((l) => l.includes("checked"));
+    expect(selected).toHaveLength(1);
+    expect(selected[0]).toContain("font-semibold");
+    expect(selected[0]).toContain("border-transparent");
+    for (const other of semesters.filter((l) => !l.includes("checked"))) expect(other).not.toContain("font-semibold");
+  });
+
   it("кнопка демо — залита (tonal) зі стрілкою, а не друга головна кнопка «Почати роботу»", () => {
     const html = render();
     expect(html).toMatch(/bg-sel[^>]*>(<svg.*?<\/svg>)?\s*Протестувати демо\s*(<svg|<\/button>)/s);
