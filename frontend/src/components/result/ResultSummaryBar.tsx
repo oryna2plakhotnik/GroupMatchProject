@@ -49,7 +49,9 @@ export default function ResultSummaryBar({ analysis, actions }: Props) {
   const included = details.scope.includedDisciplineIds.length;
   const partial = analysis.coverage === "PARTIAL";
 
-  const cross = details.calendarOverlaps.filter((o) => o.kind === "CROSS_DISCIPLINE");
+  // `FIXED_LECTURES` (дві лекції дисципліни без груп, issue #205) — перетин обов'язкових занять: рахується за
+  // `isInevitable` разом із перетинами різних дисциплін.
+  const cross = details.calendarOverlaps.filter((o) => o.kind === "CROSS_DISCIPLINE" || o.kind === "FIXED_LECTURES");
   const inevitable = cross.filter((o) => o.isInevitable === true).length;
   const avoidable = cross.filter((o) => o.isInevitable === false).length;
   const internal = details.calendarOverlaps.filter((o) => o.kind === "INTERNAL_GROUP").length;

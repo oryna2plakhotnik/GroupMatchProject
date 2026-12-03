@@ -119,6 +119,9 @@ def check_calendar_overlaps_are_well_formed_and_complete(example, overlaps):
             assert overlap.kind == "CROSS_DISCIPLINE" and overlap.joint_group_ids == []
         elif joint:
             assert overlap.kind == "INTERNAL_GROUP" and sorted(overlap.joint_group_ids) == joint
+        elif a.type == "LECTURE" and b.type == "LECTURE":
+            # Лекції дисципліни без жодної групи (фіксовані лекції): обов'язкові за будь-якого вибору (issue #205).
+            assert overlap.kind == "FIXED_LECTURES" and overlap.joint_group_ids == []
         else:
             assert overlap.kind == "ALTERNATIVE_GROUPS" and overlap.joint_group_ids == []
             assert overlap.is_inevitable is None and overlap.proof_scope is None

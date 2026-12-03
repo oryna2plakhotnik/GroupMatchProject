@@ -76,6 +76,7 @@ export const OVERLAP_KIND_LABELS: Record<OverlapKind, string> = {
   CROSS_DISCIPLINE: "Перетин при поєднанні цих груп",
   ALTERNATIVE_GROUPS: "Альтернативні групи однієї дисципліни",
   INTERNAL_GROUP: "Внутрішня накладка групи — перевірте дані заняття",
+  FIXED_LECTURES: "Перетин обов'язкових лекцій дисципліни без груп",
 };
 
 export function inevitableLabel(isInevitable: boolean | null, coverage: Coverage): string {

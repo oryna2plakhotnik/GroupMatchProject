@@ -47,7 +47,10 @@ describe("ResultSummaryBar", () => {
 
   describe("перетини: окремі блоки за неминучістю", () => {
     const base = noSolution.details!.calendarOverlaps[0];
-    const o = (kind: "CROSS_DISCIPLINE" | "INTERNAL_GROUP" | "ALTERNATIVE_GROUPS", isInevitable: boolean | null) => ({
+    const o = (
+      kind: "CROSS_DISCIPLINE" | "INTERNAL_GROUP" | "ALTERNATIVE_GROUPS" | "FIXED_LECTURES",
+      isInevitable: boolean | null,
+    ) => ({
       ...base,
       kind,
       isInevitable,
@@ -79,6 +82,13 @@ describe("ResultSummaryBar", () => {
       const t = text(withOverlaps([o("ALTERNATIVE_GROUPS", null)]));
       expect(t).toContain("Перетинів немає");
       expect(t).not.toMatch(/Неминучі|Можна уникнути|Не встановлено/);
+    });
+
+    it("перетин лекцій дисципліни без груп (FIXED_LECTURES) рахується за isInevitable, як перетин різних дисциплін", () => {
+      const t = text(withOverlaps([o("FIXED_LECTURES", true), o("FIXED_LECTURES", null)]));
+      expect(t).toContain("Неминучі: 1");
+      expect(t).toContain("Не встановлено: 1");
+      expect(t).not.toContain("Перетинів немає");
     });
 
     it("накладка всередині групи — окрема мітка", () => {

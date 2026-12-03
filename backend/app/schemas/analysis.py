@@ -106,7 +106,7 @@ class ChangePackage(ApiModel):
 
 class CalendarOverlapDTO(ApiModel):
     lesson_ids: tuple[str, str]
-    kind: Literal["CROSS_DISCIPLINE", "INTERNAL_GROUP", "ALTERNATIVE_GROUPS"]
+    kind: Literal["CROSS_DISCIPLINE", "INTERNAL_GROUP", "ALTERNATIVE_GROUPS", "FIXED_LECTURES"]
     joint_group_ids: list[str]
     day: int
     overlap_start_time: Time

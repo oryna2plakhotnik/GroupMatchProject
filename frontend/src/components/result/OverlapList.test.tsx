@@ -38,6 +38,16 @@ describe("OverlapList: скорочений вигляд", () => {
     expect(t).not.toContain("Неминучий");
   });
 
+  it("перетин лекцій дисципліни без груп (FIXED_LECTURES) — мітка за isInevitable, не «Альтернативи» (issue #205)", () => {
+    const fixed = { ...d.calendarOverlaps[0], kind: "FIXED_LECTURES" as const };
+    const inevitable = text(html([{ ...fixed, isInevitable: true, proofScope: "FULL_PLAN" as const }]));
+    expect(inevitable).toContain("Неминучий");
+    expect(inevitable).not.toContain("Альтернативи");
+    const unknown = text(html([{ ...fixed, isInevitable: null, proofScope: null }]));
+    expect(unknown).toContain("Не встановлено");
+    expect(unknown).not.toContain("Альтернативи");
+  });
+
   it("неповний огляд лишає застереження", () => {
     expect(text(html(d.calendarOverlaps, false))).toContain("відсутність перетину не доведена");
     expect(text(html([]))).toContain("Перетинів не знайдено");

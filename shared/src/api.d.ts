@@ -444,7 +444,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "CROSS_DISCIPLINE" | "INTERNAL_GROUP" | "ALTERNATIVE_GROUPS";
+            kind: "CROSS_DISCIPLINE" | "INTERNAL_GROUP" | "ALTERNATIVE_GROUPS" | "FIXED_LECTURES";
             /** Jointgroupids */
             jointGroupIds: string[];
             /** Day */

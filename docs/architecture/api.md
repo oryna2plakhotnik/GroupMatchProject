@@ -1627,7 +1627,8 @@ resultingSelection у публічному DTO відсутній.
   kind:
     "CROSS_DISCIPLINE" |
     "INTERNAL_GROUP" |
-    "ALTERNATIVE_GROUPS",
+    "ALTERNATIVE_GROUPS" |
+    "FIXED_LECTURES",
 
   jointGroupIds: UUID[],
 
@@ -1672,6 +1673,16 @@ ALTERNATIVE_GROUPS:
 - isInevitable = null;
 - proofScope = null;
 - пояснення вказує, що це альтернативні групи, які не потрібно відвідувати разом.
+
+FIXED_LECTURES (issue #205; фіксовані лекції — рішення Т1, 02.12):
+
+- одна дисципліна;
+- обидва заняття — лекції (`type = LECTURE`), а жодної групи, до якої вони належали б, немає (фіксовані лекції
+  дисципліни без груп, `domain-model.md` §4): вони обов'язкові разом за будь-якого вибору;
+- jointGroupIds = [];
+- це перетин обов'язкових занять, а не альтернатив: пояснення вказує, що лекції обов'язкові за будь-якого вибору й
+  потрібно перевірити їхні дані;
+- isInevitable і proofScope — за загальними правилами нижче: `true` / `FULL_PLAN` лише за FULL, за PARTIAL — `null` / `null`.
 
 Для пари поза областю перевірки сумісності:
 
