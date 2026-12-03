@@ -1,0 +1,205 @@
+import { describe, expect, it } from "vitest";
+
+// PR3: рестайлінг «Refined Midnight & Mint» (handoff FINAL v2, groupmatch_design_system.md).
+// Тести перевіряють токени, контраст (WCAG AA 4.5:1 для тексту, 3:1 для функціональних меж), шрифти
+// та відсутність заборонених прийомів (довільні HEX, opacity для disabled, blur, тіні, градієнти).
+
+type Rgb = [number, number, number];
+const lum = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as Rgb;
+  const f = (v: number) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+};
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+type Palette = Record<string, string | Record<string, string>>;
+interface TwConfig {
+  theme: {
+    extend: {
+      colors: Palette;
+      fontFamily: Record<string, string[]>;
+      borderRadius: Record<string, string>;
+      fontSize: Record<string, [string, { lineHeight: string }]>;
+    };
+  };
+}
+
+// Шлях у змінній: TypeScript не вимагає декларацій для .js, а Vite не намагається статично розв'язати імпорт.
+const configPath = "../../tailwind.config.js";
+const { default: config } = (await import(/* @vite-ignore */ configPath)) as { default: TwConfig };
+const colors = config.theme.extend.colors;
+const flat = (name: string) => colors[name] as string;
+const role = (name: string) => colors[name] as { bg: string; bd: string; fg: string };
+
+const sources = import.meta.glob(["../**/*.{ts,tsx,css}", "../../index.html"], {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
+const productionSources = Object.entries(sources).filter(
+  ([path]) => !/\.test\.tsx?$/.test(path) && !path.includes("/report/") && !path.includes("/dev/"),
+);
+const src = (suffix: string) => {
+  const hit = Object.entries(sources).find(([p]) => p.endsWith(suffix));
+  if (!hit) throw new Error(`Немає файла ${suffix}`);
+  return hit[1];
+};
+
+describe("токени дизайн-системи (HEX з handoff)", () => {
+  const handoff: Record<string, string> = {
+    surface: "#031120",
+    "surface-container-low": "#071628",
+    "surface-container": "#0C1E33",
+    "surface-container-high": "#122740",
+    "surface-selected": "#213454",
+    "on-surface": "#D3E4FE",
+    "on-surface-selected": "#E6F0FF",
+    "on-surface-variant": "#A3B4D0",
+    "border-subtle": "#283A56",
+    "border-strong": "#4A5E82",
+    outline: "#6D7C99",
+    primary: "#4A5AB5",
+    "primary-hover": "#5566C4",
+    "on-primary": "#FFFFFF",
+    accent: "#BAC3FF",
+    "on-accent": "#071628",
+  };
+  it.each(Object.entries(handoff))("%s = %s", (name, hex) => {
+    expect(flat(name)).toBe(hex);
+  });
+
+  it("семантичні пари фон/текст збігаються з handoff", () => {
+    expect([role("ok").bg, role("ok").fg]).toEqual(["#093025", "#6EE7B7"]);
+    expect([role("warn").bg, role("warn").fg]).toEqual(["#2E2414", "#F0D59C"]);
+    expect([role("err").bg, role("err").fg]).toEqual(["#381418", "#F7ABA3"]);
+    expect([role("info").bg, role("info").fg]).toEqual(["#18284A", "#B9C8FF"]);
+    expect([role("neu").bg, role("neu").fg]).toEqual(["#17263B", "#C5C5D6"]);
+  });
+
+  it("наявні імена токенів зберігаються й вказують на нову палітру", () => {
+    expect(flat("page")).toBe(flat("surface"));
+    expect(flat("card")).toBe(flat("surface-container-low"));
+    expect(flat("soft")).toBe(flat("surface-container"));
+    expect(flat("sel")).toBe(flat("surface-selected"));
+    expect(flat("ink")).toBe(flat("on-surface"));
+    expect(flat("muted")).toBe(flat("on-surface-variant"));
+    expect(flat("line")).toBe(flat("border-subtle"));
+    expect(flat("brand")).toBe(flat("accent"));
+  });
+
+  it("man лишається #56428A як окремий семантичний токен", () => {
+    expect(role("man").bg).toBe("#56428A");
+    expect(role("man").bd).toMatch(/^#[0-9A-F]{6}$/i);
+    expect(role("man").fg).toMatch(/^#[0-9A-F]{6}$/i);
+  });
+});
+
+describe("контраст", () => {
+  const page = () => flat("surface");
+  const surfaces = () => [flat("surface"), flat("surface-container-low"), flat("surface-container")];
+
+  it("основний і вторинний текст ≥ 4.5:1 на всіх поверхнях", () => {
+    for (const s of [...surfaces(), flat("surface-container-high"), flat("surface-selected")]) {
+      expect(contrast(flat("on-surface"), s), `on-surface на ${s}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(flat("on-surface-variant"), s), `on-surface-variant на ${s}`).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrast(flat("on-surface-selected"), flat("surface-selected"))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("текст на primary, primary-hover і accent ≥ 4.5:1", () => {
+    expect(contrast(flat("on-primary"), flat("primary"))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(flat("on-primary"), flat("primary-hover"))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(flat("on-accent"), flat("accent"))).toBeGreaterThanOrEqual(4.5);
+    for (const s of surfaces()) expect(contrast(flat("accent"), s)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(["ok", "warn", "err", "info", "man", "neu"])("роль %s: текст ≥ 4.5:1, межа ≥ 3:1 і приглушена", (name) => {
+    const r = role(name);
+    expect(contrast(r.fg, r.bg), "fg на bg").toBeGreaterThanOrEqual(4.5);
+    for (const s of surfaces()) {
+      expect(contrast(r.bd, s), `bd на ${s}`).toBeGreaterThanOrEqual(3);
+    }
+    // «Не надто яскрава»: межа темніша за текст тієї ж ролі.
+    expect(contrast(r.bd, page())).toBeLessThan(contrast(r.fg, page()));
+  });
+
+  it("межі полів форм і чекбоксів (line-strong) ≥ 3:1 на поверхнях (WCAG 1.4.11)", () => {
+    for (const s of surfaces()) expect(contrast(flat("line-strong"), s), s).toBeGreaterThanOrEqual(3);
+  });
+
+  it("межа помилкового поля err-line ≥ 3:1", () => {
+    for (const s of surfaces()) expect(contrast((colors.err as Record<string, string>).line, s)).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("типографіка й радіуси", () => {
+  it("Inter — основний шрифт, JetBrains Mono — моноширинний", () => {
+    const ff = config.theme.extend.fontFamily;
+    expect(ff.sans[0]).toBe("Inter");
+    expect(ff.mono[0]).toBe("JetBrains Mono");
+  });
+
+  it("шкала розмірів за handoff", () => {
+    const fs = config.theme.extend.fontSize;
+    expect(fs["headline-lg"][0]).toBe("24px");
+    expect(fs["headline-lg"][1].lineHeight).toBe("32px");
+    expect(fs["body-md"][0]).toBe("14px");
+    expect(fs["body-sm"][0]).toBe("13px");
+    expect(fs["mono-sm"][0]).toBe("12px");
+    expect(fs.h1[0]).toBe("24px");
+    expect(fs.body[0]).toBe("14px");
+    expect(fs.small[0]).toBe("13px");
+  });
+
+  it("радіуси 4 / 8 / 12", () => {
+    const r = config.theme.extend.borderRadius;
+    expect(r.sm).toBe("4px");
+    expect(r.DEFAULT).toBe("8px");
+    expect(r.md).toBe("12px");
+    expect(r.ctl).toBe("8px");
+    expect(r.card).toBe("12px");
+  });
+
+  it("шрифти підключено локально через Fontsource (без CDN)", () => {
+    const main = src("/main.tsx");
+    expect(main).toMatch(/@fontsource\/inter\/(cyrillic-)?(400|500|600)\.css/);
+    expect(main).toMatch(/@fontsource\/jetbrains-mono\/(cyrillic-)?500\.css/);
+    expect(src("/index.html")).not.toMatch(/fonts\.googleapis|fonts\.gstatic/);
+  });
+
+  it("цифри часу й лічильників вирівняні (tabular-nums на body)", () => {
+    expect(src("/index.html")).toContain("tabular-nums");
+  });
+});
+
+describe("заборонені прийоми", () => {
+  const scan = (re: RegExp) =>
+    productionSources.filter(([, text]) => re.test(text)).map(([path]) => path);
+
+  it("немає довільних HEX у production-коді (крім report/ і dev/)", () => {
+    expect(scan(/#[0-9a-fA-F]{6}\b/)).toEqual([]);
+  });
+
+  it("disabled/busy-стани без opacity", () => {
+    expect(scan(/disabled:opacity-|opacity-50|opacity-60|:disabled[^}]*opacity/)).toEqual([]);
+  });
+
+  it("немає blur, тіней і градієнтів", () => {
+    expect(scan(/backdrop-blur|shadow-(sm|md|lg|xl|2xl)|\bshadow\b|bg-gradient|linear-gradient/)).toEqual([]);
+  });
+
+  it("data-URI галочки чекбокса використовує on-primary #FFFFFF", () => {
+    const css = src("/index.css");
+    expect(css).not.toContain("%23F2F4FF");
+    expect(css).toContain("%23FFFFFF");
+  });
+
+  it("підкладка діалогу — суцільний токен surface/80 без blur", () => {
+    const dialog = src("/ui/ConfirmDialog.tsx");
+    expect(dialog).toContain("backdrop:bg-page/80");
+    expect(dialog).not.toContain("black/60");
+  });
+});
