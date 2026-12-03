@@ -7,6 +7,7 @@
 from sqlalchemy.orm import Session
 
 from app.db.models import SessionRow
+from app.domain.effective import build_effective_input, groups_with_changed_composition
 from app.domain.schedule_courses import read_schedule_courses
 from app.schemas.common import Meta, MutationDTO
 from app.schemas.errors import ErrorDetail
@@ -15,6 +16,7 @@ from app.schemas.workspace import Mapping
 from app.services.access import Mutation, run_mutation
 from app.services.errors import ApiError, detail, not_found, validation_failed
 from app.services.input import load_input, save_changes
+from app.services.manual import unconfirm_groups
 
 
 def _reference_details(course_ids: list[str], known: set[str]) -> list[ErrorDetail]:
@@ -58,8 +60,13 @@ def confirm_mapping(
 
         confirmed = Mapping(discipline_id=discipline.id, course_record_ids=course_ids)
         loaded.changes.mappings = [m for m in mappings if m.discipline_id != discipline.id] + [confirmed]
+        # Зміна зіставлення додає чи прибирає файли (курси) груп, зокрема обʼєднаної: групи зі зміненим складом занять
+        # треба підтвердити заново (domain-model.md §3.4), решта підтверджень лишається.
+        after = build_effective_input(row.semester, row.week_count, loaded.sources, loaded.changes)
+        changed_groups = groups_with_changed_composition(loaded.effective, after)
+        unconfirm_groups(loaded, changed_groups)
         save_changes(loaded)
-        return Mutation(value=None, changed=True, affected_ids=[discipline.id])
+        return Mutation(value=None, changed=True, affected_ids=[discipline.id, *sorted(changed_groups)])
 
     result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
     return (

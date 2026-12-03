@@ -2,6 +2,7 @@ import type { CalendarOverlapDTO, DisciplineAnalysis, GroupAnalysis, LessonDTO }
 import type { IconName } from "../ui/Icon";
 import type { Tone } from "../ui/Chip";
 import type { Catalog } from "../components/result/catalog";
+import { groupLabel } from "./groupLabel";
 import { DAY_SHORT_LABELS } from "./labels";
 
 // Скорочене подання картки дисципліни в правій колонці `/result`: заголовок, коротка мітка, підпис і рядки «заняття → стан».
@@ -66,7 +67,10 @@ function typeLabel(type: "MANDATORY" | "ELECTIVE_PROFESSIONAL" | "ELECTIVE_FREE_
   return null;
 }
 
-export const groupTitle = (name: string) => (/^\d+$/.test(name) ? `Гр. ${name}` : name);
+// Номер групи, за яким може йти помітка джерела («1 (Розклад 2)»).
+const NUMBERED_GROUP = /^\d+( \(.*\))?$/;
+
+export const groupTitle = (name: string) => (NUMBERED_GROUP.test(name) ? `Гр. ${name}` : name);
 
 function lessonTime(l: LessonDTO): string {
   if (l.day === null || l.startTime === null) return "час не вказано";
@@ -76,8 +80,11 @@ function lessonTime(l: LessonDTO): string {
 /** Чим є заняття: «лекція» або назва групи («гр. 1»; нерозривний пробіл, щоб «гр.» і номер не розривались між рядками). */
 export function lessonWhat(lesson: LessonDTO, catalog: Catalog): string {
   if (lesson.type === "LECTURE") return "лекція";
-  const names = lesson.groupIds.map((id) => catalog.groups.find((g) => g.id === id)?.name).filter((n): n is string => !!n);
-  return names.length > 0 ? names.map((n) => (/^\d+$/.test(n) ? `гр.\u00A0${n}` : n)).join(", ") : "заняття";
+  const names = lesson.groupIds
+    .map((id) => catalog.groups.find((g) => g.id === id))
+    .filter((g): g is NonNullable<typeof g> => !!g)
+    .map((g) => groupLabel(g));
+  return names.length > 0 ? names.map((n) => (NUMBERED_GROUP.test(n) ? `гр.\u00A0${n}` : n)).join(", ") : "заняття";
 }
 
 interface BuildArgs {
@@ -132,7 +139,7 @@ export function buildDisciplineCardView({ analysis, groups, catalog, overlaps, o
 
   for (const g of groups) {
     const group = catalog.groups.find((x) => x.id === g.groupId);
-    const title = groupTitle(group?.name ?? "невідома група");
+    const title = groupTitle(group ? groupLabel(group) : "невідома група");
     // Неповна (неперевірена) група не отримує «без перетину»: дані про її заняття можуть бути неповні.
     const checked = g.compatibility !== "UNCHECKED";
     const own = disciplineLessons.filter((l) => l.type !== "LECTURE" && l.groupIds.includes(g.groupId));

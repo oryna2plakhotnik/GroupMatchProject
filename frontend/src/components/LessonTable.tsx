@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import type { FileDTO, LessonDTO } from "../api";
 import { DAY_SHORT_LABELS, LESSON_TYPE_LABELS } from "../lib/labels";
 import { lessonSources, unplacedReasonLabels } from "../lib/mapping";
+import { hasIncompleteData } from "../lib/lessonCompleteness";
 import { lessonActions } from "../lib/menuActions";
 import { MANUAL_VIEW, manuallyEditedView } from "../lib/status";
 import { formatWeeks } from "../lib/weeks";
@@ -38,12 +39,15 @@ interface Props {
 const COLUMNS = ["Тип", "День і час", "Аудиторія", "Тижні", "Викладач"] as const;
 const SPAN = COLUMNS.length + 1;
 
-/** Невідоме не заповнюється припущеннями: порожня аудиторія чи викладач — просто «—» (поля необов'язкові). */
-function Empty() {
+/**
+ * Невідоме не заповнюється припущеннями: порожнє поле — просто «—», а читачам екрана лишається пояснення
+ * (`label`; за замовчуванням «не вказано»).
+ */
+function Empty({ label = "не вказано" }: { label?: string }) {
   return (
     <>
       <span aria-hidden="true">—</span>
-      <span className="sr-only">не вказано</span>
+      <span className="sr-only">{label}</span>
     </>
   );
 }
@@ -64,13 +68,14 @@ export default function LessonTable({
   onDelete,
 }: Props) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[560px] border-collapse text-left text-[14px] leading-5">
+    // Без внутрішньої прокрутки: вузькі колонки (тип, викладач, тижні) переносять текст, а не розширюють таблицю.
+    <div>
+      <table className="w-full border-collapse text-left text-[14px] leading-5">
         <caption className="sr-only">{caption}</caption>
         <thead className={visibleHeader ? "text-small text-muted" : "sr-only"}>
           <tr>
             {COLUMNS.map((column) => (
-              <th key={column} scope="col" className="py-1.5 pr-4 font-medium">
+              <th key={column} scope="col" className="py-1.5 pr-3 font-medium">
                 {column}
               </th>
             ))}
@@ -84,12 +89,14 @@ export default function LessonTable({
             const { lesson } = row;
             const edited = manuallyEditedView(lesson.provenance.manuallyEditedFields);
             const unplaced = lesson.calendarPlacement.status === "UNPLACED";
+            // «Виправити» лише коли заняттю бракує даних; дубль знімає рішення щодо групи, а не правка заняття.
+            const incomplete = hasIncompleteData(lesson);
             const sources = showSources ? lessonSources(lesson.provenance, files) : [];
             const label = labelOf(lesson);
             return (
               <Fragment key={row.editKey}>
                 <tr className="border-t border-line align-middle">
-                  <td className="py-2 pr-4">
+                  <td className="py-2 pr-3">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="font-semibold">{LESSON_TYPE_LABELS[lesson.type ?? ""] ?? "Тип не визначено"}</span>
                       {lesson.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
@@ -101,22 +108,30 @@ export default function LessonTable({
                       )}
                     </div>
                     {sources.length > 0 && (
-                      <p className="mt-0.5 inline-flex items-center gap-1 text-[13px] text-muted">
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-[13px] text-muted">
                         <Icon name="file" size={14} />
                         <span className="sr-only">Джерело: </span>
-                        {sources.join(", ")}
+                        {/* Назва файлу в одному рядку: переноситься лише між файлами. */}
+                        {sources.map((name, index) => (
+                          <span key={name} className="whitespace-nowrap">
+                            {name}
+                            {index < sources.length - 1 ? "," : ""}
+                          </span>
+                        ))}
                       </p>
                     )}
                   </td>
-                  <td className="whitespace-nowrap py-2 pr-4 font-mono text-[13px]">
+                  <td className="whitespace-nowrap py-2 pr-3 font-mono text-[13px]">
                     {`${lesson.day ? DAY_SHORT_LABELS[lesson.day] : "день не вказано"} ${lesson.startTime ?? "?"}–${lesson.endTime ?? "?"}`}
                   </td>
-                  <td className="whitespace-nowrap py-2 pr-4 font-mono text-[13px] text-muted">{lesson.room ?? <Empty />}</td>
-                  <td className="whitespace-nowrap py-2 pr-4 font-mono text-[13px] text-muted">{formatWeeks(lesson.weeks)}</td>
-                  <td className="py-2 pr-4 text-[13px] text-muted">{lesson.teacher ?? <Empty />}</td>
+                  <td className="whitespace-nowrap py-2 pr-3 font-mono text-[13px] text-muted">{lesson.room ?? <Empty />}</td>
+                  <td className="py-2 pr-3 font-mono text-[13px] text-muted">
+                    {lesson.weeks && lesson.weeks.length > 0 ? formatWeeks(lesson.weeks) : <Empty label="тижні не вказано" />}
+                  </td>
+                  <td className="py-2 pr-3 text-[13px] text-muted">{lesson.teacher ?? <Empty />}</td>
                   <td className="whitespace-nowrap py-2 text-right">
                     <span className="inline-flex items-center gap-2">
-                      {unplaced && (
+                      {incomplete && (
                         // Заняття без повних даних потребує виправлення: головна дія видима, решта — в меню.
                         <Button
                           id={row.buttonId}
@@ -131,7 +146,7 @@ export default function LessonTable({
                       )}
                       <Menu
                         // На тригер повертається фокус після закриття форми редагування (`edit-lesson-…`).
-                        id={unplaced ? `${row.buttonId}-menu` : row.buttonId}
+                        id={incomplete ? `${row.buttonId}-menu` : row.buttonId}
                         label={`Дії із заняттям: ${label}`}
                         busy={busy}
                         items={lessonActions(label).map((action) => ({

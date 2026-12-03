@@ -5,10 +5,11 @@ issues і готовність. Нічого не зберігає; ефекти
 Записи розкладів входять лише через підтверджені зіставлення (епік 4 §6.4, `domain/schedule_records.py`).
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.domain.duplicate_merge import apply_duplicate_merges, collapse_identical_lectures
 from app.domain.matching import MappingCandidate, mapping_candidates
 from app.domain.period import effective_week_count
 from app.domain.record_corrections import apply_record_corrections
@@ -19,6 +20,7 @@ from app.domain.schedule_records import (
     UnresolvedRecord,
     confirmed_mappings,
     duplicate_group_ids,
+    is_duplicate_cluster,
     placement_reasons,
     read_schedule_records,
     semester_schedules,
@@ -35,6 +37,8 @@ class SourceFile:
     source_type: str
     status: str
     payload: dict[str, Any] | None
+    # Номер розкладу в сесії («Розклад N»); лише для підписів груп з однаковою назвою.
+    slot_number: int | None = None
 
 
 @dataclass(frozen=True)
@@ -69,14 +73,74 @@ class Group:
     # Походження імпортованої групи; у ручної групи джерел немає.
     sources: list[SourceRef] = field(default_factory=list)
     edited_fields: list[str] = field(default_factory=list)
+    # Назва для показу: збігається з `name`, а для груп з однаковою назвою в дисципліні додає джерело (див. нижче).
+    display_name: str = ""
 
 
-def is_duplicate_candidate_set(groups: Sequence[Group]) -> bool:
-    """Чи можуть групи бути записами одного дубля (US-09.1): та сама дисципліна й назва, усі імпортовані й кожна
-    з окремого файлу. Те саме визначення, що й у `duplicate_group_ids` (`schedule_records.py`), для готових груп."""
-    if len({(g.discipline_id, g.name) for g in groups}) > 1 or any(not g.sources for g in groups):
+def group_display_names(groups: Sequence[Group], file_slots: Mapping[str, int | None]) -> dict[str, str]:
+    """Назви груп для показу: групи тієї самої дисципліни з однаковою назвою (без урахування регістру) отримують
+    джерело, щоб їх можна було відрізнити в календарі, перетинах і звіті: `1 (Розклад 2)`; обʼєднана з кількох
+    файлів — `1 (Розклад 1, 2)`; ручна — `1 (додано вручну)`. Решта груп лишається з власною назвою.
+
+    Назва групи (`Group.name`) не змінюється: за нею працюють виявлення дубля, рішення й перевірка унікальності."""
+    shared: dict[tuple[str, str], int] = {}
+    for g in groups:
+        key = (g.discipline_id, g.name.casefold())
+        shared[key] = shared.get(key, 0) + 1
+    return {
+        g.id: f"{g.name} ({_source_label(g, file_slots)})"
+        if shared[(g.discipline_id, g.name.casefold())] > 1
+        else g.name
+        for g in groups
+    }
+
+
+def _source_label(group: Group, file_slots: Mapping[str, int | None]) -> str:
+    if not group.sources:
+        return "додано вручну"
+    slots = sorted({slot for s in group.sources if (slot := file_slots.get(s.file_id)) is not None})
+    return f"Розклад {', '.join(str(n) for n in slots)}" if slots else "імпортована"
+
+
+def groups_with_changed_composition(before: "EffectiveInput", after: "EffectiveInput") -> set[str]:
+    """Групи, що є в обох входах і мають інший склад (domain-model.md §3.4): інші записи-джерела групи, інші заняття
+    чи інші записи-джерела заняття. Нові, зниклі й незмінені групи не рахуються. Використовується, щоб скасувати
+    підтвердження груп, склад яких змінила зміна зіставлення (додано чи прибрано файл, зокрема обʼєднаної групи)."""
+
+    def signature(effective: "EffectiveInput") -> dict[str, tuple[object, ...]]:
+        lessons = {x.id: x for x in effective.lessons}
+        return {
+            g.id: (
+                tuple(sorted(s.record_id for s in g.sources)),
+                tuple(
+                    sorted(
+                        (lesson_id, tuple(sorted(s.record_id for s in lessons[lesson_id].sources)))
+                        for lesson_id in g.lesson_ids
+                        if lesson_id in lessons
+                    )
+                ),
+            )
+            for g in effective.groups
+        }
+
+    old, new = signature(before), signature(after)
+    return {group_id for group_id, value in old.items() if group_id in new and new[group_id] != value}
+
+
+def is_duplicate_candidate_set(records: Sequence[tuple[Group, SourceRef | None]]) -> bool:
+    """Чи можуть записи груп бути записами одного дубля (US-09.1) для рішення `duplicate-resolution`.
+
+    Запис — це група й те джерело, що відповідає id запису (`EffectiveInput.group_record`): обʼєднана група має
+    кілька записів-джерел. Визначення дубля — `is_duplicate_cluster` (`schedule_records.py`), те саме, що й у
+    `duplicate_group_ids`. Додатково для рішення: усі записи імпортовані й кожен походить з окремого файлу."""
+    members: list[tuple[str, str, str]] = []
+    for group, source in records:
+        if source is None:
+            return False
+        members.append((group.discipline_id, group.name, source.file_id))
+    if len({file_id for _, _, file_id in members}) < len(members):
         return False
-    return len({s.file_id for g in groups for s in g.sources}) >= len(groups)
+    return is_duplicate_cluster(members)
 
 
 @dataclass
@@ -141,6 +205,18 @@ class EffectiveInput:
     def group(self, group_id: str) -> Group | None:
         return next((g for g in self.groups if g.id == group_id), None)
 
+    def group_record(self, record_id: str) -> tuple[Group, SourceRef | None] | None:
+        """Група за id запису розкладу: id групи чи id запису, обʼєднаного в неї рішенням `MERGE_SAME`.
+
+        Другий елемент — джерело цього запису (`None` — ручна група, у неї записів немає)."""
+        for group in self.groups:
+            if group.id == record_id:
+                return group, group.sources[0] if group.sources else None
+            source = next((s for s in group.sources if s.record_id == record_id), None)
+            if source is not None:
+                return group, source
+        return None
+
     def lesson(self, lesson_id: str) -> Lesson | None:
         return next((x for x in self.lessons if x.id == lesson_id), None)
 
@@ -194,6 +270,10 @@ def build_effective_input(
     records = read_schedule_records(semester, files, mappings, discipline_ids)
     # Крок 5: правки й видалення помилкових записів — після зіставлення, до ручних сутностей і пошуку дублів.
     records = apply_record_corrections(records, changes.record_edits, changes.suppressed_records, discipline_ids)
+    # Крок 4: однакові спільні лекції з різних файлів зводяться в одну (§14 п. 24); рішення `MERGE_SAME`
+    # обʼєднують групи-дублі, решта рішень лише знімає позначку дубля.
+    records = collapse_identical_lectures(records)
+    records = apply_duplicate_merges(records, changes.duplicate_decisions)
     duplicates = duplicate_group_ids(records.groups, changes.duplicate_decisions)
 
     groups = [
@@ -213,7 +293,7 @@ def build_effective_input(
             discipline_id=g.discipline_id,
             name=g.name,
             added_manually=False,
-            sources=[SourceRef(g.file_id, g.generation, g.id, g.location)],
+            sources=[SourceRef(m.file_id, m.generation, m.id, m.location) for m in (g, *g.also_from)],
             edited_fields=list(g.edited_fields),
         )
         for g in records.groups
@@ -222,13 +302,17 @@ def build_effective_input(
     for g in groups:
         group_ids_by_discipline.setdefault(g.discipline_id, []).append(g.id)
 
-    lessons = _manual_lessons(changes, discipline_ids, group_ids_by_discipline)
+    lessons = _manual_lessons(changes, discipline_ids, group_ids_by_discipline, records.group_merges)
     lessons += _imported_lessons(records, group_ids_by_discipline, duplicates)
 
     groups_by_id = {g.id: g for g in groups}
     for lesson in lessons:
         for group_id in lesson.group_ids:
             groups_by_id[group_id].lesson_ids.append(lesson.id)
+
+    file_slots = {f.id: f.slot_number for f in files}
+    for group_id, label in group_display_names(groups, file_slots).items():
+        groups_by_id[group_id].display_name = label
 
     group_gaps = _group_gaps(groups, lessons, records, duplicates)
     _set_group_statuses(groups, group_gaps, set(changes.confirmed_group_ids))
@@ -287,7 +371,10 @@ def build_effective_input(
 
 
 def _manual_lessons(
-    changes: WorkspaceChanges, discipline_ids: set[str], group_ids_by_discipline: dict[str, list[str]]
+    changes: WorkspaceChanges,
+    discipline_ids: set[str],
+    group_ids_by_discipline: dict[str, list[str]],
+    group_merges: dict[str, str],
 ) -> list[Lesson]:
     lessons = []
     for m in changes.manual_lessons:
@@ -295,8 +382,11 @@ def _manual_lessons(
             continue
         discipline_groups = group_ids_by_discipline.get(m.discipline_id, [])
         # Спільна лекція — один запис, обов'язковий для всіх груп дисципліни, зокрема імпортованих (НП-2).
+        # Посилання на обʼєднану (поглинену) групу веде до канонічної групи.
         group_ids = (
-            list(discipline_groups) if m.type == "LECTURE" else [g for g in m.group_ids if g in discipline_groups]
+            list(discipline_groups)
+            if m.type == "LECTURE"
+            else [g for g in dict.fromkeys(group_merges.get(g, g) for g in m.group_ids) if g in discipline_groups]
         )
         lessons.append(
             Lesson(
@@ -349,7 +439,7 @@ def _imported_lessons(
                 room=x.room,
                 teacher=x.teacher,
                 added_manually=False,
-                sources=[SourceRef(x.file_id, x.generation, x.id, x.location)],
+                sources=[SourceRef(m.file_id, m.generation, m.id, m.location) for m in (x, *x.also_from)],
                 edited_fields=list(x.edited_fields),
                 placement_status="UNPLACED" if reasons else "PLACEABLE",
                 placement_reasons=reasons,

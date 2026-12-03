@@ -104,9 +104,11 @@ def test_late_fourth_file_is_resolved_by_decision_for_whole_cluster(new_session)
     fourth = schedule_of(row(course=COURSE, group="1", weeks="2-11", day="Четвер", room="4-404"))
     assert s.upload([("SCHEDULE", "s3.xlsx", fourth)]).status_code in (200, 201, 207)
     data = map_math(s)
-    all_ids = [g["id"] for g in data["groups"] if g["name"] == "1"]
-    assert len(all_ids) == 4
-    assert flagged(s) == set(all_ids) - set(ids), "позначена лише нова група: решта вже вирішена"
+    groups = [g["id"] for g in data["groups"] if g["name"] == "1"]
+    assert len(groups) == 2, "три вирішені записи обʼєднано в одну групу; четверта — нова"
+    new = next(g for g in groups if g not in ids)
+    all_ids = [*ids, new]  # рішення охоплює записи всіх файлів кластера
+    assert flagged(s) == {new}, "позначена лише нова група: решта вже вирішена"
 
     assert decide(s, all_ids).status_code == 200
 

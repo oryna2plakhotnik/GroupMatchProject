@@ -46,6 +46,7 @@ import BulkConfirmButton, { BulkConfirmFeedback, useBulkConfirm } from "./BulkCo
 import DeleteDialog, { type DeleteTarget } from "./DeleteDialog";
 import DisciplineEditForm from "./DisciplineEditForm";
 import DuplicateResolution from "./DuplicateResolution";
+import MergedGroupNote from "./MergedGroupNote";
 import ErrorNote from "./ErrorNote";
 import GroupRenameForm from "./GroupRenameForm";
 import GuardedModal from "./GuardedModal";
@@ -53,6 +54,8 @@ import LessonForm from "./LessonForm";
 import ManualMappingPicker from "./ManualMappingPicker";
 import LessonTable, { type LessonTableRow } from "./LessonTable";
 import MappingBlock from "./MappingBlock";
+import { groupLabel } from "../lib/groupLabel";
+import { hasIncompleteData } from "../lib/lessonCompleteness";
 
 interface Props {
   discipline: DisciplineDTO;
@@ -322,11 +325,11 @@ export default function DisciplineDetail({
                 const own = g.lessonIds
                   .map((id) => lessonById.get(id))
                   .filter((l): l is LessonDTO => Boolean(l) && l?.type !== "LECTURE");
-                const incomplete = own.filter((l) => l.calendarPlacement.status === "UNPLACED").length;
+                const incomplete = own.filter(hasIncompleteData).length;
                 return (
                   <li key={g.id} className="rounded-ctl bg-soft px-4 py-3">
                     <div className="flex flex-wrap items-center gap-2.5 pb-2">
-                      <span className="text-[14px] font-semibold leading-5">Група {g.name}</span>
+                      <span className="text-[14px] font-semibold leading-5">Група {groupLabel(g)}</span>
                       <StatusChip view={groupStatusView(g.status)} />
                       {own.length > 0 && <span className="text-small text-muted">{lessonsCountLabel(own.length)}</span>}
                       {g.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
@@ -337,11 +340,11 @@ export default function DisciplineDetail({
                         <Menu
                           // На тригер повертається фокус після закриття форми перейменування.
                           id={`rename-group-${g.id}`}
-                          label={`Дії з групою ${g.name}: ${discipline.name}`}
+                          label={`Дії з групою ${groupLabel(g)}: ${discipline.name}`}
                           busy={busy}
                           items={[
                             groupConfirmAction(g, discipline.name),
-                            ...groupActions(g.name, discipline.name),
+                            ...groupActions(groupLabel(g), discipline.name),
                           ].map((action) => ({
                             ...action,
                             onSelect:
@@ -375,6 +378,12 @@ export default function DisciplineDetail({
                         }}
                       />
                     )}
+                    <MergedGroupNote
+                      group={g}
+                      disciplineName={discipline.name}
+                      revision={revision}
+                      onChanged={onChanged}
+                    />
                     {incomplete > 0 && (
                       <Alert tone="warn" className="mt-2">
                         Є заняття з неповними даними: {incomplete}. Виправте їх, щоб підтвердити склад занять.
@@ -384,7 +393,7 @@ export default function DisciplineDetail({
                       <LessonTable
                         {...tableProps}
                         onDelete={(row, rows) => requestLessonDelete(row, rows, [`rename-group-${g.id}`])}
-                        caption={`Заняття групи ${g.name}`}
+                        caption={`Заняття групи ${groupLabel(g)}`}
                         rows={own.map((l) => ({
                           lesson: l,
                           editKey: `${g.id}:${l.id}`,

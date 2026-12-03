@@ -16,6 +16,7 @@ import Alert from "../ui/Alert";
 import Button from "../ui/Button";
 import StatusChip from "../ui/StatusChip";
 import ErrorNote from "./ErrorNote";
+import { groupLabel as displayGroupLabel } from "../lib/groupLabel";
 
 interface Props {
   data: InputDTO;
@@ -62,7 +63,7 @@ export function PlanListResult({ result, disciplines, groups }: ResultProps) {
   const groupLabel = (id: string) => {
     const group = groups.find((g) => g.id === id);
     if (!group) return undefined;
-    return `${disciplineName(group.disciplineId) ?? "Дисципліна"}, група ${group.name}`;
+    return `${disciplineName(group.disciplineId) ?? "Дисципліна"}, група ${displayGroupLabel(group)}`;
   };
   // ID, якого немає в поточних даних, пропускаємо: список із відповіді міг застаріти після зміни даних.
   const names = (ids: string[], nameOf: (id: string) => string | undefined) =>
@@ -149,7 +150,7 @@ export default function PlanListConfirm({ data, revision, onChanged, controller,
   const issueLine = (issue: InputIssue) => {
     const discipline = issue.disciplineId ? disciplineName(issue.disciplineId) : undefined;
     const group = issue.groupId ? data.groups.find((g) => g.id === issue.groupId) : undefined;
-    return `${discipline ?? ""}${group ? `, група ${group.name}` : ""}${discipline || group ? ": " : ""}${issue.message}`;
+    return `${discipline ?? ""}${group ? `, група ${displayGroupLabel(group)}` : ""}${discipline || group ? ": " : ""}${issue.message}`;
   };
   const sections: { key: string; title: string; lines: string[] }[] = [
     { key: "missing", title: ISSUE_GROUP_LABELS.missingSchedule, lines: grouped.missingSchedule.map(issueLine) },

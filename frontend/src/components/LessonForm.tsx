@@ -20,6 +20,7 @@ import TimeInput from "../ui/TimeInput";
 import { useDirtyForm } from "./DirtyFormsProvider";
 import ErrorNote from "./ErrorNote";
 import { useModalControl } from "./GuardedModal";
+import { groupLabel } from "../lib/groupLabel";
 
 interface Props {
   disciplineId: string;
@@ -250,7 +251,7 @@ export default function LessonForm({ disciplineId, groups, revision, weekLimit, 
                   setGroupIds(e.target.checked ? [...groupIds, g.id] : groupIds.filter((id) => id !== g.id))
                 }
               >
-                {g.name}
+                {groupLabel(g)}
               </Option>
             ))}
             {addingGroup ? (

@@ -4,6 +4,7 @@ import { CONFIRM_LABELS } from "../lib/labels";
 import { useBusy } from "../lib/useBusy";
 import Button from "../ui/Button";
 import ErrorNote from "./ErrorNote";
+import { groupLabel } from "../lib/groupLabel";
 
 interface Props {
   group: GroupDTO;
@@ -46,7 +47,7 @@ export default function GroupConfirmButton({
         loading={mutation.isPending}
         busy={busy}
         onClick={() => mutation.mutate()}
-        aria-label={`${label}: група ${group.name}, ${disciplineName}`}
+        aria-label={`${label}: група ${groupLabel(group)}, ${disciplineName}`}
       >
         {label}
       </Button>

@@ -7,7 +7,7 @@ import OverlapList from "./OverlapList";
 const d = noSolution.details!;
 const html = (overlaps = d.calendarOverlaps, overviewComplete = true) =>
   renderToStaticMarkup(
-    <OverlapList overlaps={overlaps} catalog={d.catalog} groups={d.groupCategories} overviewComplete={overviewComplete} classificationMode="GLOBAL" />,
+    <OverlapList overlaps={overlaps} catalog={d.catalog} groups={d.groupCategories} overviewComplete={overviewComplete} />,
   );
 const text = (h: string) => h.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 
@@ -61,7 +61,7 @@ describe("OverlapList: скорочений вигляд", () => {
       singleReplacement: null,
       packageIds: [],
     }));
-    const render = (isInevitable: boolean | null, classificationMode: "GLOBAL" | "LOCAL" | "NONE" = "GLOBAL") =>
+    const render = (isInevitable: boolean | null) =>
       text(
         renderToStaticMarkup(
           <OverlapList
@@ -69,7 +69,6 @@ describe("OverlapList: скорочений вигляд", () => {
             catalog={catalog}
             groups={analyses}
             overviewComplete
-            classificationMode={classificationMode}
           />,
         ),
       );
@@ -78,13 +77,11 @@ describe("OverlapList: скорочений вигляд", () => {
       expect(render(false)).toContain("оберіть Дисципліна А: Гр. 2, Гр. 3");
     });
 
-    it("підказка «оберіть …» без застереження за будь-якого режиму категоризації (рішення Т1 від 03.12: суфікс прибрано)", () => {
-      for (const mode of ["GLOBAL", "LOCAL", "NONE"] as const) {
-        const t = render(false, mode);
-        expect(t).toContain("оберіть Дисципліна А: Гр. 2, Гр. 3");
-        expect(t).not.toContain("за певних умов");
-        expect(t).not.toContain("П-1");
-      }
+    it("підказка «оберіть …» без застереження (рішення Т1 від 03.12: суфікс прибрано)", () => {
+      const t = render(false);
+      expect(t).toContain("оберіть Дисципліна А: Гр. 2, Гр. 3");
+      expect(t).not.toContain("за певних умов");
+      expect(t).not.toContain("П-1");
     });
 
     it("«Неминучий» і «Не встановлено» підказки не мають", () => {

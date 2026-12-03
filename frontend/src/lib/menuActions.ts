@@ -1,5 +1,6 @@
 import type { GroupDTO } from "../api";
 import { CONFIRM_LABELS, EDIT_TOGGLE_OPEN } from "./labels";
+import { groupLabel } from "./groupLabel";
 
 /**
  * Дія контекстного меню. Меню лише збирає дії, що вже є в застосунку; нових можливостей воно не додає.
@@ -63,6 +64,6 @@ export function groupConfirmAction(group: GroupDTO, disciplineName: string): Men
   return {
     id: confirmed ? "unconfirm" : "confirm",
     label,
-    ariaLabel: `${label}: група ${group.name}, ${disciplineName}`,
+    ariaLabel: `${label}: група ${groupLabel(group)}, ${disciplineName}`,
   };
 }

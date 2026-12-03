@@ -11,7 +11,8 @@
   GROUP — однієї дисципліни й з однаковою назвою (інакше 422 `INCONSISTENT_VALUE`: збіг назви сам по собі
   записи не об'єднує, суперечливі дані не вирішуються мовчки);
 - після рішення зникають `UNRESOLVED_DUPLICATE` (issue, прогалина групи, причина розміщення заняття); групи
-  лишаються окремими записами з усіма джерелами й різними заняттями; групу можна підтвердити;
+  `KEEP_DISTINCT` лишає окремі записи, `MERGE_SAME` обʼєднує їх в одну групу з усіма джерелами й різними заняттями
+  (рішення координаторки 03.12, #198; див. `test_api_duplicate_merge.py`); групу можна підтвердити;
 - повтор того самого рішення — no-op (`changed = false`, ревізія не змінюється); інше рішення для тієї самої
   множини записів замінює попереднє;
 - рішення стосується лише названих записів.
@@ -66,8 +67,12 @@ def test_decision_resolves_duplicate(new_session, decision):
     assert revision(s) == before + 1
     data = s.input()
     assert duplicate_issues(data) == []
-    assert {g["id"] for g in data["groups"] if g["name"] == "1"} == set(ids), "записи не зливаються мовчки"
-    for group in ids:
+    groups = {g["id"] for g in data["groups"] if g["name"] == "1"}
+    if decision == "KEEP_DISTINCT":
+        assert groups == set(ids), "записи не зливаються мовчки"
+    else:
+        assert len(groups) == 1 and groups <= set(ids), "MERGE_SAME обʼєднує записи в одну групу"
+    for group in groups:
         assert not [i for i in duplicate_issues(data) if i["groupId"] == group], "issue дубля для групи немає"
         assert confirm_group(s, group).status_code == 200
 
@@ -83,8 +88,8 @@ def test_merge_same_keeps_sources_and_distinct_lessons(new_session):
     after = s.input()
     assert {x["id"]: x["day"] for x in after["lessons"] if set(x["groupIds"]) & set(ids)} == lessons_before
     assert len({d for d in lessons_before.values()}) == 2, "заняття з різних файлів різні"
-    for g in ids:
-        assert group_of(after, g)["provenance"]["sources"] == sources_before[g] != []
+    [merged] = [g for g in after["groups"] if g["name"] == "1"]
+    assert merged["provenance"]["sources"] == [src for g in ids for src in sources_before[g]] != []
     for x in after["lessons"]:
         if set(x["groupIds"]) & set(ids):
             assert "UNRESOLVED_DUPLICATE" not in x["calendarPlacement"]["reasons"]
@@ -262,12 +267,9 @@ def test_replacement_of_unrelated_file_keeps_decisions(new_session, db):
     s = session_with(new_session, first, second, third)
     data = map_math(s)
     ids = [g["id"] for g in data["groups"] if g["name"] == "1"]
+    decided_files = {src["fileId"] for g in ids for src in group_sources(s, g)}
     assert decide(s, ids).status_code == 200
-    unrelated = next(
-        f
-        for f in s.input()["files"]
-        if f["sourceType"] == "SCHEDULE" and f["id"] not in {src["fileId"] for g in ids for src in group_sources(s, g)}
-    )
+    unrelated = next(f for f in s.input()["files"] if f["sourceType"] == "SCHEDULE" and f["id"] not in decided_files)
 
     assert s.get(f"/files/{unrelated['id']}/replacement-impact").json()["data"]["affectedDuplicateDecisionCount"] == 0
     r = put_replace(s, unrelated, schedule_of(row(course=COURSE, group="6", weeks="2-11")), accept=True)
