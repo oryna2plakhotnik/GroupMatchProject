@@ -113,7 +113,7 @@ export default function LessonTable({
                   </td>
                   <td className="whitespace-nowrap py-2 pr-4 font-mono text-[13px] text-muted">{lesson.room ?? <Empty />}</td>
                   <td className="whitespace-nowrap py-2 pr-4 font-mono text-[13px] text-muted">{formatWeeks(lesson.weeks)}</td>
-                  <td className="whitespace-nowrap py-2 pr-4 text-[13px] text-muted">{lesson.teacher ?? <Empty />}</td>
+                  <td className="py-2 pr-4 text-[13px] text-muted">{lesson.teacher ?? <Empty />}</td>
                   <td className="whitespace-nowrap py-2 text-right">
                     <span className="inline-flex items-center gap-2">
                       {unplaced && (
