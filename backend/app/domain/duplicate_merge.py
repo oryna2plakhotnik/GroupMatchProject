@@ -7,8 +7,9 @@
 - Обʼєднуються лише записи, які досі є дублем (`is_duplicate_cluster`): перейменований, видалений чи записаний в одному
   файлі запис не обʼєднується мовчки.
 - Усі заняття записів стають заняттями канонічної групи. Практичні заняття з різних файлів, що збігаються за всіма
-  відомими полями (тип, групи, день, час, тижні, аудиторія), зводяться в одне; невідомі день, час чи тижні заняття
-  не зводять (вони не доводять збігу, data-model.md §6.3.1). Спільні лекції не зводяться (епік 4 §14 п. 24).
+  полями (тип, групи, день, час, тижні, аудиторія, викладач), зводяться в одне; невідомі день, час чи тижні заняття
+  не зводять (вони не доводять збігу, data-model.md §6.3.1).
+- Спільні лекції з різних файлів зводяться окремо й без рішення студента (`collapse_identical_lectures`, §14 п. 24).
 - `KEEP_DISTINCT` і рішення `LESSON` записи не змінюють.
 """
 
@@ -72,12 +73,22 @@ def _remap_unresolved(record: UnresolvedRecord, merges: dict[str, str]) -> Unres
     return replace(record, group_ids=list(dict.fromkeys(merges.get(g, g) for g in record.group_ids)))
 
 
-def _collapse_identical(lessons: list[ImportedLesson]) -> list[ImportedLesson]:
-    """Однакові практичні заняття з різних файлів → одне з джерелами всіх; решта лишається як є."""
+def collapse_identical_lectures(records: ScheduleRecords) -> ScheduleRecords:
+    """Спільні лекції з різних файлів, що збігаються за всіма полями, стають однією (§14 п. 24).
+
+    Лекція належить усім групам дисципліни, тож рішення студента не потрібне. Будь-яка відмінність (день, час, тижні,
+    аудиторія, викладач) лишає обидві лекції; невідомі день, час чи тижні заняття не зводять."""
+    if not any(x.type == "LECTURE" for x in records.lessons):
+        return records
+    return replace(records, lessons=_collapse_identical(records.lessons, "LECTURE"))
+
+
+def _collapse_identical(lessons: list[ImportedLesson], lesson_type: str = "PRACTICE") -> list[ImportedLesson]:
+    """Однакові заняття типу `lesson_type` з різних файлів → одне з джерелами всіх; решта лишається як є."""
     kept: list[ImportedLesson] = []
     by_key: dict[tuple[object, ...], int] = {}
     for lesson in lessons:
-        key = _identity(lesson)
+        key = _identity(lesson, lesson_type)
         index = by_key.get(key) if key is not None else None
         if index is not None and kept[index].file_id != lesson.file_id:
             first = kept[index]
@@ -89,9 +100,12 @@ def _collapse_identical(lessons: list[ImportedLesson]) -> list[ImportedLesson]:
     return kept
 
 
-def _identity(lesson: ImportedLesson) -> tuple[object, ...] | None:
-    """Ключ «тип + групи + день + початок + кінець + тижні + аудиторія»; `None`, якщо заняття не зводиться."""
-    if lesson.type != "PRACTICE" or not lesson.group_record_ids:
+def _identity(lesson: ImportedLesson, lesson_type: str) -> tuple[object, ...] | None:
+    """Ключ «абсолютно однакового» заняття: дисципліна, групи (для практичних), день, початок, кінець, тижні,
+    аудиторія й викладач; `None`, якщо заняття не зводиться (інший тип, невідомі день, час чи тижні)."""
+    if lesson.type != lesson_type:
+        return None
+    if lesson_type == "PRACTICE" and not lesson.group_record_ids:
         return None
     if lesson.day is None or lesson.start_time is None or lesson.end_time is None or not lesson.weeks:
         return None
@@ -103,4 +117,5 @@ def _identity(lesson: ImportedLesson) -> tuple[object, ...] | None:
         lesson.end_time,
         tuple(sorted(lesson.weeks)),
         lesson.room,
+        lesson.teacher,
     )

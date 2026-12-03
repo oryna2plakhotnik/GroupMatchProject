@@ -73,8 +73,8 @@ export function DuplicateResolutionView({
 }
 
 /**
- * Можливий дубль групи з різних файлів (US-09.1): студент вирішує, чи це та сама група. Записи не зникають:
- * рішення лише знімає позначку дубля, а перевірку записів і помилки дає backend (`ErrorNote`).
+ * Можливий дубль групи з різних файлів (US-09.1): студент вирішує, чи це та сама група. Обʼєднання й перевірку
+ * записів виконує backend; тут лише запит і показ помилок (`ErrorNote`).
  */
 export default function DuplicateResolution({ cluster, disciplineName, revision, onChanged }: Props) {
   const busy = useBusy();

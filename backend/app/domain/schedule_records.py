@@ -200,9 +200,10 @@ def is_duplicate_cluster(members: Sequence[tuple[str, str, str]]) -> bool:
 def duplicate_group_ids(groups: Sequence[ImportedGroup], decisions: Sequence[DuplicateDecision] = ()) -> set[str]:
     """Нерозв'язані можливі дублі (US-09.1): та сама дисципліна ІНП і те саме позначення групи з різних файлів.
 
-    Записи не об'єднуються; однакова назва групи в різних дисциплінах дублем не є (епік 4 §6.4). Рішення
-    `GROUP`-типу (`MERGE_SAME` чи `KEEP_DISTINCT`, data-model.md §8 крок 4) знімають позначку з записів, які воно
-    називає разом із щонайменше одним іншим записом того самого дубля; записи при цьому не зникають.
+    Однакова назва групи в різних дисциплінах дублем не є (епік 4 §6.4). Рішення `GROUP`-типу (`MERGE_SAME` чи
+    `KEEP_DISTINCT`, data-model.md §8 крок 4) знімають позначку з записів, які воно називає разом із щонайменше одним
+    іншим записом того самого дубля. Записи `MERGE_SAME` обʼєднує `duplicate_merge.py` ще до цього виклику (група з
+    `also_from` уже вирішена); записи `KEEP_DISTINCT` лишаються окремими.
     """
     members: dict[tuple[str, str], list[ImportedGroup]] = {}
     for g in groups:

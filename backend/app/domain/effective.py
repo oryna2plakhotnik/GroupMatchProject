@@ -9,7 +9,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.domain.duplicate_merge import apply_duplicate_merges
+from app.domain.duplicate_merge import apply_duplicate_merges, collapse_identical_lectures
 from app.domain.matching import MappingCandidate, mapping_candidates
 from app.domain.period import effective_week_count
 from app.domain.record_corrections import apply_record_corrections
@@ -245,7 +245,9 @@ def build_effective_input(
     records = read_schedule_records(semester, files, mappings, discipline_ids)
     # Крок 5: правки й видалення помилкових записів — після зіставлення, до ручних сутностей і пошуку дублів.
     records = apply_record_corrections(records, changes.record_edits, changes.suppressed_records, discipline_ids)
-    # Крок 4: рішення `MERGE_SAME` обʼєднують групи-дублі; решта рішень лише знімають позначку дубля.
+    # Крок 4: однакові спільні лекції з різних файлів зводяться в одну (§14 п. 24); рішення `MERGE_SAME`
+    # обʼєднують групи-дублі, решта рішень лише знімає позначку дубля.
+    records = collapse_identical_lectures(records)
     records = apply_duplicate_merges(records, changes.duplicate_decisions)
     duplicates = duplicate_group_ids(records.groups, changes.duplicate_decisions)
 
