@@ -54,6 +54,7 @@ import ManualMappingPicker from "./ManualMappingPicker";
 import LessonTable, { type LessonTableRow } from "./LessonTable";
 import MappingBlock from "./MappingBlock";
 import { groupLabel } from "../lib/groupLabel";
+import { hasIncompleteData } from "../lib/lessonCompleteness";
 
 interface Props {
   discipline: DisciplineDTO;
@@ -319,7 +320,7 @@ export default function DisciplineDetail({
                 const own = g.lessonIds
                   .map((id) => lessonById.get(id))
                   .filter((l): l is LessonDTO => Boolean(l) && l?.type !== "LECTURE");
-                const incomplete = own.filter((l) => l.calendarPlacement.status === "UNPLACED").length;
+                const incomplete = own.filter(hasIncompleteData).length;
                 return (
                   <li key={g.id} className="rounded-ctl bg-soft px-4 py-3">
                     <div className="flex flex-wrap items-center gap-2.5 pb-2">

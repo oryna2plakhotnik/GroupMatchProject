@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import type { FileDTO, LessonDTO } from "../api";
 import { DAY_SHORT_LABELS, LESSON_TYPE_LABELS } from "../lib/labels";
 import { lessonSources, unplacedReasonLabels } from "../lib/mapping";
+import { hasIncompleteData } from "../lib/lessonCompleteness";
 import { lessonActions } from "../lib/menuActions";
 import { MANUAL_VIEW, manuallyEditedView } from "../lib/status";
 import { formatWeeks } from "../lib/weeks";
@@ -88,6 +89,8 @@ export default function LessonTable({
             const { lesson } = row;
             const edited = manuallyEditedView(lesson.provenance.manuallyEditedFields);
             const unplaced = lesson.calendarPlacement.status === "UNPLACED";
+            // «Виправити» лише коли заняттю бракує даних; дубль знімає рішення щодо групи, а не правка заняття.
+            const incomplete = hasIncompleteData(lesson);
             const sources = showSources ? lessonSources(lesson.provenance, files) : [];
             const label = labelOf(lesson);
             return (
@@ -128,7 +131,7 @@ export default function LessonTable({
                   <td className="py-2 pr-3 text-[13px] text-muted">{lesson.teacher ?? <Empty />}</td>
                   <td className="whitespace-nowrap py-2 text-right">
                     <span className="inline-flex items-center gap-2">
-                      {unplaced && (
+                      {incomplete && (
                         // Заняття без повних даних потребує виправлення: головна дія видима, решта — в меню.
                         <Button
                           id={row.buttonId}
@@ -143,7 +146,7 @@ export default function LessonTable({
                       )}
                       <Menu
                         // На тригер повертається фокус після закриття форми редагування (`edit-lesson-…`).
-                        id={unplaced ? `${row.buttonId}-menu` : row.buttonId}
+                        id={incomplete ? `${row.buttonId}-menu` : row.buttonId}
                         label={`Дії із заняттям: ${label}`}
                         busy={busy}
                         items={lessonActions(label).map((action) => ({

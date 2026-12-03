@@ -69,3 +69,33 @@ describe("LessonTable", () => {
     expect(html).not.toContain("min-w-[");
   });
 });
+
+describe("LessonTable: кнопка «Виправити»", () => {
+  const withReasons = (reasons: string[]) => {
+    const l = lesson([1, 2]);
+    l.calendarPlacement = { status: "UNPLACED", reasons } as LessonDTO["calendarPlacement"];
+    return renderToStaticMarkup(
+      <LessonTable
+        rows={[{ lesson: l, editKey: "k", buttonId: "b" }]}
+        files={files}
+        caption="Заняття"
+        showSources={false}
+        busy={false}
+        labelOf={() => "практичне"}
+        onEdit={() => {}}
+        onDelete={() => {}}
+      />,
+    );
+  };
+
+  it("є, коли заняттю бракує даних", () => {
+    expect(withReasons(["MISSING_WEEKS"])).toContain("Виправити");
+  });
+
+  it("немає, коли заняття не розміщене лише через нерозвʼязаний дубль: його знімає рішення щодо дубля", () => {
+    const html = withReasons(["UNRESOLVED_DUPLICATE"]);
+    expect(html).not.toContain("Виправити");
+    expect(html).toContain("Не розміщено");
+    expect(html).toContain("є нерозв’язаний дубль");
+  });
+});
