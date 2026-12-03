@@ -1,6 +1,7 @@
 import { LOST_SESSION_CODES } from "../api";
 import type { AnalysisDTO, CalendarOverlapDTO, DisciplineAnalysis, DisciplineDTO, GroupChange, GroupDTO, InputDTO, LessonDTO, SelectionCondition } from "../api";
 import type { Tone } from "../ui/Chip";
+import { groupLabel } from "./groupLabel";
 
 // Чисті функції подання результату аналізу (`docs/epics/05-results-calendar.md` §6.1, §6.3, §6.4, §6.9).
 // Бізнес-правил тут немає: категорії, перетини й висновки обчислює backend; ми лише обираємо, що показати.
@@ -225,7 +226,10 @@ interface Catalog {
 }
 
 export const disciplineName = (c: Catalog, id: string) => c.disciplines.find((d) => d.id === id)?.name ?? "невідома дисципліна";
-export const groupName = (c: Catalog, id: string) => c.groups.find((g) => g.id === id)?.name ?? "невідома група";
+export const groupName = (c: Catalog, id: string) => {
+  const group = c.groups.find((g) => g.id === id);
+  return group ? groupLabel(group) : "невідома група";
+};
 
 /** «Дисципліна: група → група» (§6.5). */
 export function formatChange(change: GroupChange, catalog: Catalog): string {

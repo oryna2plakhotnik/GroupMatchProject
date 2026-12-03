@@ -88,6 +88,8 @@ class GroupDTO(ApiModel):
     id: str
     discipline_id: str
     name: str
+    # Назва для показу: для груп тієї самої дисципліни з однаковою назвою додає джерело («1 (Розклад 2)»).
+    display_name: str
     status: GroupStatus
     lesson_ids: list[str]
     provenance: ProvenanceDTO

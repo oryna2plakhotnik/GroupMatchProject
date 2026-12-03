@@ -5,6 +5,7 @@ import { useBusy } from "../lib/useBusy";
 import { useInvalidateAnalysis } from "../lib/useInvalidateAnalysis";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import ErrorNote from "./ErrorNote";
+import { groupLabel } from "../lib/groupLabel";
 
 /** Ціль видалення — лише id: наслідки в тексті береться зі свіжих даних, а не зі знімка на мить кліку. */
 export type DeleteTarget = { kind: "group"; groupId: string } | { kind: "lesson"; lessonId: string; label: string };
@@ -41,7 +42,7 @@ export default function DeleteDialog({ target, groups, lessons, revision, onChan
   const group = target?.kind === "group" ? groups.find((g) => g.id === target.groupId) : undefined;
   const lesson = target?.kind === "lesson" ? lessons.find((l) => l.id === target.lessonId) : undefined;
   const impact = target?.kind === "group" ? groupDeleteImpact(target.groupId, lessons) : null;
-  const title = group ? `Видалити групу ${group.name}?` : target?.kind === "group" ? "Видалити групу?" : "Видалити заняття?";
+  const title = group ? `Видалити групу ${groupLabel(group)}?` : target?.kind === "group" ? "Видалити групу?" : "Видалити заняття?";
 
   function close() {
     // Запит, що вже виконується, скасувати не можна: поки він триває, діалог не закривається.
@@ -69,7 +70,7 @@ export default function DeleteDialog({ target, groups, lessons, revision, onChan
       </p>
       {target?.kind === "group" && impact && (
         <ul className="mt-2 list-disc pl-[18px]">
-          <li>Буде видалено групу {group?.name ?? ""}.</li>
+          <li>Буде видалено групу {group ? groupLabel(group) : ""}.</li>
           {impact.removedLessons.length > 0 && (
             <li>Разом із нею буде видалено практичні заняття лише цієї групи: {impact.removedLessons.length}.</li>
           )}

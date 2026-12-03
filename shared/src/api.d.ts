@@ -882,6 +882,8 @@ export interface components {
             disciplineId: string;
             /** Name */
             name: string;
+            /** Displayname */
+            displayName: string;
             /**
              * Status
              * @enum {string}

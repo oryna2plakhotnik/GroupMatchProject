@@ -5,7 +5,7 @@ issues і готовність. Нічого не зберігає; ефекти
 Записи розкладів входять лише через підтверджені зіставлення (епік 4 §6.4, `domain/schedule_records.py`).
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -37,6 +37,8 @@ class SourceFile:
     source_type: str
     status: str
     payload: dict[str, Any] | None
+    # Номер розкладу в сесії («Розклад N»); лише для підписів груп з однаковою назвою.
+    slot_number: int | None = None
 
 
 @dataclass(frozen=True)
@@ -71,6 +73,33 @@ class Group:
     # Походження імпортованої групи; у ручної групи джерел немає.
     sources: list[SourceRef] = field(default_factory=list)
     edited_fields: list[str] = field(default_factory=list)
+    # Назва для показу: збігається з `name`, а для груп з однаковою назвою в дисципліні додає джерело (див. нижче).
+    display_name: str = ""
+
+
+def group_display_names(groups: Sequence[Group], file_slots: Mapping[str, int | None]) -> dict[str, str]:
+    """Назви груп для показу: групи тієї самої дисципліни з однаковою назвою (без урахування регістру) отримують
+    джерело, щоб їх можна було відрізнити в календарі, перетинах і звіті: `1 (Розклад 2)`; обʼєднана з кількох
+    файлів — `1 (Розклад 1, 2)`; ручна — `1 (додано вручну)`. Решта груп лишається з власною назвою.
+
+    Назва групи (`Group.name`) не змінюється: за нею працюють виявлення дубля, рішення й перевірка унікальності."""
+    shared: dict[tuple[str, str], int] = {}
+    for g in groups:
+        key = (g.discipline_id, g.name.casefold())
+        shared[key] = shared.get(key, 0) + 1
+    return {
+        g.id: f"{g.name} ({_source_label(g, file_slots)})"
+        if shared[(g.discipline_id, g.name.casefold())] > 1
+        else g.name
+        for g in groups
+    }
+
+
+def _source_label(group: Group, file_slots: Mapping[str, int | None]) -> str:
+    if not group.sources:
+        return "додано вручну"
+    slots = sorted({slot for s in group.sources if (slot := file_slots.get(s.file_id)) is not None})
+    return f"Розклад {', '.join(str(n) for n in slots)}" if slots else "імпортована"
 
 
 def is_duplicate_candidate_set(records: Sequence[tuple[Group, SourceRef | None]]) -> bool:
@@ -253,6 +282,10 @@ def build_effective_input(
     for lesson in lessons:
         for group_id in lesson.group_ids:
             groups_by_id[group_id].lesson_ids.append(lesson.id)
+
+    file_slots = {f.id: f.slot_number for f in files}
+    for group_id, label in group_display_names(groups, file_slots).items():
+        groups_by_id[group_id].display_name = label
 
     group_gaps = _group_gaps(groups, lessons, records, duplicates)
     _set_group_statuses(groups, group_gaps, set(changes.confirmed_group_ids))

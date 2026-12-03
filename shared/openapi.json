@@ -3227,6 +3227,10 @@
             "type": "string",
             "title": "Name"
           },
+          "displayName": {
+            "type": "string",
+            "title": "Displayname"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -3252,6 +3256,7 @@
           "id",
           "disciplineId",
           "name",
+          "displayName",
           "status",
           "lessonIds",
           "provenance"
