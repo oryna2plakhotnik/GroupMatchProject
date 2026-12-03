@@ -108,13 +108,6 @@ describe("ResultCalendar: чинний COMPLETED", () => {
     expect(html).not.toContain("text-ok-fg");
   });
 
-  it("заняття без перетину нейтрального кольору: зелених класів немає ні на подіях, ні в легенді; стан лишається в aria-label", () => {
-    const html = view(inputFor(compatibleCatalog), compatible);
-    expect(html).toContain(", без перетину");
-    expect(html).toContain("Без перетину");
-    expect(html).not.toMatch(/border-ok-bd|border-l-ok-fg|bg-ok-bg/);
-  });
-
   it("без рішення: той самий календар усіх занять, перетини позначені, жодного режиму «приклад плану»", () => {
     const html = view(inputFor(noSolutionCatalog), noSolution);
     expect(html).toContain("є перетин варіантів");

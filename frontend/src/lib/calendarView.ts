@@ -58,7 +58,7 @@ export type EventTone = "ok" | "neu" | "warn" | "internal" | "plain";
 
 /**
  * Іконка тону: стан не передається лише кольором (епік 5 §7). `internal` має власну, відмінну від `neu` і `warn`.
- * `ok` без іконки (рішення авторки: зелена галочка прибрана): колір «без перетину» нейтральний, стан читається з `aria-label` і легенди.
+ * `ok` без іконки (рішення авторки: зелена галочка прибрана): стан «без перетину» читається з лівої смуги й `aria-label`.
  */
 export function toneIcon(tone: EventTone): { name: "alert" | "info" | "dashed"; className: string } | null {
   switch (tone) {
@@ -120,7 +120,7 @@ export const isMarkedOverlap = (o: CalendarOverlapDTO) => o.kind !== "ALTERNATIV
 
 /**
  * Тон події. Перетини — лише з `calendarOverlaps` (geometry сітки висновків не дає). Колір — стан самого заняття, а не
- * допустимість його групи: заняття без перетину нейтрального кольору, навіть коли група недопустима через інші заняття.
+ * допустимість його групи: заняття без перетину зелене, навіть коли група недопустима через інші заняття.
  * «Без перетину» (`ok`) стверджується лише для чинного результату з повним оглядом перетинів; інакше — `plain`.
  */
 export function lessonTone(source: CalendarSource, ctx: CalendarContext, lesson: LessonDTO, week?: number): EventTone {
