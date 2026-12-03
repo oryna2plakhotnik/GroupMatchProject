@@ -74,7 +74,7 @@ export default function ConfirmDialog({
         if (e.target === ref.current) onCancel();
       }}
       // Відступ — на внутрішньому блоці: клік у padding самого <dialog> інакше вважався б кліком по фону й закривав діалог.
-      className="m-auto w-[480px] max-w-[calc(100%-32px)] rounded-card border border-line bg-card p-0 text-ink backdrop:bg-page/80"
+      className="m-auto w-[480px] max-w-[calc(100%-32px)] rounded-card border border-line-strong bg-card p-0 text-ink backdrop:bg-page/80"
     >
       <div className="flex flex-col gap-4 p-6">
         <h2 id={titleId} className="text-h2">

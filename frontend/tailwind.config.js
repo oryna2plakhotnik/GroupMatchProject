@@ -62,7 +62,7 @@ export default {
         man: role("#56428A", "#7864B0", "#F2ECFF"),
         neu: role("#17263B", "#5A6C8C", "#C5C5D6"),
       },
-      borderRadius: { sm: "4px", DEFAULT: "8px", md: "12px", ctl: "8px", card: "12px" },
+      borderRadius: { ctl: "8px", card: "12px" },
       fontFamily: {
         sans: ["Inter", "-apple-system", "BlinkMacSystemFont", '"Segoe UI"', "Roboto", '"Helvetica Neue"', "Arial", "sans-serif"],
         mono: ['"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],

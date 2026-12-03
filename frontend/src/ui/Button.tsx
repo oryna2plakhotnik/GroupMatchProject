@@ -24,7 +24,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   secondary: `border-line-strong bg-transparent text-ink enabled:hover:border-accent enabled:hover:bg-soft ${DISABLED}`,
   // Залита тональна кнопка: головна дія другого плану (наприклад, «Додати ще розклад», підтвердження точного збігу).
   tonal: `border-transparent bg-sel text-ink enabled:hover:bg-sel-hover ${DISABLED}`,
-  link: "rounded-sm border-transparent p-0 text-[13px] leading-5 text-accent hover:underline",
+  link: "rounded border-transparent p-0 text-[13px] leading-5 text-accent hover:underline",
   onNavy: "h-9 border-line-strong px-[18px] text-[13px] leading-5 text-ink hover:bg-soft",
 };
 

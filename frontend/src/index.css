@@ -31,8 +31,12 @@
   .gm-choice:checked {
     @apply border-accent bg-primary;
   }
+  /* Вимкнений вибраний: правило після :checked, інакше він схожий на увімкнений (рев'ю #212, п. 3). */
+  .gm-choice:checked:disabled {
+    @apply border-line bg-sel;
+  }
   .gm-choice[type="checkbox"] {
-    @apply rounded-sm;
+    @apply rounded;
   }
   .gm-choice[type="checkbox"]:checked {
     background-size: 12px;
@@ -59,7 +63,6 @@
     }
     .gm-choice:disabled {
       border-color: GrayText;
-      opacity: 1;
     }
     .gm-choice:disabled:checked {
       background-color: GrayText;

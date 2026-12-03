@@ -35,7 +35,7 @@ export default function ReportNotice({ note, onDismiss }: Props) {
           type="button"
           aria-label="Закрити повідомлення"
           onClick={onDismiss}
-          className="-mr-1 grid h-6 w-6 shrink-0 place-items-center rounded text-[16px] leading-none hover:bg-black/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+          className="-mr-1 grid h-6 w-6 shrink-0 place-items-center rounded text-[16px] leading-none hover:bg-page/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
         >
           <span aria-hidden="true">×</span>
         </button>
