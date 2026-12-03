@@ -16,7 +16,6 @@ const list = (a = forcedConflicts, withForced = true) => {
       catalog={d.catalog}
       groups={d.groupCategories}
       overviewComplete
-      classificationMode="LOCAL"
       forcedPairs={withForced ? forcedPairKeys(d.forcedConflicts) : undefined}
     />,
   );
@@ -58,7 +57,7 @@ describe("OverlapList: пари з блоку «неминучий за будь
     const d = forcedConflicts.details!;
     const overlaps = d.calendarOverlaps.map((o) => ({ ...o, isInevitable: true as const }));
     const html = renderToStaticMarkup(
-      <OverlapList overlaps={overlaps} catalog={d.catalog} groups={d.groupCategories} overviewComplete classificationMode="LOCAL" forcedPairs={forcedPairKeys(d.forcedConflicts)} />,
+      <OverlapList overlaps={overlaps} catalog={d.catalog} groups={d.groupCategories} overviewComplete forcedPairs={forcedPairKeys(d.forcedConflicts)} />,
     );
     expect(count(text(html), LABEL)).toBe(0);
     expect(count(html, "Неминучий</span>")).toBe(overlaps.filter((o) => o.kind === "CROSS_DISCIPLINE").length);
