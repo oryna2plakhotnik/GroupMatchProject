@@ -55,7 +55,6 @@ import ManualMappingPicker from "./ManualMappingPicker";
 import LessonTable, { type LessonTableRow } from "./LessonTable";
 import MappingBlock from "./MappingBlock";
 import { groupLabel } from "../lib/groupLabel";
-import { hasIncompleteData } from "../lib/lessonCompleteness";
 
 interface Props {
   discipline: DisciplineDTO;
