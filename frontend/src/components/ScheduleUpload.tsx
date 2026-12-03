@@ -23,6 +23,7 @@ import Chip from "../ui/Chip";
 import Icon from "../ui/Icon";
 import ErrorNote from "./ErrorNote";
 import FileName from "./FileName";
+import UploadCardHeader from "./UploadCardHeader";
 import ReplaceConfirmDialog from "./ReplaceConfirmDialog";
 import { replaceActionClass } from "./replaceActionStyle";
 
@@ -93,6 +94,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
   const hiddenFiles = schedules.slice(visible.length);
   const hiddenFailedCount = hiddenFiles.filter((f) => f.status === "FAILED").length;
   const hiddenWarnedCount = hiddenFiles.filter((f) => f.status !== "FAILED" && f.warnings.length > 0).length;
+  const hasFailed = schedules.some((f) => f.status === "FAILED");
   const hiddenNotice = hiddenFilesNotice(hiddenFailedCount, hiddenWarnedCount);
   const nameUnknown = schedules.some((f) => !names[f.id]);
   // Рядок про створений файл дублює його картку; окремо лишаються повтори й невідомі результати (§6.5).
@@ -106,19 +108,18 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
 
   return (
     <Card className="flex flex-col space-y-3.5">
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-h3">2. Розклади факультетів</h2>
-          {schedules.length > 0 && (
+      <UploadCardHeader
+        title="2. Розклади факультетів"
+        badge={
+          schedules.length > 0 && (
             <Chip tone="neu">
               {schedules.length} {filesWord(schedules.length)}
             </Chip>
-          )}
-        </div>
-        <p id="schedule-upload-hint" className="text-small text-muted">
-          XLSX або DOCX (до {MAX_FILES_PER_REQUEST} за раз)
-        </p>
-      </div>
+          )
+        }
+        description={`XLSX або DOCX (до ${MAX_FILES_PER_REQUEST} за раз)`}
+        descriptionId="schedule-upload-hint"
+      />
 
       {/* Початковий стан: кнопка притиснута донизу картки й вирівнюється з кнопкою ІНП. */}
       <div className={schedules.length === 0 ? "!mt-auto pt-3.5" : undefined}>
@@ -186,7 +187,6 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
               file={file}
               name={names[file.id]}
               revision={revision}
-              inpReady={inpReady}
               busy={busy}
               onReplaced={onReplaced}
               onChanged={onChanged}
@@ -209,6 +209,23 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
         </button>
       )}
 
+      {hasFailed && (
+        // Одна спільна порада замість повтору в кожному повідомленні; перехід на /check — за чинних умов (ІНП опрацьовано).
+        <p className="text-small text-muted">
+          {inpReady ? (
+            <>
+              Відсутні групи й заняття можна додати вручну під час{" "}
+              <Link to="/check" className="font-semibold underline">
+                перевірки даних
+              </Link>
+              .
+            </>
+          ) : (
+            "Відсутні групи й заняття можна додати вручну під час перевірки даних, коли ІНП буде опрацьовано."
+          )}
+        </p>
+      )}
+
       <ErrorNote error={upload.error} />
     </Card>
   );
@@ -221,14 +238,13 @@ interface RowProps {
   file: FileDTO;
   name: string | undefined;
   revision: number;
-  inpReady: boolean;
   /** Триває інше завантаження чи заміна: ревізія ось-ось зміниться, тож заміна чекає (рев'ю PR #152). */
   busy: boolean;
   onReplaced: (fileId: string, name: string) => void;
   onChanged: () => void;
 }
 
-function ScheduleRow({ file, name, revision, inpReady, busy, onReplaced, onChanged }: RowProps) {
+function ScheduleRow({ file, name, revision, busy, onReplaced, onChanged }: RowProps) {
   const title = scheduleTitle(file.filename, name);
   const failed = file.status === "FAILED";
   // «Не опрацьовано» — червоне (помилка), «Опрацьовано з попередженнями» — жовте: кольори не повинні зливатися.
@@ -243,7 +259,8 @@ function ScheduleRow({ file, name, revision, inpReady, busy, onReplaced, onChang
           <FileName name={shownName} className="text-xs font-semibold" />
           <p className={`text-xs ${statusText}`}>{slot ? `${slot} · ${statusView.label}` : statusView.label}</p>
         </div>
-        {!failed && canReplace(file) && (
+        {/* «Замінити» завжди в основному рядку: однакове розташування для успішних і невдалих імпортів. */}
+        {canReplace(file) && (
           <ReplaceButton
             file={file}
             title={title}
@@ -251,38 +268,16 @@ function ScheduleRow({ file, name, revision, inpReady, busy, onReplaced, onChang
             busy={busy}
             onReplaced={onReplaced}
             onChanged={onChanged}
-            processed
+            processed={!failed}
           />
         )}
       </div>
 
       {failed && (
-        // Повідомлення й «Замінити» в одному рядку; стан очікування й помилка заміни переносяться під нього (basis-full).
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-ctl border border-err-bd bg-err-bg px-2.5 py-1.5 text-xs leading-4 text-err-fg">
-          {/* Іконка помилки вже стоїть біля назви файлу: тут лише причина. */}
-          <span className="min-w-0 flex-1">{file.error?.message ?? "Файл не вдалося опрацювати."}</span>
-          <ReplaceButton
-            file={file}
-            title={title}
-            revision={revision}
-            busy={busy}
-            onReplaced={onReplaced}
-            onChanged={onChanged}
-          />
-          <p className="basis-full">
-            {inpReady ? (
-              <>
-                Або додайте групи й заняття вручну на кроці{" "}
-                <Link to="/check" className="font-semibold underline">
-                  перевірки даних
-                </Link>
-                .
-              </>
-            ) : (
-              "Або додайте групи й заняття вручну на кроці перевірки даних, коли ІНП буде опрацьовано."
-            )}
-          </p>
-        </div>
+        // Лише конкретна причина: без заливки (рамка й текст токенами помилки), іконка помилки — біля назви.
+        <p className="rounded-ctl border border-err-bd px-2.5 py-1.5 text-xs leading-4 text-err-fg">
+          {file.error?.message ?? "Файл не вдалося опрацювати."}
+        </p>
       )}
 
       {file.warnings.length > 0 && (

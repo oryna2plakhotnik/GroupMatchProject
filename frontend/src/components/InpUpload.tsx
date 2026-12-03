@@ -12,6 +12,7 @@ import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
 import ErrorNote from "./ErrorNote";
 import FileName from "./FileName";
+import UploadCardHeader from "./UploadCardHeader";
 import ReplaceConfirmDialog from "./ReplaceConfirmDialog";
 import { REPLACE_FOCUS, replaceActionClass } from "./replaceActionStyle";
 
@@ -82,14 +83,12 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
   );
 
   return (
-    <Card className="flex flex-col space-y-4">
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-h3">1. Ваш ІНП</h2>
-          {file && <StatusChip view={fileStatusView(file.status)} />}
-        </div>
-        <p className="text-small text-muted">PDF з експорту САЗ</p>
-      </div>
+    <Card className="flex flex-col space-y-3.5">
+      <UploadCardHeader
+        title="1. Ваш ІНП"
+        badge={file && <StatusChip view={fileStatusView(file.status)} />}
+        description="PDF з експорту САЗ"
+      />
 
       {file && (
         <div className="flex min-h-11 items-center justify-between gap-3 rounded-ctl border border-line bg-soft px-4 py-2">
@@ -135,7 +134,7 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
 
       {!file && (
         // Кнопка притиснута донизу картки: у початковому стані вона вирівнюється з кнопкою розкладів.
-        <div className="!mt-auto pt-4">
+        <div className="!mt-auto pt-3.5">
           {picker(
             `${buttonClass({ variant: "tonal", block: true })} h-11`,
             <>
