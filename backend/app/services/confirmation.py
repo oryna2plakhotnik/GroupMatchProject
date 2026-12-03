@@ -10,11 +10,11 @@ from typing import Literal, cast
 from sqlalchemy.orm import Session
 
 from app.db.models import SessionRow
-from app.domain.effective import PlanListSummary, is_duplicate_candidate_set, plan_list_summary
+from app.domain.effective import Group, PlanListSummary, is_duplicate_candidate_set, plan_list_summary
 from app.schemas.common import Meta, MutationDTO
 from app.schemas.confirmation import AttendanceIn, GroupConfirmationIn, InputConfirmedDTO, InputConfirmIn
 from app.schemas.input import InputIssue
-from app.schemas.workspace import DuplicateDecision
+from app.schemas.workspace import DuplicateDecision, WorkspaceChanges
 from app.services.access import Mutation, run_mutation
 from app.services.errors import ApiError, detail, not_found, validation_failed
 from app.services.input import issue_dto, load_input, save_changes
@@ -118,6 +118,9 @@ def resolve_duplicate(
             DuplicateDecision(record_type=body.record_type, record_ids=ids, decision=body.decision),
         ]
         if body.record_type == "GROUP":
+            if body.decision == "KEEP_DISTINCT":
+                # Розʼєднання: ручне заняття, додане до обʼєднаної групи, могло стосуватися будь-якої з колишніх груп.
+                _spread_manual_lessons(loaded.changes, [group for group, _ in found if len(group.sources) > 1])
             # Обʼєднання чи розʼєднання змінює склад групи: підтвердження учасників скасовується (domain-model.md §3.4).
             unconfirm_groups(loaded, {*affected, *group_ids})
         save_changes(loaded)
@@ -125,6 +128,19 @@ def resolve_duplicate(
 
     result, response_meta = run_mutation(db, raw_session_id, raw_if_match, action)
     return mutation_dto(result), response_meta
+
+
+def _spread_manual_lessons(changes: WorkspaceChanges, merged_groups: list[Group]) -> None:
+    """Після розʼєднання ручне заняття над обʼєднаною групою потрапляє в усі її колишні групи.
+
+    Студент додавав його до однієї (обʼєднаної) групи й не вказував, до якої з двох: заняття лишається в обох, а
+    зайве він видаляє сам. Підтвердження груп скасовує викликач. Явна правка складу занять розкладу (`groupIds` у
+    `recordEdits`) не змінюється: це прямий вибір студента."""
+    for group in merged_groups:
+        members = [s.record_id for s in group.sources]
+        for lesson in changes.manual_lessons:
+            if group.id in lesson.group_ids:
+                lesson.group_ids = list(dict.fromkeys([*lesson.group_ids, *members]))
 
 
 def set_attendance(
