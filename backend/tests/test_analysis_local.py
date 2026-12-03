@@ -167,8 +167,9 @@ def test_no_solution_in_verified_part_never_claims_proof_for_the_whole_plan():
     assert result.scope.unaccounted_discipline_ids == [PARTIAL_NO_SOLUTION.d("Z")]
     assert result.scope.unchecked_group_ids == [PARTIAL_NO_SOLUTION.g("Z1")]
     overlap = overlaps_by_pair(result)[lesson_pair(PARTIAL_NO_SOLUTION, "X1", "Y1")]
-    assert overlap.is_inevitable is not True
-    assert overlap.proof_scope != "FULL_PLAN"
+    # X1 і Y1 — єдині групи повністю перевірених дисциплін; Z стороння (#210): `true` лише для перевіреної частини.
+    assert overlap.is_inevitable is True
+    assert overlap.proof_scope == "VERIFIED_SUBSET"
     assert result.registration_guide == []
 
 

@@ -1,6 +1,6 @@
 // МОК для розробки — не результат аналізу. COMPLETED, PARTIAL (за мотивами D4).
 // Є: UNCHECKED-групи (А2, В1), ONLY_VERIFIED_OPTION (А, Б, Г), неврахована дисципліна В, UNPLACED-заняття,
-// unresolvedRecords, SINGLE із VERIFIED_SUBSET (Д), перетини з isInevitable = null і false (true за PARTIAL заборонено)
+// unresolvedRecords, SINGLE із VERIFIED_SUBSET (Д), перетини з isInevitable = null і false
 // та орієнтири запису з VERIFIED_SUBSET. Б2 перетинається з єдиною перевіреною А1, Г1 — з єдиною перевіреною Б1.
 import type { AnalysisDTO } from "../../../api";
 import { completed, discipline, group, lesson, overlap } from "./builders";

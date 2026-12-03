@@ -157,13 +157,17 @@ def check_inevitability_rules_and_proofs(example, result):
         if overlap.is_inevitable is not None:
             assert overlap.proof_scope is not None
         if result.coverage == "PARTIAL":
-            assert overlap.is_inevitable is not True
             assert overlap.proof_scope != "FULL_PLAN"
         if not pair <= in_scope:
             assert overlap.is_inevitable is None and overlap.proof_scope is None, "поза областю перевірки"
         if overlap.is_inevitable is True:
-            assert overlap.proof_scope == "FULL_PLAN"
+            assert overlap.proof_scope == ("FULL_PLAN" if result.coverage == "FULL" else "VERIFIED_SUBSET")
             assert all(pair <= selection_lesson_ids(snapshot, list(s.values())) for s in selections)
+            # Issue #210: за PARTIAL `true` лише для пари, чиї дисципліни не мають неперевірених груп.
+            lessons = lessons_by_id(snapshot)
+            for lesson_id in pair:
+                discipline = lessons[lesson_id].discipline_id
+                assert all(g.status == "COMPLETE" for g in snapshot.groups if g.discipline_id == discipline)
         if overlap.is_inevitable is False:
             avoiding = [s for s in selections if not pair <= selection_lesson_ids(snapshot, list(s.values()))]
             if result.outcome == "COMPATIBLE_SELECTION_FOUND":
@@ -311,9 +315,7 @@ def check_contexts_and_packages(example, result):
             assert remaining == selection_conflicts(snapshot, after), "перелічує конфлікти, що залишилися"
         if result.coverage == "PARTIAL":
             assert package.proof_scope == "VERIFIED_SUBSET"
-            assert all(
-                c.is_inevitable is not True and c.proof_scope != "FULL_PLAN" for c in package.remaining_conflicts
-            )
+            assert all(c.proof_scope != "FULL_PLAN" for c in package.remaining_conflicts)
 
 
 def check_warnings(example, result):

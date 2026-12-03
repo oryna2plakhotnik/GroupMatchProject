@@ -164,11 +164,9 @@ class TestLocalLinkedPackages:
             assert frozenset(conflict.lesson_ids) == lesson_pair(example, "В1", "Г1")
             assert (conflict.day, conflict.overlap_start_time, conflict.overlap_end_time) == (5, "09:00", "09:50")
             assert conflict.proof_scope == self._expected_proof(example)
-            if example.scope == "FULL":
-                assert conflict.is_inevitable is True
-            else:
-                assert conflict.is_inevitable is not True, "за часткових даних неминучість не встановлюється"
-                assert conflict.proof_scope != "FULL_PLAN"
+            # В1 і Г1 — єдині групи своїх дисциплін без неперевірених груп (Z стороння): `true` і за PARTIAL (#210).
+            assert conflict.is_inevitable is True
+            assert conflict.proof_scope == self._expected_proof(example)
 
     def test_generic_invariants_hold(self, example):
         run_generic_checks(example, run(example))
@@ -300,7 +298,7 @@ def test_group_without_lessons_stays_unchecked_while_its_complete_sibling_is_ana
     assert analysis.found_group_count == 2 and analysis.admissible_group_count == 1
     assert example.d("Ж") in (warning_ids(result, "PARTIAL_DATA") or set())
     assert warning_ids(result, "NO_SOLUTION_IN_SCOPE") is not None
-    assert all(o.is_inevitable is not True and o.proof_scope != "FULL_PLAN" for o in result.calendar_overlaps)
+    assert all(o.proof_scope != "FULL_PLAN" for o in result.calendar_overlaps)
 
 
 def test_discipline_with_only_a_lessonless_group_is_unaccounted():

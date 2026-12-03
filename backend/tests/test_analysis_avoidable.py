@@ -219,11 +219,12 @@ def test_inevitable_pairs_stay_inevitable(example):
     assert any(o.is_inevitable is True and o.proof_scope == "FULL_PLAN" for o in result.calendar_overlaps)
 
 
-def test_pair_of_mandatory_lessons_is_not_avoidable_without_full_proof():
-    # За PARTIAL обидва заняття обов'язкові: «неминучий» не встановлюється, але й «можна уникнути» не доведено.
+def test_pair_of_mandatory_lessons_is_inevitable_only_within_the_verified_part_and_never_avoidable():
+    # За PARTIAL обидва заняття обов'язкові, а їхні дисципліни повністю перевірені (Z стороння): «неминучий» лише
+    # в межах перевіреної частини (#210), «можна уникнути» не встановлюється.
     result = run(PARTIAL_NO_SOLUTION)
     overlap = overlaps_by_pair(result)[pair(PARTIAL_NO_SOLUTION, "X1", "Y1")]
-    assert overlap.is_inevitable is None and overlap.proof_scope is None
+    assert overlap.is_inevitable is True and overlap.proof_scope == "VERIFIED_SUBSET"
 
 
 def test_alternative_groups_of_one_discipline_stay_unset():
@@ -327,14 +328,18 @@ def test_local_false_is_labelled_p1_and_does_not_claim_whole_schedule_compatibil
     assert "П-1" not in next(iter(run(AVOIDABLE).calendar_overlaps)).explanation
 
 
-def test_local_false_for_partial_data_is_verified_subset_and_inevitable_is_never_true():
+def test_local_false_for_partial_data_is_verified_subset_and_inevitable_true_stays_within_the_verified_part():
     result = run(LOCAL_AVOIDABLE_PARTIAL)
     assert result.outcome == "NO_COMPATIBLE_SOLUTION" and result.coverage == "PARTIAL"
     overlaps = overlaps_by_pair(result)
     avoidable = overlaps[pair(LOCAL_AVOIDABLE_PARTIAL, "А1", "В1")]
     assert avoidable.is_inevitable is False and avoidable.proof_scope == "VERIFIED_SUBSET"
     assert "лише для перевіреної частини" in avoidable.explanation.lower() and "П-1" in avoidable.explanation
-    assert all(o.is_inevitable is not True for o in result.calendar_overlaps)
+    # В1 і лекція Б обов'язкові за будь-якого вибору, а дисципліни В і Б без неперевірених груп (Z стороння): `true`
+    # лише в межах перевіреної частини (#210). Пара А1–В1 усувна, тож не `true`.
+    inevitable = overlaps[pair(LOCAL_AVOIDABLE_PARTIAL, "В1", "Лекція Б")]
+    assert inevitable.is_inevitable is True and inevitable.proof_scope == "VERIFIED_SUBSET"
+    assert all(o.proof_scope != "FULL_PLAN" for o in result.calendar_overlaps)
 
 
 def test_partial_explanation_says_it_holds_only_for_the_verified_part():
