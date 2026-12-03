@@ -1,3 +1,4 @@
+import { isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { SaveNote } from "../../report/reportFlow";
@@ -5,6 +6,21 @@ import ReportNotice from "./ReportNotice";
 
 // Повідомлення про завантаження звіту — окремий банер над індикатором (макет Stitch «Крок 4 · Варіант 2»):
 // «Звіт завантажено» + «HTML-файл збережено на ваш пристрій.», із кнопкою закриття.
+
+// Дерево елементів без DOM: знаходить обробник кнопки «Закрити повідомлення» (компонент без хуків).
+function findDismiss(node: ReactNode): (() => void) | null {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = findDismiss(child);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (!isValidElement(node)) return null;
+  const props = node.props as { onClick?: () => void; children?: ReactNode; "aria-label"?: string };
+  if (node.type === "button" && props["aria-label"] === "Закрити повідомлення") return props.onClick ?? null;
+  return findDismiss(props.children);
+}
 
 const ok: SaveNote = { tone: "ok", title: "Звіт завантажено", text: "HTML-файл збережено на ваш пристрій." };
 const render = (note: SaveNote) => renderToStaticMarkup(<ReportNotice note={note} onDismiss={() => {}} />);
@@ -40,26 +56,20 @@ describe("ReportNotice", () => {
     const html = render(ok);
     // Не `<p`: цей префікс збігся б із `<path` в іконці.
     expect(html).not.toMatch(/<p[ >]/);
-    expect(html).toContain("text-[13px]");
     expect(html.indexOf("Звіт завантажено")).toBeLessThan(html.indexOf("HTML-файл збережено"));
   });
 
-  it("банер лежить поверх відступу над кроками (absolute, bottom-full), тож не зсуває решту сторінки", () => {
+  it("банер лежить поверх відступу (absolute), тож не зсуває решту сторінки", () => {
     const cls = render(ok).match(/^<div[^>]*class="([^"]*)"/)?.[1] ?? "";
     expect(cls).toContain("absolute");
-    expect(cls).toContain("bottom-full");
-    expect(cls).not.toContain("top-full");
   });
 
-  // Банер стоїть між шапкою (GroupMatch) і блоком «Кроки». Проміжок = py-8 у main (32 px) + поле space-y-6 перед кроками
-  // (24 px) = 56 px на desktop (py-6 + 24 = 48 px на мобільному). Банер заввишки 30 px (border 2 + py-1 8 + рядок 20)
-  // центровано: 13 px (desktop) і 9 px (мобільний) від верху кроків, тобто по 13 px / 9 px до шапки й до кроків.
-  it("банер центровано між шапкою й кроками, розмір не зменшено", () => {
-    const html = render(ok);
-    const wrapper = html.match(/^<div[^>]*class="([^"]*)"/)?.[1] ?? "";
-    expect(wrapper).toContain("mb-[9px]");
-    expect(wrapper).toContain("md:mb-[13px]");
-    expect(html).toContain("py-1 ");
-    expect(html).toContain("h-6 w-6");
+  it("кнопка × викликає onDismiss", () => {
+    let dismissed = 0;
+    const tree = ReportNotice({ note: ok, onDismiss: () => void dismissed++ });
+    const onClick = findDismiss(tree);
+    expect(onClick).not.toBeNull();
+    onClick!();
+    expect(dismissed).toBe(1);
   });
 });

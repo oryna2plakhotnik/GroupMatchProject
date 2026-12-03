@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { compatible, INPUT_REVISION } from "../dev/fixtures/analysis";
-import { freshFromRefetch, noteForResult, saveReport } from "./reportFlow";
+import { freshFromRefetch, noteForResult, saveReport, shouldRevealNote } from "./reportFlow";
 
 // Рев'ю #208, п. 1 і 3. TanStack Query: `refetch()` при збої мережі чи 5xx не кидає помилку, а повертає
 // `{ isError: true, data: <попередні дані> }`. Звіт має будуватися лише зі свіжого результату (`api.md` §12),
@@ -25,7 +25,6 @@ describe("freshFromRefetch", () => {
 
 describe("saveReport: збій повторного GET /analysis із кешованими даними", () => {
   it("не будує й не завантажує звіт з кешу, а повідомляє про помилку", async () => {
-    expect(typeof freshFromRefetch).toBe("function");
     const buildHtml = vi.fn(async () => "<html/>");
     const download = vi.fn();
     const note = await saveReport({
@@ -57,5 +56,26 @@ describe("noteForResult", () => {
 
   it("без збереженого повідомлення — null", () => {
     expect(noteForResult(null, "2026-12-03T10:00:00.000Z")).toBeNull();
+  });
+  // Рев'ю #208, п. 1: «Результат оновився» з'являється саме тоді, коли `refetch` приніс інший `calculatedAt`, тож
+  // прив'язувати його до результату не можна (він зник би одразу). До результату прив'язано лише успіх.
+  it("попередження й помилка лишаються видимими, коли calculatedAt змінився (їх скидають rerun/checkState/закриття)", () => {
+    const warn = { note: { tone: "warn" as const, text: "Результат оновився" }, calculatedAt: "2026-12-03T10:00:00.000Z" };
+    const err = { note: { tone: "err" as const, text: "Не вдалося" }, calculatedAt: "2026-12-03T10:00:00.000Z" };
+    expect(noteForResult(warn, "2026-12-03T11:00:00.000Z")).toBe(warn.note);
+    expect(noteForResult(err, "2026-12-03T11:00:00.000Z")).toBe(err.note);
+    expect(noteForResult(err, null)).toBe(err.note);
+  });
+});
+
+describe("shouldRevealNote", () => {
+  it("попередження й помилку треба показати (прокрутити вгору): файлу немає, а банер може бути поза екраном", () => {
+    expect(shouldRevealNote({ tone: "warn", text: "x" })).toBe(true);
+    expect(shouldRevealNote({ tone: "err", text: "x" })).toBe(true);
+  });
+
+  it("успіх і відсутність повідомлення не прокручують сторінку", () => {
+    expect(shouldRevealNote({ tone: "ok", text: "x" })).toBe(false);
+    expect(shouldRevealNote(null)).toBe(false);
   });
 });
