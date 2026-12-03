@@ -124,6 +124,25 @@ describe("DisciplineDetail: спільні лекції", () => {
     expect(lecturesHeader(partial)).not.toContain("Дані повні");
   });
 
+  // Фрагмент від заголовка блоку лекцій до списку груп: попередження про лекцію стоїть у блоці лекцій.
+  const lecturesBlock = (h: string) => h.slice(h.indexOf("Спільні лекції"), h.indexOf("Академічні групи"));
+
+  it("попередження біля неповної лекції пояснює, що групи не підтвердяться, доки її не виправлено", () => {
+    const unplaced = lesson("lec", {
+      type: "LECTURE",
+      groupIds: [],
+      weeks: null,
+      calendarPlacement: { status: "UNPLACED", reasons: ["MISSING_WEEKS"] },
+    });
+    const partial = render({ groups: [g1], lessons: [lesson("p1"), unplaced] });
+    expect(lecturesBlock(partial)).toContain("Дані спільної лекції неповні");
+    expect(lecturesBlock(partial)).toContain("не можна підтвердити");
+  });
+
+  it("попередження про лекцію немає, коли лекції повні", () => {
+    expect(html).not.toContain("Дані спільної лекції неповні");
+  });
+
   it("блок лекцій не з'являється, коли спільних лекцій немає", () => {
     const none = render({ groups: [group("g1", "1", ["p1"])], lessons: [lesson("p1")] });
     expect(none).not.toContain("Спільні лекції");
