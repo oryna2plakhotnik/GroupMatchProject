@@ -78,16 +78,11 @@ describe("OverlapList: скорочений вигляд", () => {
       expect(render(false)).toContain("оберіть Дисципліна А: Гр. 2, Гр. 3");
     });
 
-    it("умова Т2: за глобальної категоризації підказка без застереження", () => {
-      expect(render(false)).toContain("оберіть Дисципліна А: Гр. 2, Гр. 3");
-      expect(render(false)).not.toContain("за певних умов");
-    });
-
-    it("умова Т2: за локального П-1 (і без класифікації) підказка має коротке застереження без жаргону «П-1»", () => {
-      for (const mode of ["LOCAL", "NONE"] as const) {
+    it("підказка «оберіть …» без застереження за будь-якого режиму категоризації (рішення замовниці: прибрано суфікс)", () => {
+      for (const mode of ["GLOBAL", "LOCAL", "NONE"] as const) {
         const t = render(false, mode);
         expect(t).toContain("оберіть Дисципліна А: Гр. 2, Гр. 3");
-        expect(t).toContain("за певних умов щодо інших груп, див. звіт");
+        expect(t).not.toContain("за певних умов");
         expect(t).not.toContain("П-1");
       }
     });
