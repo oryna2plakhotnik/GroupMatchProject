@@ -57,7 +57,7 @@ export default function AddDataPage() {
       )}
 
       {!inpFile && <PrivacyNote />}
-      <DataPrepGuide collapsible />
+      <DataPrepGuide />
 
       <div className="mb-6 grid items-start gap-5 md:grid-cols-2">
         <InpUpload file={inpFile} revision={meta.inputRevision} onChanged={refresh} />

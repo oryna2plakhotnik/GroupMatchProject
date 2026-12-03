@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { AVAILABILITY, readyLabels } from "./serviceScope";
 
-// Рев'ю PR #184 (п. 5): сторінка результату з категоріями, замінами й перетинами злита в main (PR #178);
-// календар «Усі заняття» (PR #181) і HTML-звіт — ні.
+// Стан `main` (AGENTS.md §4): сторінка результату з категоріями, замінами й перетинами, календар «Усі заняття»
+// і HTML-звіт уже працюють. Раніше цей тест фіксував стан до злиття календаря й звіту (PR #181).
 describe("AVAILABILITY за станом main", () => {
-  it("категорії, заміни й перетини доступні, календар і звіт — ні", () => {
+  it("категорії, заміни, перетини, календар і звіт доступні", () => {
     const by = Object.fromEntries(AVAILABILITY.map((a) => [a.key, a.ready]));
     expect(by.result).toBe(true);
-    expect(by.calendar).toBe(false);
-    expect(by.report).toBe(false);
+    expect(by.calendar).toBe(true);
+    expect(by.report).toBe(true);
   });
 
   it("«найближчим часом» не містить уже працюючого", () => {

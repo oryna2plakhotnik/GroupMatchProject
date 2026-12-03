@@ -26,10 +26,15 @@ describe("CheckLayout", () => {
     expect(html).toMatch(/<div[^>]*lg:col-start-2[^>]*lg:row-start-1[^>]*><p>ПЕРЕЛІК/);
   });
 
-  it("перелік desktop прихований на вузьких екранах і не виходить за межі екрана", () => {
+  it("перелік desktop прихований на вузьких екранах", () => {
     const html = render();
     expect(html).toMatch(/<div[^>]*class="[^"]*\bhidden\b[^"]*lg:block[^"]*"[^>]*><p>ПЕРЕЛІК/);
-    expect(html).toContain("lg:sticky");
-    expect(html).toContain("lg:overflow-y-auto");
+  });
+
+  it("права колонка без прокрутки й без закріплення: видно весь перелік, далі сторінка прокручується сама", () => {
+    const html = render();
+    expect(html).not.toContain("overflow-y-auto");
+    expect(html).not.toContain("sticky");
+    expect(html).not.toContain("max-h-");
   });
 });

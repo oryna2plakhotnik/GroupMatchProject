@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
+import { BottomBarPortal } from "../components/BottomBarSlot";
 import ErrorNote from "../components/ErrorNote";
 import ReportAction from "../components/result/ReportAction";
 import ReportNotice from "../components/result/ReportNotice";
@@ -26,6 +27,7 @@ import { useInput } from "../lib/useInput";
 import { useRunAnalysis } from "../lib/useRunAnalysis";
 import Alert from "../ui/Alert";
 import Button, { buttonClass } from "../ui/Button";
+import { CONTAINER } from "../ui/container";
 import Icon from "../ui/Icon";
 import Stepper from "../ui/Stepper";
 
@@ -177,10 +179,16 @@ export default function ResultPage() {
         </>
       )}
 
-      <Link to="/check" className={buttonClass({ variant: "secondary" })}>
-        <Icon name="arrow-left" />
-        Повернутися до перевірки даних
-      </Link>
+      <BottomBarPortal>
+        <section aria-label="Основні дії" className="border-t border-line bg-card py-3">
+          <div className={`${CONTAINER} flex flex-wrap items-center gap-x-4 gap-y-2`}>
+            <Link to="/check" className={buttonClass({ variant: "secondary" })}>
+              <Icon name="arrow-left" />
+              Повернутися до перевірки даних
+            </Link>
+          </div>
+        </section>
+      </BottomBarPortal>
     </div>
   );
 }

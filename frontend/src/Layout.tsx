@@ -6,6 +6,7 @@ import { DirtyFormsProvider, useRequestLeave } from "./components/DirtyFormsProv
 import { BottomBarSlotContext } from "./components/BottomBarSlot";
 import { HeaderSlotContext } from "./components/HeaderSlot";
 import { SEMESTER_SHORT_LABELS } from "./lib/labels";
+import { mainPadding } from "./lib/mainPadding";
 import Button from "./ui/Button";
 import ConfirmDialog from "./ui/ConfirmDialog";
 import Icon from "./ui/Icon";
@@ -86,7 +87,7 @@ function LayoutShell() {
         </div>
       </header>
 
-      <main className={`${CONTAINER} flex flex-1 flex-col py-6 md:py-8`}>
+      <main className={`${CONTAINER} flex flex-1 flex-col ${mainPadding(onStart)}`}>
         <HeaderSlotContext.Provider value={slot}>
           <BottomBarSlotContext.Provider value={barSlot}>
             <Outlet />

@@ -20,15 +20,13 @@ import { checkView } from "../lib/checkView";
 import { disciplineProgress } from "../lib/groupSummary";
 import { shouldIntercept } from "../lib/guardedNavigation";
 import { groupIssues } from "../lib/issues";
-import { isInpReady, readinessView } from "../lib/status";
+import { isInpReady } from "../lib/status";
 import { chooseScope } from "../lib/runAnalysis";
 import { useInput } from "../lib/useInput";
 import { useRunAnalysis } from "../lib/useRunAnalysis";
 import Alert from "../ui/Alert";
 import { buttonClass } from "../ui/Button";
-import Card from "../ui/Card";
 import Icon from "../ui/Icon";
-import StatusChip from "../ui/StatusChip";
 import Stepper from "../ui/Stepper";
 import CheckWorkspace from "./CheckWorkspace";
 
@@ -47,7 +45,7 @@ export default function CheckPage() {
 
   const data = input.data?.data;
   const revision = input.data?.meta.inputRevision ?? 0;
-  // Одна мутація підтвердження для кнопки в нижній панелі й підсумку в картці.
+  // Одна мутація підтвердження для кнопки в картці прогресу й підсумку в картці повноти.
   const confirmController = usePlanListConfirm(revision, refresh);
   const inpFile = data?.files.find((f) => f.sourceType === "INP");
   // Помилка фонового оновлення з наявними даними не підміняє сторінку (форми й чернетки не губляться).
@@ -158,31 +156,26 @@ export default function CheckPage() {
         </Alert>
       )}
 
-      <CheckWorkspace data={data} revision={revision} attentionIds={attentionIds} onChanged={refresh} />
+      <CheckWorkspace
+        data={data}
+        revision={revision}
+        attentionIds={attentionIds}
+        onChanged={refresh}
+        listAction={
+          <PlanListConfirmButton
+            controller={confirmController}
+            planListConfirmed={data.planListConfirmed}
+            periodUnconfirmed={groupIssues(data.issues).periodUnconfirmed.length > 0}
+          />
+        }
+      />
 
-      <Card className="space-y-4" as="section">
-        <div className="space-y-3.5">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-h3">Підсумок повноти</h2>
-            {data.disciplines.length > 0 && (
-              <span className="font-mono text-small text-muted">
-                <span className="sr-only">Повні дані: </span>
-                {completeCount} / {data.disciplines.length}
-              </span>
-            )}
-          </div>
-          <div aria-live="polite">
-            <StatusChip view={readinessView(data.readiness)} />
-          </div>
-        </div>
-        {/* Прогалини й підсумок підтвердження; сама дія підтвердження — у нижній панелі (спільний контролер). */}
+      {/* Повноту, неповні дисципліни й групи показують список, картки й нижня панель; тут лише підсумок підтвердження. */}
+      <section className="space-y-4">
         <PlanListConfirm data={data} revision={revision} onChanged={refresh} controller={confirmController} hideAction />
-        <p className="text-small text-muted">
-          Аналіз не змінює ваші дані й не використовує особистих побажань. Для дисциплін із неповними даними результат
-          матиме часткове покриття: це буде позначено.
-        </p>
+        <p className="text-small text-muted">Аналіз не змінює ваші дані й не використовує особистих побажань.</p>
         <ErrorNote error={checkError} />
-      </Card>
+      </section>
 
       <BottomBarPortal>
         <CheckBottomBar
@@ -205,11 +198,6 @@ export default function CheckPage() {
           }
           actions={
             <>
-              <PlanListConfirmButton
-                controller={confirmController}
-                planListConfirmed={data.planListConfirmed}
-                periodUnconfirmed={groupIssues(data.issues).periodUnconfirmed.length > 0}
-              />
               <RunAnalysisPanel
                 variant="bar"
                 label={barView.runLabel}

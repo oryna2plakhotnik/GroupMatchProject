@@ -7,11 +7,10 @@ import {
   type InputDTO,
   type InputIssue,
 } from "../api";
-import { currentResult, failedFileLabel } from "../lib/confirmUi";
+import { currentResult } from "../lib/confirmUi";
 import { useBusy } from "../lib/useBusy";
 import { groupIssues } from "../lib/issues";
 import { CONFIRM_LABELS, ISSUE_GROUP_LABELS } from "../lib/labels";
-import { readinessView } from "../lib/status";
 import Alert from "../ui/Alert";
 import Button from "../ui/Button";
 import StatusChip from "../ui/StatusChip";
@@ -21,7 +20,7 @@ import { groupLabel as displayGroupLabel } from "../lib/groupLabel";
 interface Props {
   data: InputDTO;
   revision: number;
-  /** Спільна мутація підтвердження, якщо кнопка винесена окремо (нижня панель); інакше компонент створює власну. */
+  /** Спільна мутація підтвердження, якщо кнопка винесена окремо (картка прогресу); інакше компонент створює власну. */
   controller?: ReturnType<typeof usePlanListConfirm>;
   /** Без кнопки підтвердження: лише прогалини й підсумок. */
   hideAction?: boolean;
@@ -77,14 +76,10 @@ export function PlanListResult({ result, disciplines, groups }: ResultProps) {
       {result && (
         <Alert tone={result.readiness === "FULL" ? "ok" : "warn"} title="Перелік дисциплін підтверджено">
           <div className="mt-1 space-y-2 text-small">
-            <p className="flex flex-wrap items-center gap-2">
-              <StatusChip view={readinessView(result.readiness)} />
-              {!result.mutation.changed && <span>Перелік уже було підтверджено.</span>}
-            </p>
+            {!result.mutation.changed && <p>Перелік уже було підтверджено.</p>}
             <List title="Враховано" items={names(result.includedDisciplineIds, disciplineName)} />
             <List title="Не враховано" items={names(result.unaccountedDisciplineIds, disciplineName)} />
             <List title="Неперевірені групи" items={names(result.uncheckedGroupIds, groupLabel)} />
-            {result.readiness === "PARTIAL" && <p>{CONFIRM_LABELS.partial}</p>}
           </div>
         </Alert>
       )}
@@ -105,7 +100,7 @@ export function usePlanListConfirm(revision: number, onChanged: () => void | Pro
 }
 
 /**
- * Дія підтвердження переліку (нижня панель). Стан «підтверджено» береться з даних сервера, а не з локального стану:
+ * Дія підтвердження переліку (картка «Прогрес перевірки»). Стан «підтверджено» береться з даних сервера, а не з локального стану:
  * сервер скидає його після змін складу дисциплін. Невизначений семестр дисципліни блокує підтвердження на сервері:
  * кнопка пояснює, що робити.
  */
@@ -119,8 +114,9 @@ export function PlanListConfirmButton({
   periodUnconfirmed: boolean;
 }) {
   const busy = useBusy();
+  // Прапорець скидає сервер після зміни складу дисциплін: тоді замість статусу знову з'являється кнопка.
   if (planListConfirmed) {
-    return <StatusChip view={{ tone: "ok", icon: "check-circle", label: "Перелік підтверджено" }} />;
+    return <StatusChip view={{ tone: "ok", icon: "check-circle", label: "Перелік дисциплін підтверджено" }} />;
   }
   return (
     <div className="space-y-1.5">
@@ -140,7 +136,6 @@ export function PlanListConfirmButton({
  */
 export default function PlanListConfirm({ data, revision, onChanged, controller, hideAction }: Props) {
   const grouped = groupIssues(data.issues);
-  const failedFiles = data.files.filter((f) => f.status === "FAILED");
 
   const busy = useBusy();
   const own = usePlanListConfirm(revision, onChanged);
@@ -152,15 +147,10 @@ export default function PlanListConfirm({ data, revision, onChanged, controller,
     const group = issue.groupId ? data.groups.find((g) => g.id === issue.groupId) : undefined;
     return `${discipline ?? ""}${group ? `, група ${displayGroupLabel(group)}` : ""}${discipline || group ? ": " : ""}${issue.message}`;
   };
+  // Лише те, чого немає в інших місцях сторінки: «без даних», неперевірені групи, неопрацьовані файли й повнота
+  // вже видно в списку дисциплін, їхніх картках і нижній панелі. Невизначений семестр блокує підтвердження.
   const sections: { key: string; title: string; lines: string[] }[] = [
-    { key: "missing", title: ISSUE_GROUP_LABELS.missingSchedule, lines: grouped.missingSchedule.map(issueLine) },
     { key: "period", title: ISSUE_GROUP_LABELS.periodUnconfirmed, lines: grouped.periodUnconfirmed.map(issueLine) },
-    { key: "incomplete", title: ISSUE_GROUP_LABELS.incompleteGroup, lines: grouped.incompleteGroup.map(issueLine) },
-    {
-      key: "failed",
-      title: ISSUE_GROUP_LABELS.failedFiles,
-      lines: failedFiles.map(failedFileLabel),
-    },
     { key: "other", title: ISSUE_GROUP_LABELS.other, lines: grouped.other.map(issueLine) },
   ].filter((section) => section.lines.length > 0);
 
