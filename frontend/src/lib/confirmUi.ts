@@ -1,4 +1,4 @@
-import type { DisciplineDTO, DisciplinePatchIn, FileDTO, GroupDTO, Semester } from "../api";
+import type { DisciplineDTO, DisciplinePatchIn, GroupDTO, Semester } from "../api";
 import { DISCIPLINE_TYPE_LABELS, SEMESTER_NAMES } from "./labels";
 
 type DisciplineType = NonNullable<DisciplinePatchIn["type"]>;
@@ -39,17 +39,6 @@ export function isDisciplineType(value: string): value is DisciplineType {
 /** Значення — семестр з контракту (замість приведення `as`). */
 export function isSemester(value: string): value is Semester {
   return Object.prototype.hasOwnProperty.call(SEMESTER_NAMES, value);
-}
-
-/**
- * Рядок переліку неопрацьованих файлів. Назва файлу не показується: вона може містити ПІБ чи номер заліковки
- * (AGENTS.md §6); студент розпізнає файл за типом і повідомленням помилки.
- */
-export function failedFileLabel(
-  file: Pick<FileDTO, "sourceType"> & { error: { message: string } | null },
-): string {
-  const kind = file.sourceType === "INP" ? "Файл ІНП" : "Файл розкладу";
-  return file.error ? `${kind}: ${file.error.message}` : kind;
 }
 
 /**
