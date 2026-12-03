@@ -4,7 +4,7 @@ import { toneIcon, type EventTone } from "../../lib/calendarView";
 import Icon from "../../ui/Icon";
 
 const TONES: Record<EventTone, string> = {
-  ok: "border-ok-bd border-l-[3px] border-l-ok-fg bg-soft",
+  ok: "border-line bg-soft",
   neu: "border-dashed border-line-strong bg-soft",
   warn: "border-warn-bd border-l-[3px] border-l-warn-fg bg-warn-bg",
   internal: "border-warn-bd border-l-[3px] border-l-warn-fg border-dashed bg-warn-bg",
@@ -24,7 +24,7 @@ interface Props {
  * Одна подія календаря (фіксованої висоти: назва до двох рядків, підпис групи — один). Якщо назва не вміщується, сам
  * текст обрізається до «…» (підбирається виміром у прихованому дзеркалі, тож крапки не накладаються на літери й
  * не відриваються пробілом); підпис скорочується через `text-overflow`. Клік розгортає назву й підпис повністю і веде до картки дисципліни справа (`onOpen`) — кнопка з повним `aria-label` (з часом). Час на картці не дублюється: він у лівій осі сітки.
- * Стан дублюється іконкою чи пунктиром, а для «без перетину» — лівою смугою й `aria-label`.
+ * Стан дублюється іконкою чи пунктиром, а «без перетину» — нейтральний колір (як у «не встановлено»), стан читається з `aria-label` і легенди.
  */
 export default function LessonEvent({ title, subtitle, ariaLabel, tone, focused, onOpen }: Props) {
   const [expanded, setExpanded] = useState(false);

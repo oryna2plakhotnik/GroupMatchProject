@@ -37,7 +37,7 @@ interface Props {
 
 /** Зразок кольору в легенді для кожного стану (збігається зі стилем картки в `LessonEvent`). */
 const LEGEND_SWATCH: Record<(typeof LEGEND_TONES)[number], string> = {
-  ok: "border border-ok-bd bg-ok-bg",
+  ok: "border border-line bg-soft",
   neu: "border border-dashed border-line-strong",
   warn: "border border-warn-bd bg-warn-bg",
   internal: "border border-dashed border-warn-bd bg-warn-bg",
