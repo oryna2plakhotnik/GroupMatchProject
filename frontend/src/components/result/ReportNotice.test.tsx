@@ -34,4 +34,18 @@ describe("ReportNotice", () => {
     expect(html).toContain('role="alert"');
     expect(html).toContain("border-err-bd");
   });
+
+  // Макет Stitch «Крок 4 · Варіант 2»: компактний банер, заголовок і пояснення в одному рядку.
+  it("заголовок і пояснення в одному рядку (без блокових абзаців) дрібним шрифтом", () => {
+    const html = render(ok);
+    expect(html).not.toContain("<p");
+    expect(html).toContain("text-[13px]");
+    expect(html.indexOf("Звіт завантажено")).toBeLessThan(html.indexOf("HTML-файл збережено"));
+  });
+
+  it("банер лежить поверх відступу між шапкою й контентом (absolute), тож не зсуває решту сторінки", () => {
+    const cls = renderToStaticMarkup(<ReportNotice note={ok} onDismiss={() => {}} />).match(/^<div[^>]*class="([^"]*)"/)?.[1] ?? "";
+    expect(cls).toContain("absolute");
+    expect(cls).toContain("bottom-full");
+  });
 });
