@@ -83,18 +83,18 @@ describe("ScheduleUpload: згорнутий перелік", () => {
   it("рахує сховані файли з помилкою й з попередженнями окремо", () => {
     // Перші два видно; серед схованих: 1 FAILED і 2 із попередженнями.
     const html = render([file({ id: "1" }), file({ id: "2" }), failed("3"), warned("4"), warned("5")]);
-    expect(html).toContain("не опрацьовано — 1");
-    expect(html).toContain("з попередженнями — 2");
+    expect(html).toContain("1 прихований файл не опрацьовано.");
+    expect(html).toContain("2 приховані файли опрацьовано з попередженнями.");
   });
 
   it("не показує сповістки, коли сховані файли без помилок і попереджень", () => {
     const html = render([file({ id: "1" }), file({ id: "2" }), file({ id: "3" }), file({ id: "4" })]);
-    expect(html).not.toContain("Серед схованих файлів");
+    expect(html).not.toContain("Розгорніть список");
   });
 
   it("не згортає перелік із трьох файлів", () => {
     const html = render([file({ id: "1" }), file({ id: "2" }), failed("3")]);
     expect(html).not.toContain("Переглянути всі файли");
-    expect(html).not.toContain("Серед схованих файлів");
+    expect(html).not.toContain("Розгорніть список");
   });
 });
