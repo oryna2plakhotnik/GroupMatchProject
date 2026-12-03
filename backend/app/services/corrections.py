@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.db.models import SessionRow
-from app.domain.effective import Group
+from app.domain.effective import Group, Lesson
 from app.domain.period import effective_week_count
 from app.schemas.common import Meta, MutationDTO
 from app.schemas.corrections import GroupPatchIn, LessonPatchIn
@@ -69,6 +69,11 @@ def _group_or_404(loaded: LoadedInput, group_id: str) -> Group:
 def _manual_group(loaded: LoadedInput, group_id: str) -> ManualGroup | None:
     """Ручна група; `None` — імпортована (її правки й видалення зберігаються окремо від знімка)."""
     return next((g for g in loaded.changes.manual_groups if g.id == group_id), None)
+
+
+def _record_ids(entity: Group | Lesson) -> list[str]:
+    """Записи-джерела імпортованої сутності: після `MERGE_SAME` у групи чи заняття їх кілька (data-model.md §8)."""
+    return [s.record_id for s in entity.sources] or [entity.id]
 
 
 def _differs(field_name: str, new: Any, old: Any) -> bool:
@@ -134,7 +139,9 @@ def patch_group(
             manual.name = name
             _mark_edited(manual.edited_fields, ["name"])
         else:
-            _merge_edit(loaded.changes, "GROUP", group.id, {"name": name})
+            # Обʼєднана група: однакова назва в усіх записах, інакше обʼєднання розпалося б (data-model.md §8).
+            for record_id in _record_ids(group):
+                _merge_edit(loaded.changes, "GROUP", record_id, {"name": name})
         save_changes(loaded)
         return Mutation(value=None, changed=True, affected_ids=[group.id])
 
@@ -161,9 +168,11 @@ def delete_group(
 
         removed_lessons: list[str] = []
         kept = []
+        # Ручні заняття могли посилатися на поглинений запис обʼєднаної групи (`MERGE_SAME`).
+        member_ids = {group.id, *_record_ids(group)}
         for lesson in loaded.changes.manual_lessons:
-            if group.id in lesson.group_ids:
-                lesson.group_ids = [g for g in lesson.group_ids if g != group.id]
+            if member_ids & set(lesson.group_ids):
+                lesson.group_ids = [g for g in lesson.group_ids if g not in member_ids]
                 if lesson.type == "PRACTICE" and not lesson.group_ids:
                     removed_lessons.append(lesson.id)
                     continue
@@ -172,12 +181,14 @@ def delete_group(
         if manual is not None:
             loaded.changes.manual_groups = [g for g in loaded.changes.manual_groups if g.id != group.id]
         else:
-            _suppress(loaded.changes, "GROUP", group.id)
+            for record_id in _record_ids(group):
+                _suppress(loaded.changes, "GROUP", record_id)
             for item in loaded.effective.lessons:
                 if item.added_manually or item.type != "PRACTICE" or group.id not in item.group_ids:
                     continue
                 if all(g == group.id for g in item.group_ids):
-                    _suppress(loaded.changes, "LESSON", item.id)
+                    for record_id in _record_ids(item):
+                        _suppress(loaded.changes, "LESSON", record_id)
                     removed_lessons.append(item.id)
         unconfirm_groups(loaded, {group.id})
         save_changes(loaded)
@@ -289,7 +300,9 @@ def patch_lesson(
                 setattr(manual, field_name, new_values[field_name])
             _mark_edited(manual.edited_fields, [_PATCH_FIELDS[f] for f in changed])
         else:
-            _merge_edit(loaded.changes, "LESSON", before.id, {f: new_values[f] for f in changed})
+            # Заняття, зведене з кількох файлів, правиться в усіх записах, щоб вони лишились однаковими.
+            for record_id in _record_ids(before):
+                _merge_edit(loaded.changes, "LESSON", record_id, {f: new_values[f] for f in changed})
 
         # Зміна складу чи часу скасовує підтвердження груп до і після (спільна лекція — усіх груп старої й нової
         # дисципліни); `before.group_ids` для лекції вже містить усі групи старої дисципліни.
@@ -324,7 +337,8 @@ def delete_lesson(
         if any(x.id == before.id for x in loaded.changes.manual_lessons):
             loaded.changes.manual_lessons = [x for x in loaded.changes.manual_lessons if x.id != before.id]
         else:
-            _suppress(loaded.changes, "LESSON", before.id)
+            for record_id in _record_ids(before):
+                _suppress(loaded.changes, "LESSON", record_id)
         unconfirm_groups(loaded, set(before.group_ids))
         save_changes(loaded)
         return Mutation(value=None, changed=True, affected_ids=[before.id])

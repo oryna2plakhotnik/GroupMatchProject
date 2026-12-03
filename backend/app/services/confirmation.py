@@ -18,6 +18,7 @@ from app.schemas.workspace import DuplicateDecision
 from app.services.access import Mutation, run_mutation
 from app.services.errors import ApiError, detail, not_found, validation_failed
 from app.services.input import issue_dto, load_input, save_changes
+from app.services.manual import unconfirm_groups
 from app.services.mutations import discipline_or_404, mutation_dto
 
 _GAP_MESSAGES = {
@@ -73,11 +74,14 @@ def resolve_duplicate(
         loaded = load_input(db, row)
         effective = loaded.effective
         ids = list(dict.fromkeys(body.record_ids))
+        group_ids: set[str] = set()
         if body.record_type == "GROUP":
-            groups = [effective.group(i) for i in ids]
-            if any(g is None for g in groups):
+            # Запис — id групи або id запису, що вже обʼєднано в неї (щоб рішення можна було змінити).
+            located = [effective.group_record(i) for i in ids]
+            if any(item is None for item in located):
                 raise not_found()
-            found = [g for g in groups if g is not None]
+            found = [item for item in located if item is not None]
+            group_ids = {group.id for group, _ in found}
             if not is_duplicate_candidate_set(found):
                 raise validation_failed(
                     [
@@ -111,6 +115,9 @@ def resolve_duplicate(
             *kept,
             DuplicateDecision(record_type=body.record_type, record_ids=ids, decision=body.decision),
         ]
+        if body.record_type == "GROUP":
+            # Обʼєднання чи розʼєднання змінює склад групи: підтвердження учасників скасовується (domain-model.md §3.4).
+            unconfirm_groups(loaded, {*affected, *group_ids})
         save_changes(loaded)
         return Mutation(value=None, changed=True, affected_ids=affected)
 

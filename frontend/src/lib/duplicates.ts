@@ -1,8 +1,18 @@
-import type { GroupDTO } from "../api";
+import type { DuplicateDecisionIn, GroupDTO } from "../api";
 
 export interface DuplicateCluster {
   name: string;
   groupIds: string[];
+}
+
+/**
+ * Записи розкладу, з яких складається група. Обʼєднана за «Це та сама група» група має кілька джерел; рішення щодо
+ * дубля називає записи, а не групи, тож для неї надсилаються id усіх записів (інакше нове рішення розʼєднало б решту).
+ * Група з одного джерела (та сама назва запису) повертає власний id.
+ */
+export function recordIds(group: GroupDTO): string[] {
+  const sources = group.provenance?.sources ?? [];
+  return sources.length > 1 ? sources.map((s) => s.sourceRecordId) : [group.id];
 }
 
 /**
@@ -13,7 +23,7 @@ export function duplicateClusters(groups: GroupDTO[], duplicateGroupIds: Readonl
   const byName = new Map<string, string[]>();
   for (const g of groups) {
     if (!duplicateGroupIds.has(g.id)) continue;
-    byName.set(g.name, [...(byName.get(g.name) ?? []), g.id]);
+    byName.set(g.name, [...(byName.get(g.name) ?? []), ...recordIds(g)]);
   }
   return [...byName].filter(([, ids]) => ids.length > 1).map(([name, groupIds]) => ({ name, groupIds }));
 }
@@ -31,4 +41,18 @@ export function withClusterPeers(groups: GroupDTO[], duplicateGroupIds: Readonly
     if (flaggedNames.has(g.name) && g.provenance.sources.length > 0) result.add(g.id);
   }
   return result;
+}
+
+/** Тіло `PUT /input/duplicate-resolution`: одне рішення для всіх груп кластера (див. `withClusterPeers`). */
+export function duplicateDecisionRequest(
+  cluster: DuplicateCluster,
+  decision: DuplicateDecisionIn["decision"],
+): DuplicateDecisionIn {
+  return { recordType: "GROUP", recordIds: cluster.groupIds, decision };
+}
+
+/** Обʼєднана група (кілька джерел): її записи, щоб студент міг розʼєднати їх рішенням «Це різні групи». */
+export function mergedGroupCluster(group: GroupDTO): DuplicateCluster | null {
+  const ids = recordIds(group);
+  return ids.length > 1 ? { name: group.name, groupIds: ids } : null;
 }

@@ -45,6 +45,7 @@ import BulkConfirmButton from "./BulkConfirmButton";
 import DeleteDialog, { type DeleteTarget } from "./DeleteDialog";
 import DisciplineEditForm from "./DisciplineEditForm";
 import DuplicateResolution from "./DuplicateResolution";
+import MergedGroupNote from "./MergedGroupNote";
 import ErrorNote from "./ErrorNote";
 import GroupRenameForm from "./GroupRenameForm";
 import GuardedModal from "./GuardedModal";
@@ -370,6 +371,12 @@ export default function DisciplineDetail({
                         }}
                       />
                     )}
+                    <MergedGroupNote
+                      group={g}
+                      disciplineName={discipline.name}
+                      revision={revision}
+                      onChanged={onChanged}
+                    />
                     {incomplete > 0 && (
                       <Alert tone="warn" className="mt-2">
                         Є заняття з неповними даними: {incomplete}. Виправте їх, щоб підтвердити склад занять.

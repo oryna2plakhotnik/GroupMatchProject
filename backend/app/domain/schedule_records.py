@@ -34,6 +34,8 @@ class ImportedGroup:
     location: str
     # Імена полів, виправлених через `recordEdits` (api.md `manuallyEditedFields`); лише крок 5 ефективного набору.
     edited_fields: tuple[str, ...] = ()
+    # Записи, обʼєднані з цим за рішенням `MERGE_SAME` (`duplicate_merge.py`); джерела лишаються простежуваними.
+    also_from: tuple["ImportedGroup", ...] = ()
 
 
 @dataclass(frozen=True)
@@ -54,6 +56,8 @@ class ImportedLesson:
     location: str
     period_confirmed: bool
     edited_fields: tuple[str, ...] = ()
+    # Однакові заняття з інших файлів, зведені з цим після обʼєднання груп (`duplicate_merge.py`).
+    also_from: tuple["ImportedLesson", ...] = ()
 
 
 @dataclass(frozen=True)
@@ -76,6 +80,9 @@ class ScheduleRecords:
     period_unconfirmed_discipline_ids: set[str] = field(default_factory=set)
     # Зіставлені дисципліни, що мають записи в кожному файлі: запис без курсу може належати будь-якій із них.
     discipline_ids_by_file: dict[str, set[str]] = field(default_factory=dict)
+    # Обʼєднані групи: id поглиненого запису → id канонічної групи (`duplicate_merge.py`); посилання на нього
+    # (ручні заняття) переходять до канонічної.
+    group_merges: dict[str, str] = field(default_factory=dict)
 
 
 def confirmed_mappings(mappings: "Sequence[WorkspaceMapping]") -> dict[str, list[str]]:
@@ -178,6 +185,18 @@ def read_schedule_records(
     return result
 
 
+def is_duplicate_cluster(members: Sequence[tuple[str, str, str]]) -> bool:
+    """Єдине визначення можливого дубля групи (US-09.1; епік 4 §6.4).
+
+    `members` — записи груп як `(discipline_id, name, file_id)`. Це дубль, якщо всі записи мають ту саму дисципліну
+    й те саме позначення, а походять щонайменше з двох різних файлів. Виявлення (`duplicate_group_ids`) і перевірка
+    рішення (`effective.is_duplicate_candidate_set`) спираються на цю функцію, щоб визначення не розійшлися.
+    """
+    if len({(discipline_id, name) for discipline_id, name, _ in members}) != 1:
+        return False
+    return len({file_id for _, _, file_id in members}) > 1
+
+
 def duplicate_group_ids(groups: Sequence[ImportedGroup], decisions: Sequence[DuplicateDecision] = ()) -> set[str]:
     """Нерозв'язані можливі дублі (US-09.1): та сама дисципліна ІНП і те саме позначення групи з різних файлів.
 
@@ -188,7 +207,8 @@ def duplicate_group_ids(groups: Sequence[ImportedGroup], decisions: Sequence[Dup
     members: dict[tuple[str, str], list[ImportedGroup]] = {}
     for g in groups:
         members.setdefault((g.discipline_id, g.name), []).append(g)
-    resolved: set[str] = set()
+    # Група, обʼєднана за `MERGE_SAME` (`duplicate_merge.py`), уже вирішена: її записи не є нерозвʼязаним дублем.
+    resolved: set[str] = {g.id for g in groups if g.also_from}
     for decision in decisions:
         if decision.record_type != "GROUP":
             continue
@@ -200,7 +220,7 @@ def duplicate_group_ids(groups: Sequence[ImportedGroup], decisions: Sequence[Dup
     return {
         g.id
         for cluster in members.values()
-        if len({g.file_id for g in cluster}) > 1
+        if is_duplicate_cluster([(g.discipline_id, g.name, g.file_id) for g in cluster])
         for g in cluster
         if g.id not in resolved
     }
