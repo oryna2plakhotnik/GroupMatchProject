@@ -92,6 +92,12 @@ def test_lectures_with_unknown_day_time_or_weeks_are_never_collapsed():
     assert [x.id for x in no_weeks.lessons] == ["a", "b"]
 
 
+def test_lectures_with_different_period_confirmation_are_not_collapsed():
+    result = collapse(lecture("a", "f1"), replace(lecture("b", "f2"), period_confirmed=False))
+
+    assert [x.id for x in result.lessons] == ["a", "b"]
+
+
 def test_lectures_of_the_same_file_are_not_collapsed():
     result = collapse(lecture("a", "f1"), lecture("b", "f1"))
 

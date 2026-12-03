@@ -121,6 +121,15 @@ def test_practical_lessons_that_differ_in_any_field_are_kept():
         assert [x.id for x in result.lessons] == ["la", "lb"], change
 
 
+def test_practical_lessons_with_different_period_confirmation_are_kept():
+    records = two_files()
+    records.lessons = [lesson("la", "f1", ("a",)), replace(lesson("lb", "f2", ("b",)), period_confirmed=False)]
+
+    result = apply_duplicate_merges(records, [merge("a", "b")])
+
+    assert [x.id for x in result.lessons] == ["la", "lb"]
+
+
 def test_practical_lessons_with_different_teachers_are_kept():
     records = two_files()
     records.lessons = [

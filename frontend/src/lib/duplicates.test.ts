@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GroupDTO } from "../api";
-import { duplicateClusters, duplicateDecisionRequest, mergedGroupCluster } from "./duplicates";
+import { duplicateClusters, duplicateDecisionRequest, mergedGroupCluster, recordIds } from "./duplicates";
 
 const group = (id: string, name: string) => ({ id, name }) as unknown as GroupDTO;
 
@@ -70,5 +70,30 @@ describe("duplicateClusters з обʼєднаною групою", () => {
   it("рішення охоплює записи всіх файлів: обʼєднана група віддає id усіх своїх записів", () => {
     const groups = [group("a", ["a", "b"]), group("c", ["c"])];
     expect(duplicateClusters(groups, new Set(["a", "c"]))).toEqual([{ name: "1", groupIds: ["a", "b", "c"] }]);
+  });
+});
+
+describe("recordIds: інваріант backend про джерела групи", () => {
+  const withSources = (id: string, sourceRecordIds: string[]) =>
+    ({
+      id,
+      name: "1",
+      provenance: {
+        sources: sourceRecordIds.map((sourceRecordId) => ({
+          fileId: "f",
+          generation: 1,
+          sourceRecordId,
+          location: "",
+        })),
+      },
+    }) as unknown as GroupDTO;
+
+  it("імпортована група має одне джерело й віддає власний id, ручна не має джерел і теж віддає власний id", () => {
+    expect(recordIds(withSources("a", ["a"]))).toEqual(["a"]);
+    expect(recordIds(withSources("m", []))).toEqual(["m"]);
+  });
+
+  it("лише обʼєднана група має кілька джерел: віддає id усіх своїх записів", () => {
+    expect(recordIds(withSources("a", ["a", "b"]))).toEqual(["a", "b"]);
   });
 });
