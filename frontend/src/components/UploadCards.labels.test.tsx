@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import type { FileDTO } from "../api";
-import indexCss from "../index.css?raw";
 import InpUpload from "./InpUpload";
 import ScheduleUpload from "./ScheduleUpload";
 
@@ -123,11 +122,16 @@ describe("стабільна висота під час завантаження
     expect(html).toMatch(/<p[^>]*sr-only[^>]*>Зачекайте, поки завершиться інша дія з даними\./);
   });
 
-  it("кнопка вибору під час іншої дії виглядає неактивною, а не лише має pointer-events-none", () => {
+  it("кнопка вибору під час іншої дії виглядає неактивною (колір тексту, не opacity — заборонено дизайн-системою)", () => {
     const html = render(<ScheduleUpload files={[]} revision={1} inpReady={false} onChanged={() => {}} />, busyClient());
-    expect(html).toMatch(/<label[^>]*aria-disabled="true"[^>]*opacity-60/);
+    expect(html).toMatch(/<label[^>]*aria-disabled="true"[^>]*aria-disabled:text-muted/);
+    expect(html).not.toContain("opacity");
   });
 });
+
+const fsModule = "node:fs";
+const fs = (await import(/* @vite-ignore */ fsModule)) as { readFileSync(p: URL, enc: string): string };
+const indexCss = fs.readFileSync(new URL("../index.css", import.meta.url), "utf-8");
 
 describe("смуги прокрутки", () => {
   it("узгоджені з темною темою токенами дизайн-системи, без залежностей", () => {
