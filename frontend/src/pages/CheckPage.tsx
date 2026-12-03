@@ -6,6 +6,7 @@ import AddDisciplineModal from "../components/AddDisciplineModal";
 import { useRequestLeave } from "../components/DirtyFormsProvider";
 import ErrorNote from "../components/ErrorNote";
 import CheckBottomBar from "../components/check/CheckBottomBar";
+import CheckHeader from "../components/check/CheckHeader";
 import UnprocessedFilesDialog from "../components/check/UnprocessedFilesDialog";
 import PlanListConfirm, { PlanListConfirmButton, usePlanListConfirm } from "../components/PlanListConfirm";
 import AnalysisWaiting from "../components/result/AnalysisWaiting";
@@ -23,7 +24,7 @@ import { chooseScope } from "../lib/runAnalysis";
 import { useInput } from "../lib/useInput";
 import { useRunAnalysis } from "../lib/useRunAnalysis";
 import Alert from "../ui/Alert";
-import Button, { buttonClass } from "../ui/Button";
+import { buttonClass } from "../ui/Button";
 import Card from "../ui/Card";
 import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
@@ -110,7 +111,7 @@ export default function CheckPage() {
 
   return (
     <div className="space-y-6">
-      <Stepper current={2} />
+      <CheckHeader refreshError={view.refreshError ? input.error : undefined} onRetry={() => void refresh()} />
 
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 space-y-1.5">
@@ -121,19 +122,6 @@ export default function CheckPage() {
         </div>
         <AddDisciplineModal revision={revision} onChanged={refresh} />
       </div>
-
-      {view.refreshError && (
-        <Alert tone="warn" title="Не вдалося оновити дані">
-          <p>
-            Показано останній відомий стан. Введені вами незбережені зміни не втрачено: повторіть дію, коли з'єднання
-            відновиться.
-          </p>
-          <ErrorNote error={input.error} />
-          <Button className="mt-2" size="sm" variant="secondary" onClick={() => void refresh()}>
-            Спробувати ще раз
-          </Button>
-        </Alert>
-      )}
 
       {/* Блоків «Сесія» й «ІНП» у макеті немає: семестр і тижні — у шапці, статус файлу — на кроці 1.
           Лишаємо лише те, що застерігає: попередження опрацювання ІНП і заняття за межами навчальних тижнів. */}
