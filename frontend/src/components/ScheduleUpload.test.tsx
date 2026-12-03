@@ -33,6 +33,8 @@ const warned = (id: string): FileDTO =>
     warnings: [{ code: "MISSING_FIELD", message: "Увага.", recordIds: [], location: null }],
   });
 
+const plain = (h: string) => h.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+
 function render(files: FileDTO[], inpReady = true): string {
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
@@ -52,20 +54,20 @@ describe("ScheduleUpload: FAILED-файл", () => {
 
   it("за готового ІНП веде посилання на /check по ручне додавання груп і занять", () => {
     const html = render([failed("1")], true);
-    expect(html).toContain("додайте групи й заняття вручну");
+    expect(plain(html)).toContain("Відсутні групи й заняття можна додати вручну");
     expect(html).toContain('href="/check"');
   });
 
   it("поки ІНП не опрацьовано, пояснює те саме без посилання", () => {
     const html = render([failed("1")], false);
-    expect(html).toContain("додайте групи й заняття вручну");
+    expect(plain(html)).toContain("Відсутні групи й заняття можна додати вручну");
     expect(html).toContain("коли ІНП буде опрацьовано");
     expect(html).not.toContain('href="/check"');
   });
 
   it("посилання на ручне додавання є лише біля FAILED", () => {
     const html = render([file({ id: "1" })]);
-    expect(html).not.toContain("додайте групи й заняття вручну");
+    expect(plain(html)).not.toContain("Відсутні групи й заняття можна додати вручну");
   });
 });
 

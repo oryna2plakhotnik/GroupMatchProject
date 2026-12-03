@@ -111,7 +111,7 @@ describe("FAILED-рядок розкладу: причина, заміна й р
   it("є причина, кнопка заміни й посилання на /check", () => {
     expect(html).toContain("Семестр не збігається.");
     expect(html).toMatch(/>Замінити<input/);
-    expect(html).toContain("додайте групи й заняття вручну");
+    expect(html.replace(/<[^>]+>/g, "")).toContain("Відсутні групи й заняття можна додати вручну");
     expect(html).toContain('href="/check"');
   });
 });
