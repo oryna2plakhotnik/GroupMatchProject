@@ -45,7 +45,7 @@ describe("AddDataPage: порядок блоків", () => {
 
 describe("Stepper на інших сторінках", () => {
   it("/check (очікування аналізу): Stepper поза вузьким контейнером", () => {
-    const waiting = checkPage.slice(at(checkPage, "Виконуємо аналіз"));
+    const waiting = checkPage.slice(at(checkPage, "view.kind === \"waiting\""));
     expect(at(waiting, "<Stepper")).toBeLessThan(at(waiting, "max-w-[848px]"));
   });
 

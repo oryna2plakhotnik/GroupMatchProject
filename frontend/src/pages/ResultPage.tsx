@@ -119,11 +119,12 @@ export default function ResultPage() {
 
   return (
     <div className="mx-auto w-full space-y-6">
-      <h1 className="sr-only">Результат аналізу</h1>
+      {/* Stepper першим у контейнері: прихований заголовок перед ним додав би йому відступ space-y і зсунув би його вниз. */}
       <div className="relative">
         <Stepper current={4} />
         {shownNote && <ReportNotice note={shownNote} onDismiss={() => setReportNote(null)} />}
       </div>
+      <h1 className="sr-only">Результат аналізу</h1>
 
       {runner.busy ? (
         <div className="mx-auto w-full max-w-[576px]">

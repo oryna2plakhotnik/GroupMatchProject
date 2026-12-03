@@ -67,8 +67,9 @@ export default function CheckPage() {
   if (view.kind === "waiting") {
     return (
       <div className="space-y-6">
-        <h1 className="sr-only">Виконуємо аналіз</h1>
+        {/* Stepper першим у контейнері: прихований заголовок перед ним додав би йому відступ space-y і зсунув би його вниз. */}
         <Stepper current={3} />
+        <h1 className="sr-only">Виконуємо аналіз</h1>
         <div className="mx-auto w-full max-w-[848px]">
           <div className="mx-auto w-full max-w-[576px]">
             <AnalysisWaiting phase={runner.phase} elapsedSeconds={runner.elapsedSeconds} />
