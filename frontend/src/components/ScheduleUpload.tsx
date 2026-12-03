@@ -120,11 +120,11 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
         <label
           aria-disabled={busy || undefined}
           className={`${buttonClass({ variant: "tonal", block: true })} h-11 ${
-            busy ? "pointer-events-none" : "cursor-pointer"
+            busy ? "pointer-events-none aria-disabled:text-muted" : "cursor-pointer"
           } focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
         >
           {upload.isPending ? <Icon name="spinner" /> : <Icon name="upload" size={18} />}
-          {upload.isPending ? "Обробляємо…" : schedules.length > 0 ? "Додати ще розклад" : "Додати розклад"}
+          {upload.isPending ? "Обробляємо…" : schedules.length > 0 ? "Додати розклади" : "Завантажити розклади"}
           <input
             type="file"
             multiple
@@ -149,14 +149,16 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
           />
         </label>
       </div>
-      <div role="status" id="schedule-upload-limit" className="empty:!mt-0">
+      <div role="status" id="schedule-upload-limit" className="empty:!mt-0 has-[>.sr-only:only-child]:!mt-0">
         {limitMessage && <Alert tone="warn">{limitMessage}</Alert>}
         {ignored && busy ? (
           <p className="text-small text-muted">
             Зачекайте, поки завершиться обробка: вибрані файли не додано, виберіть їх ще раз.
           </p>
         ) : (
-          busy && <p className="text-small text-muted">Зачекайте, поки завершиться інша дія з даними.</p>
+          // Лише для допоміжних технологій: видимий рядок змінював би висоту картки (і сусідньої) на час обробки.
+          // Візуально стан видно з неактивної кнопки.
+          busy && <p className="sr-only">Зачекайте, поки завершиться інша дія з даними.</p>
         )}
       </div>
       <div role="status" className="empty:!mt-0">
@@ -262,7 +264,7 @@ function ScheduleRow({ file, name, revision, inpReady, busy, onReplaced, onChang
 
       {failed && (
         // Повідомлення й «Замінити» в одному рядку; стан очікування й помилка заміни переносяться під нього (basis-full).
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-ctl border border-err-bd bg-err-bg px-2.5 py-2 text-small text-err-fg">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-ctl border border-err-bd bg-err-bg px-2.5 py-1.5 text-xs leading-4 text-err-fg">
           <span className="flex min-w-0 flex-1 items-start gap-2">
             <Icon name="x-circle" size={16} className="mt-0.5" />
             {file.error?.message ?? "Файл не вдалося опрацювати."}
@@ -342,11 +344,11 @@ export function ReplaceButton({ file, title, revision, busy, onReplaced, onChang
           replace.isPending || busy ? "pointer-events-none" : "cursor-pointer"
         } focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
       >
-        {replace.isPending ? "Обробляємо…" : processed ? "Завантажити новий файл" : "Замінити файл"}
+        {replace.isPending ? "Обробляємо…" : "Замінити"}
         <input
           type="file"
           accept={ACCEPT}
-          aria-label={`${processed ? "Завантажити новий файл" : "Замінити файл"}: ${title}`}
+          aria-label={`Замінити файл: ${title}`}
           className="sr-only"
           aria-describedby={waiting ? waitingId : undefined}
           onChange={(e) => {

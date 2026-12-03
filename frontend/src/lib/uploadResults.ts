@@ -47,7 +47,7 @@ export function uploadResultLines(
     const title = scheduleTitle(existing.filename, names[existing.id]);
     const hint =
       existing.status === "FAILED"
-        ? ` Його не вдалося опрацювати: замініть його кнопкою «Замінити файл» у рядку «${title}» нижче.`
+        ? ` Його не вдалося опрацювати: замініть його кнопкою «Замінити» у рядку «${title}» нижче.`
         : "";
     return { key: clientFileId, text: `${label}: ${item.warning.message} Це «${title}».${hint}`, needsAttention: true };
   });

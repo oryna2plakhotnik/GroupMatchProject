@@ -7,6 +7,12 @@
   color-scheme: dark;
 }
 
+/* Смуги прокрутки в тон темній дизайн-системі: тонкі, бігунок — токен `line-strong` (≥3:1), доріжка прозора. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: theme("colors.line-strong") transparent;
+}
+
 /* Радіокнопки й чекбокси форм: власний плоский вигляд замість «рідного» глянцевого (він не пасує до темної теми). */
 @layer components {
   .gm-choice {

@@ -46,7 +46,7 @@ export default function AddDataPage() {
     <div className="flex w-full flex-1 flex-col space-y-6">
       <Stepper current={1} />
 
-      <div className="mx-auto w-full max-w-[848px] space-y-6">
+      <div className="mx-auto w-full max-w-[848px] space-y-4">
         <div className="space-y-1.5">
           <h1 className="text-h1">Додайте ІНП та файли розкладів</h1>
           <p className="text-body text-muted">
@@ -61,13 +61,13 @@ export default function AddDataPage() {
           </Alert>
         )}
 
-        <div className={`grid gap-5 md:grid-cols-2 ${initial ? "items-stretch" : "items-start"}`}>
+        <div className={`grid gap-4 md:grid-cols-2 ${initial ? "items-stretch" : "items-start"}`}>
           <InpUpload file={inpFile} revision={meta.inputRevision} onChanged={refresh} />
           <ScheduleUpload files={data.files} revision={meta.inputRevision} inpReady={ready} onChanged={refresh} />
         </div>
 
         {/* Закріплена внизу вікна: кнопка переходу під рукою, навіть коли список файлів довгий. */}
-        <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-end bg-page px-4 py-3 md:-mx-6 md:px-6">
+        <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-end bg-page px-4 py-2 md:-mx-6 md:px-6">
           {ready ? (
             <Link to="/check" className={buttonClass({ variant: "primary" })}>
               Перейти до перевірки
@@ -87,7 +87,7 @@ export default function AddDataPage() {
         </div>
 
         {/* Довідка під основною дією: згорнута за замовчуванням, гарантії конфіденційності видно завжди (US-02). */}
-        <div className="space-y-3">
+        <div className="space-y-2">
           <PrivacyNote />
           <DataPrepGuide collapsible />
         </div>

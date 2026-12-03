@@ -86,10 +86,10 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
     <Card className="flex flex-col space-y-4">
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-h3">1. Ваш ІНП (PDF)</h2>
+          <h2 className="text-h3">1. Ваш ІНП</h2>
           {file && <StatusChip view={fileStatusView(file.status)} />}
         </div>
-        <p className="text-small text-muted">Файл індивідуального навчального плану із САЗ.</p>
+        <p className="text-small text-muted">PDF з експорту САЗ</p>
       </div>
 
       {file && (
@@ -100,22 +100,18 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
           </span>
           {canReplace(file) && picker(
             "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded text-xs font-semibold text-accent hover:underline",
-            // FAILED — виправлення ("Замінити"); опрацьований ІНП можна замінити новим (з підтвердженням втрати правок).
-            failed ? (
-              <>
-                Замінити<span className="sr-only"> файл ІНП</span>
-              </>
-            ) : (
-              "Завантажити новий ІНП"
-            ),
+            // Видима дія одна — «Замінити» (і для FAILED, і для опрацьованого; опрацьований — з підтвердженням
+            // втрати правок). Доступна назва уточнює, який файл.
+            <>
+              Замінити<span className="sr-only"> файл ІНП</span>
+            </>,
           )}
         </div>
       )}
 
       {file && !failed && canReplace(file) && (
         <p className="text-small text-muted">
-          Заміна ІНП скине підтвердження переліку дисциплін і груп зачеплених дисциплін, а поточний результат аналізу
-          очиститься. Якщо від цього файлу залежать ваші правки, перед заміною буде попередження.
+          Заміна ІНП може скинути підтвердження та результати аналізу.
         </p>
       )}
 
