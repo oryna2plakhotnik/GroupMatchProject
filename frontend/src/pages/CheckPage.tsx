@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { api } from "../api";
+import { BottomBarPortal } from "../components/BottomBarSlot";
 import AddDisciplineModal from "../components/AddDisciplineModal";
 import { useRequestLeave } from "../components/DirtyFormsProvider";
 import ErrorNote from "../components/ErrorNote";
@@ -183,44 +184,46 @@ export default function CheckPage() {
         <ErrorNote error={checkError} />
       </Card>
 
-      <CheckBottomBar
-        view={barView}
-        onOpenFiles={() => setFilesOpen(true)}
-        leading={
-          <Link
-            to="/add"
-            onClick={(event) => {
-              // Звичайний клік іде через захист незбережених змін; клік зі службовою клавішею відкриває нову вкладку.
-              if (!shouldIntercept(event)) return;
-              event.preventDefault();
-              requestLeave(() => navigate("/add"));
-            }}
-            className={buttonClass({ variant: "secondary" })}
-          >
-            <Icon name="arrow-left" />
-            Додати дані
-          </Link>
-        }
-        actions={
-          <>
-            <PlanListConfirmButton
-              controller={confirmController}
-              planListConfirmed={data.planListConfirmed}
-              periodUnconfirmed={groupIssues(data.issues).periodUnconfirmed.length > 0}
-            />
-            <RunAnalysisPanel
-              variant="bar"
-              label={barView.runLabel}
-              planListConfirmed={data.planListConfirmed}
-              scope={chooseScope(data.readiness)}
-              busy={runner.busy || checking}
-              error={runner.error}
-              onRun={(scope) => requestLeave(() => runner.run(scope ?? chooseScope(data.readiness), revision))}
-              onCheckState={() => requestLeave(() => void checkState())}
-            />
-          </>
-        }
-      />
+      <BottomBarPortal>
+        <CheckBottomBar
+          view={barView}
+          onOpenFiles={() => setFilesOpen(true)}
+          leading={
+            <Link
+              to="/add"
+              onClick={(event) => {
+                // Звичайний клік іде через захист незбережених змін; клік зі службовою клавішею відкриває нову вкладку.
+                if (!shouldIntercept(event)) return;
+                event.preventDefault();
+                requestLeave(() => navigate("/add"));
+              }}
+              className={buttonClass({ variant: "secondary" })}
+            >
+              <Icon name="arrow-left" />
+              Додати дані
+            </Link>
+          }
+          actions={
+            <>
+              <PlanListConfirmButton
+                controller={confirmController}
+                planListConfirmed={data.planListConfirmed}
+                periodUnconfirmed={groupIssues(data.issues).periodUnconfirmed.length > 0}
+              />
+              <RunAnalysisPanel
+                variant="bar"
+                label={barView.runLabel}
+                planListConfirmed={data.planListConfirmed}
+                scope={chooseScope(data.readiness)}
+                busy={runner.busy || checking}
+                error={runner.error}
+                onRun={(scope) => requestLeave(() => runner.run(scope ?? chooseScope(data.readiness), revision))}
+                onCheckState={() => requestLeave(() => void checkState())}
+              />
+            </>
+          }
+        />
+      </BottomBarPortal>
       <UnprocessedFilesDialog
         open={filesOpen && failedSchedules.length > 0}
         files={failedSchedules}

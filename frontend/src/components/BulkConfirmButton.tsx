@@ -41,9 +41,12 @@ export default function BulkConfirmButton({ disciplineName, groups, revision, on
   return (
     <div className="space-y-2">
       {hasCandidates && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        // Пояснення зліва, кнопка праворуч — як «Підтвердити відповідник» у блоці зіставлення.
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+          <p className="min-w-0 text-small text-muted">{CONFIRM_LABELS.bulkHint}</p>
           <Button
             variant="tonal"
+            size="sm"
             icon="check-circle"
             loading={mutation.isPending}
             busy={busy}
@@ -52,7 +55,6 @@ export default function BulkConfirmButton({ disciplineName, groups, revision, on
           >
             {CONFIRM_LABELS.bulkConfirm}
           </Button>
-          <p className="text-small text-muted">{CONFIRM_LABELS.bulkHint}</p>
         </div>
       )}
       {result && !mutation.isPending && (

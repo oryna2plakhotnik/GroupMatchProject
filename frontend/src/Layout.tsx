@@ -3,13 +3,13 @@ import { useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api, sessionStore } from "./api";
 import { DirtyFormsProvider, useRequestLeave } from "./components/DirtyFormsProvider";
+import { BottomBarSlotContext } from "./components/BottomBarSlot";
 import { HeaderSlotContext } from "./components/HeaderSlot";
 import { SEMESTER_SHORT_LABELS } from "./lib/labels";
 import Button from "./ui/Button";
 import ConfirmDialog from "./ui/ConfirmDialog";
 import Icon from "./ui/Icon";
-
-const CONTAINER = "mx-auto w-full max-w-[1152px] px-4 md:px-6";
+import { CONTAINER } from "./ui/container";
 
 /** Спільний каркас: шапка, контент, підвал. «Нова сесія» доступна на всіх сторінках, крім старту. */
 function LayoutShell() {
@@ -19,6 +19,7 @@ function LayoutShell() {
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
   const storedId = sessionStore.get();
   const onStart = location.pathname === "/";
   const showNewSession = !onStart && Boolean(storedId);
@@ -87,11 +88,17 @@ function LayoutShell() {
 
       <main className={`${CONTAINER} flex flex-1 flex-col py-6 md:py-8`}>
         <HeaderSlotContext.Provider value={slot}>
-          <Outlet />
+          <BottomBarSlotContext.Provider value={barSlot}>
+            <Outlet />
+          </BottomBarSlotContext.Provider>
         </HeaderSlotContext.Provider>
       </main>
 
-      <footer className="border-t border-line bg-footer py-5 text-small text-footer-fg">
+      {/* Закріплена панель дій сторінки (зараз /check) на всю ширину. Унизу сторінки прилягає до підвалу: коли вона
+          є, верхню лінію підвалу прибрано, тож панель і підвал виглядають одним блоком. */}
+      <div ref={setBarSlot} className="peer sticky bottom-0 z-10 empty:hidden" />
+
+      <footer className="border-t border-line bg-footer peer-[:not(:empty)]:border-t-0 py-5 text-small text-footer-fg">
         <div className={`${CONTAINER} flex flex-col gap-1 md:flex-row md:items-center md:justify-between`}>
           <span>GroupMatch · Незалежний інструмент для студентів НаУКМА</span>
           <span>Не пов’язаний із системою САЗ</span>

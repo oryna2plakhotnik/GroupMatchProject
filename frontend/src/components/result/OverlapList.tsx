@@ -16,8 +16,8 @@ interface Props {
   groups: GroupAnalysis[];
   overviewComplete: boolean;
   /**
-   * Режим категоризації результату (`resultClassificationMode`). За локального П-1 підказка «оберіть …» доведена лише
-   * відносно опорного контексту, тому має застереження (умова Т2, рев'ю PR #201); за `GLOBAL` — без нього.
+   * Режим категоризації результату (`resultClassificationMode`). Зараз не впливає на подання: застереження
+   * «за певних умов щодо інших груп, див. звіт» після підказки «оберіть …» прибрано за рішенням Т1 від 03.12.
    */
   classificationMode: "GLOBAL" | "LOCAL" | "NONE";
   /**
@@ -57,7 +57,7 @@ function rank(o: CalendarOverlapDTO, forced: boolean): number {
 }
 
 /** Перелік перетинів (§6.7) у скороченому вигляді: два заняття, час і мітка «неминучий» / «можна уникнути» / «не встановлено». */
-export default function OverlapList({ overlaps, catalog, groups, overviewComplete, classificationMode, forcedPairs }: Props) {
+export default function OverlapList({ overlaps, catalog, groups, overviewComplete, forcedPairs }: Props) {
   const forced = (o: CalendarOverlapDTO) => forcedPairs !== undefined && isForcedPair(forcedPairs, o.lessonIds);
   const label = (lessonId: string) => {
     const lesson = catalog.lessons.find((l) => l.id === lessonId);
@@ -99,7 +99,6 @@ export default function OverlapList({ overlaps, catalog, groups, overviewComplet
                       <span aria-hidden="true">{i === 0 ? "→" : "або"}</span>
                       <span className="min-w-0">
                         оберіть {h.disciplineName}: {h.groupNames.join(", ")}
-                        {classificationMode !== "GLOBAL" && <span className="text-muted"> · за певних умов щодо інших груп, див. звіт</span>}
                       </span>
                     </p>
                   ))}

@@ -127,6 +127,8 @@ export default function CheckWorkspace({ data, revision, attentionIds, onChanged
       detail={
         selected ? (
           <>
+            {/* Навігація між дисциплінами над карткою: перехід доступний без прокрутки до кінця довгої картки. */}
+            <DisciplineNav nav={nav} onSelect={select} />
             <DirtyScopeContext.Provider value="detail">
               <DisciplineDetail
                 key={selected.id}
@@ -147,7 +149,6 @@ export default function CheckWorkspace({ data, revision, attentionIds, onChanged
                 onChanged={onChanged}
               />
             </DirtyScopeContext.Provider>
-            <DisciplineNav nav={nav} onSelect={select} />
           </>
         ) : (
           <Card className="text-small text-muted">
