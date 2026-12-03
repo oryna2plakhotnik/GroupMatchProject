@@ -139,7 +139,8 @@ describe("типографіка й радіуси", () => {
   it("Inter — основний шрифт, JetBrains Mono — моноширинний", () => {
     const ff = config.theme.extend.fontFamily;
     expect(ff.sans[0]).toBe("Inter");
-    expect(ff.mono[0]).toBe("JetBrains Mono");
+    // Tailwind вимагає лапок навколо назв із пробілом.
+    expect(ff.mono[0].replace(/"/g, "")).toBe("JetBrains Mono");
   });
 
   it("шкала розмірів за handoff", () => {
@@ -191,10 +192,23 @@ describe("заборонені прийоми", () => {
     expect(scan(/backdrop-blur|shadow-(sm|md|lg|xl|2xl)|\bshadow\b|bg-gradient|linear-gradient/)).toEqual([]);
   });
 
-  it("data-URI галочки чекбокса використовує on-primary #FFFFFF", () => {
-    const css = src("/index.css");
+  it("data-URI галочки чекбокса використовує on-primary #FFFFFF", async () => {
+    // Vitest віддає порожній рядок для `.css`, навіть із `?raw`, тож читаємо файл напряму.
+    const fsModule = "node:fs";
+    const fs = (await import(/* @vite-ignore */ fsModule)) as { readFileSync(p: URL, enc: string): string };
+    const css = fs.readFileSync(new URL("../index.css", import.meta.url), "utf-8");
     expect(css).not.toContain("%23F2F4FF");
     expect(css).toContain("%23FFFFFF");
+  });
+
+  it("index.css: disabled-стани без opacity", async () => {
+    const fsModule = "node:fs";
+    const fs = (await import(/* @vite-ignore */ fsModule)) as { readFileSync(p: URL, enc: string): string };
+    const css = fs.readFileSync(new URL("../index.css", import.meta.url), "utf-8");
+    // Без коментарів; скидання `opacity: 1` у блоці forced-colors дозволене.
+    const code = css.split("/*").map((part, n) => (n === 0 ? part : part.slice(part.indexOf("*/") + 2))).join("");
+    expect(code.includes("opacity-")).toBe(false);
+    expect(code.includes("opacity: 0") || code.includes("opacity: .")).toBe(false);
   });
 
   it("підкладка діалогу — суцільний токен surface/80 без blur", () => {
