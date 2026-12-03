@@ -10,7 +10,7 @@ interface Props {
   /** Причина недоступності експорту; `null`, коли експорт доступний. */
   blockedMessage: string | null;
   /** Повідомлення про результат завантаження. */
-  note: SaveNote | null;
+  note?: SaveNote | null;
   onDownload: () => void;
 }
 

@@ -39,6 +39,8 @@ export function downloadHtml(html: string, fileName: string): void {
 
 export interface SaveNote {
   tone: "warn" | "err" | "ok";
+  /** Короткий заголовок (для успіху); решта повідомлень — лише `text`. */
+  title?: string;
   text: string;
 }
 
