@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import ErrorNote from "../components/ErrorNote";
 import ReportAction from "../components/result/ReportAction";
+import ReportNotice from "../components/result/ReportNotice";
 import ResultCalendar from "../components/result/ResultCalendar";
 import ResultUnplaced from "../components/result/ResultUnplaced";
 import ResultView from "../components/result/ResultView";
@@ -90,7 +91,6 @@ export default function ResultPage() {
       disabled={!exportState.available}
       saving={saving}
       blockedMessage={exportState.available ? null : exportBlockedMessage(exportState.reason)}
-      note={shownNote}
       onDownload={() => void downloadReport()}
     />
   );
@@ -98,6 +98,7 @@ export default function ResultPage() {
   return (
     <div className="mx-auto w-full space-y-6">
       <h1 className="sr-only">Результат аналізу</h1>
+      {shownNote && <ReportNotice note={shownNote} onDismiss={() => setReportNote(null)} />}
       <Stepper current={4} />
 
       {runner.busy ? (

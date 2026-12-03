@@ -1,5 +1,3 @@
-import type { SaveNote } from "../../report/reportFlow";
-import Alert from "../../ui/Alert";
 import Button from "../../ui/Button";
 
 interface Props {
@@ -9,23 +7,20 @@ interface Props {
   saving: boolean;
   /** Причина недоступності експорту; `null`, коли експорт доступний. */
   blockedMessage: string | null;
-  /** Повідомлення про результат завантаження. */
-  note?: SaveNote | null;
   onDownload: () => void;
 }
 
 /**
- * Кнопка «Завантажити HTML-звіт» у шапці результату з повідомленнями, вирівняна по правому краю. Блок має сталу ширину на `sm+`: без неї довге
- * повідомлення розширювало б блок, він переносився б під чипи, і кнопка «стрибала» б ліворуч.
+ * Кнопка «Завантажити HTML-звіт» у шапці результату, вирівняна по правому краю. Блок статичний: повідомлення про
+ * результат показує `ReportNotice` окремо, тож після завантаження кнопка не міняє вигляду й не рухається.
  */
-export default function ReportAction({ disabled, saving, blockedMessage, note, onDownload }: Props) {
+export default function ReportAction({ disabled, saving, blockedMessage, onDownload }: Props) {
   return (
     <div className="flex flex-col items-end gap-2 sm:w-72">
-      <Button disabled={disabled || saving} onClick={onDownload}>
+      <Button icon="download" disabled={disabled || saving} onClick={onDownload}>
         {saving ? "Формуємо звіт…" : "Завантажити HTML-звіт"}
       </Button>
       {blockedMessage && <p className="text-right text-small text-muted">{blockedMessage}</p>}
-      {note && <Alert tone={note.tone}>{note.text}</Alert>}
     </div>
   );
 }
