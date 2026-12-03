@@ -102,7 +102,8 @@ def _collapse_identical(lessons: list[ImportedLesson], lesson_type: str = "PRACT
 
 def _identity(lesson: ImportedLesson, lesson_type: str) -> tuple[object, ...] | None:
     """Ключ «абсолютно однакового» заняття: дисципліна, групи (для практичних), день, початок, кінець, тижні,
-    аудиторія й викладач; `None`, якщо заняття не зводиться (інший тип, невідомі день, час чи тижні)."""
+    аудиторія, викладач і стан підтвердження періоду; `None`, якщо заняття не зводиться (інший тип, невідомі день,
+    час чи тижні)."""
     if lesson.type != lesson_type:
         return None
     if lesson_type == "PRACTICE" and not lesson.group_record_ids:
@@ -118,4 +119,5 @@ def _identity(lesson: ImportedLesson, lesson_type: str) -> tuple[object, ...] | 
         tuple(sorted(lesson.weeks)),
         lesson.room,
         lesson.teacher,
+        lesson.period_confirmed,
     )

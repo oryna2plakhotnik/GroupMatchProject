@@ -102,6 +102,31 @@ def _source_label(group: Group, file_slots: Mapping[str, int | None]) -> str:
     return f"Розклад {', '.join(str(n) for n in slots)}" if slots else "імпортована"
 
 
+def groups_with_changed_composition(before: "EffectiveInput", after: "EffectiveInput") -> set[str]:
+    """Групи, що є в обох входах і мають інший склад (domain-model.md §3.4): інші записи-джерела групи, інші заняття
+    чи інші записи-джерела заняття. Нові, зниклі й незмінені групи не рахуються. Використовується, щоб скасувати
+    підтвердження груп, склад яких змінила зміна зіставлення (додано чи прибрано файл, зокрема обʼєднаної групи)."""
+
+    def signature(effective: "EffectiveInput") -> dict[str, tuple[object, ...]]:
+        lessons = {x.id: x for x in effective.lessons}
+        return {
+            g.id: (
+                tuple(sorted(s.record_id for s in g.sources)),
+                tuple(
+                    sorted(
+                        (lesson_id, tuple(sorted(s.record_id for s in lessons[lesson_id].sources)))
+                        for lesson_id in g.lesson_ids
+                        if lesson_id in lessons
+                    )
+                ),
+            )
+            for g in effective.groups
+        }
+
+    old, new = signature(before), signature(after)
+    return {group_id for group_id, value in old.items() if group_id in new and new[group_id] != value}
+
+
 def is_duplicate_candidate_set(records: Sequence[tuple[Group, SourceRef | None]]) -> bool:
     """Чи можуть записи груп бути записами одного дубля (US-09.1) для рішення `duplicate-resolution`.
 
