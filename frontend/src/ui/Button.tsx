@@ -16,7 +16,7 @@ const BASE =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed aria-disabled:cursor-not-allowed";
 
 const DISABLED =
-  "disabled:border-line disabled:bg-soft disabled:text-[#6F7389] aria-disabled:border-line aria-disabled:bg-soft aria-disabled:text-[#6F7389]";
+  "disabled:border-line disabled:bg-soft disabled:text-muted aria-disabled:border-line aria-disabled:bg-soft aria-disabled:text-muted";
 
 const VARIANTS: Record<ButtonVariant, string> = {
   // Колір межі задає сам варіант (border-transparent у спільній базі перебивав би border-line-strong тощо).
@@ -24,7 +24,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   secondary: `border-line-strong bg-transparent text-ink enabled:hover:border-accent enabled:hover:bg-soft ${DISABLED}`,
   // Залита тональна кнопка: головна дія другого плану (наприклад, «Додати ще розклад», підтвердження точного збігу).
   tonal: `border-transparent bg-sel text-ink enabled:hover:bg-sel-hover ${DISABLED}`,
-  link: "rounded border-transparent p-0 text-[13px] leading-5 text-accent hover:underline",
+  link: "rounded-sm border-transparent p-0 text-[13px] leading-5 text-accent hover:underline",
   onNavy: "h-9 border-line-strong px-[18px] text-[13px] leading-5 text-ink hover:bg-soft",
 };
 

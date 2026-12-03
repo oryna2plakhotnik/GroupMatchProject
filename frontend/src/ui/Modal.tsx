@@ -59,7 +59,7 @@ export default function Modal({ open, title, subtitle, onRequestClose, closeBusy
         if (e.target === ref.current) onRequestClose();
       }}
       // Відступи — на внутрішніх блоках: клік у padding самого <dialog> інакше вважався б кліком по фону.
-      className="m-auto w-[640px] max-w-[calc(100%-32px)] rounded-card border border-line-strong bg-card p-0 text-ink backdrop:bg-black/60"
+      className="m-auto w-[640px] max-w-[calc(100%-32px)] rounded-card border border-line-strong bg-card p-0 text-ink backdrop:bg-page/80"
     >
       <div className="flex max-h-[calc(100vh-32px)] flex-col">
         <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">

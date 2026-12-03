@@ -129,7 +129,7 @@ export default function Menu({ id, label, items, busy = false, defaultOpen = fal
                   aria-describedby={item.disabledReason ? reasonId : undefined}
                   onClick={() => select(item, disabled)}
                   className={`flex w-full flex-col items-start rounded px-3 py-2 text-left text-[14px] leading-5 focus-visible:bg-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent aria-disabled:cursor-not-allowed ${
-                    disabled ? "text-[#8A90A8]" : item.destructive ? "text-err-fg hover:bg-soft" : "text-ink hover:bg-soft"
+                    disabled ? "text-muted" : item.destructive ? "text-err-fg hover:bg-soft" : "text-ink hover:bg-soft"
                   }`}
                 >
                   {item.label}

@@ -59,7 +59,7 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
   const picker = (className: string, label: ReactNode) => (
     <label
       aria-disabled={busy || undefined}
-      className={`${className} ${PICKER_FOCUS} ${busy ? "pointer-events-none opacity-60" : "cursor-pointer"}`}
+      className={`${className} ${PICKER_FOCUS} ${busy ? "pointer-events-none aria-disabled:text-muted" : "cursor-pointer"}`}
     >
       {processing && <Icon name="spinner" />}
       {processing ? "Обробляємо…" : label}
