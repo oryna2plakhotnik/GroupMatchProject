@@ -2,22 +2,26 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import ReportAction from "./ReportAction";
 
-// Рев'ю #208 (ручна перевірка): після завантаження повідомлення розширювало блок дій, він переносився під чипи й кнопка
-// «стрибала» ліворуч. Блок має сталу ширину на sm+, тож повідомлення переноситься всередині, а кнопка не рухається.
+// Кнопка звіту статична: повідомлення про завантаження винесено окремо (ReportNotice), тож після завантаження
+// блок не змінюється й кнопка не стрибає. Кнопка кольорова (primary), з іконкою завантаження, по правому краю.
 
-const base = { disabled: false, saving: false, blockedMessage: null, note: null, onDownload: () => {} };
+const base = { disabled: false, saving: false, blockedMessage: null, onDownload: () => {} };
 const render = (over: Partial<Parameters<typeof ReportAction>[0]> = {}) =>
   renderToStaticMarkup(<ReportAction {...base} {...over} />);
 // Атрибут кнопки, а не слово в класах (`disabled:cursor-not-allowed`).
 const isDisabled = (html: string) => /<button[^>]*\sdisabled(=""|\s|>)/.test(html);
-const note = { tone: "ok" as const, text: "Звіт завантажено" };
+const wrapperClass = (html: string) => html.match(/^<div class="([^"]*)"/)?.[1] ?? "";
 
 describe("ReportAction", () => {
-  it("кнопка «Завантажити HTML-звіт» без повідомлень", () => {
+  it("кнопка «Завантажити HTML-звіт» з іконкою завантаження, доступна", () => {
     const html = render();
     expect(html).toContain("Завантажити HTML-звіт");
-    expect(html).not.toContain("Звіт завантажено");
+    expect(html).toMatch(/<button[^>]*>\s*<svg/);
     expect(isDisabled(html)).toBe(false);
+  });
+
+  it("кнопка кольорова (primary)", () => {
+    expect(render()).toContain("bg-primary");
   });
 
   it("під час формування — «Формуємо звіт…» і неактивна кнопка", () => {
@@ -32,21 +36,19 @@ describe("ReportAction", () => {
     expect(html).toContain("Дані змінено — запустіть аналіз ще раз");
   });
 
-  it("показує повідомлення про результат", () => {
-    expect(render({ note })).toContain("Звіт завантажено");
+  it("не показує повідомлень про результат (вони винесені в ReportNotice)", () => {
+    expect(render()).not.toContain("Звіт завантажено");
   });
 
-  it("кнопка й повідомлення вирівняні по правому краю блоку", () => {
-    const wrapper = (html: string) => html.match(/^<div class="([^"]*)"/)?.[1] ?? "";
-    expect(wrapper(render())).toMatch(/\bflex\b/);
-    expect(wrapper(render())).toContain("flex-col");
-    expect(wrapper(render())).toContain("items-end");
+  it("кнопка вирівняна по правому краю блоку сталої ширини", () => {
+    const cls = wrapperClass(render());
+    expect(cls).toContain("flex-col");
+    expect(cls).toContain("items-end");
+    expect(cls).toContain("sm:w-72");
   });
 
-  it("блок має однакову сталу ширину з повідомленням і без нього (кнопка не стрибає)", () => {
-    const width = (html: string) => html.match(/^<div class="([^"]*)"/)?.[1] ?? "";
-    expect(width(render())).toContain("sm:w-72");
-    expect(width(render({ note }))).toBe(width(render()));
-    expect(width(render({ disabled: true, blockedMessage: "причина" }))).toBe(width(render()));
+  it("блок однаковий у всіх станах (кнопка не стрибає)", () => {
+    expect(wrapperClass(render({ saving: true }))).toBe(wrapperClass(render()));
+    expect(wrapperClass(render({ disabled: true, blockedMessage: "причина" }))).toBe(wrapperClass(render()));
   });
 });

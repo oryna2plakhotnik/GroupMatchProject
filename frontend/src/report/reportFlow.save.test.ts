@@ -34,7 +34,7 @@ describe("saveReport: успіх", () => {
     expect(buildHtml).toHaveBeenCalledWith(expect.objectContaining({ id: compatible.id }), { week: 3, generatedAt: NOW });
     expect(download).toHaveBeenCalledTimes(1);
     expect(download).toHaveBeenCalledWith("<html>звіт</html>", "groupmatch-zvit-autumn-2026-11-30.html");
-    expect(note).toEqual({ tone: "ok", text: "Звіт завантажено" });
+    expect(note).toEqual({ tone: "ok", title: "Звіт завантажено", text: "HTML-файл збережено на ваш пристрій." });
   });
 
   it("звіт будується з отриманого свіжого DTO, а не з показаного", async () => {
