@@ -15,8 +15,21 @@ describe("RefreshErrorBanner", () => {
     expect(html).toContain("Показано останній відомий стан");
   });
 
-  it("не вкладає червоне повідомлення в жовте (немає role=alert)", () => {
-    expect(render(new ApiError("Збій", 500))).not.toContain('role="alert"');
+  it("анонсується екранним зчитувачем один раз: одна роль alert, без вкладеного", () => {
+    const html = render(new ApiError("Збій", 500));
+    expect(html.match(/role="alert"/g)).toHaveLength(1);
+  });
+
+  it("показує деталі помилки без повторів і підказку про оновлені дані", () => {
+    const error = new ApiError("Не вдалося", 412, "INPUT_REVISION_MISMATCH", [
+      { message: "Перша деталь" },
+      { message: "Перша деталь" },
+      { message: "Друга деталь" },
+    ] as never);
+    const html = render(error);
+    expect(html.match(/Перша деталь/g)).toHaveLength(1);
+    expect(html).toContain("Друга деталь");
+    expect(html).toContain("Дані оновлено — перевірте їх і повторіть дію");
   });
 
   it("для помилки без тексту з сервера дає загальну причину", () => {
