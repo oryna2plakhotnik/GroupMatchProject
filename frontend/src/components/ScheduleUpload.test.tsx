@@ -44,9 +44,10 @@ function render(files: FileDTO[], inpReady = true): string {
 }
 
 describe("ScheduleUpload: FAILED-файл", () => {
-  it("має видиму кнопку «Замінити файл», а не лише «Замінити»", () => {
+  it("має видиму кнопку «Замінити» з доступною назвою «Замінити файл: …» (WCAG 2.5.3: назва містить видимий текст)", () => {
     const html = render([failed("1")]);
-    expect(html).toMatch(/>Замінити файл<input/);
+    expect(html).toMatch(/>Замінити<input/);
+    expect(html).toContain('aria-label="Замінити файл: Розклад 1.xlsx"');
   });
 
   it("за готового ІНП веде посилання на /check по ручне додавання груп і занять", () => {
@@ -65,7 +66,6 @@ describe("ScheduleUpload: FAILED-файл", () => {
   it("посилання на ручне додавання є лише біля FAILED", () => {
     const html = render([file({ id: "1" })]);
     expect(html).not.toContain("додайте групи й заняття вручну");
-    expect(html).not.toMatch(/>Замінити файл<input/);
   });
 });
 

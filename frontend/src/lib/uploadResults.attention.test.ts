@@ -42,7 +42,7 @@ describe("uploadResultLines: needsAttention", () => {
     const f3 = file("f3", "Розклад 3.xlsx", "FAILED");
     const lines = uploadResultLines(["c1"], ["a.xlsx"], [present("c1", "f3")], [f3], {});
     expect(lines[0]?.needsAttention).toBe(true);
-    expect(lines[0]?.text).toContain("Замінити файл");
+    expect(lines[0]?.text).toContain("кнопкою «Замінити»");
   });
 
   it("файл без результату від сервера потребує уваги", () => {
