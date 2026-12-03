@@ -48,3 +48,11 @@ export async function bulkConfirm(options: {
   }
   return result;
 }
+
+/**
+ * Підсумок показуємо, лише поки дані не змінились інакше, ніж цим запуском: після нього ревізія дорівнює `result.revision`.
+ * Інша зміна (наприклад, підтвердження групи з меню) піднімає ревізію, і підсумок уже не відповідає даним.
+ */
+export function isBulkResultCurrent(result: BulkConfirmResult | undefined, revision: number): boolean {
+  return result !== undefined && result.revision === revision;
+}

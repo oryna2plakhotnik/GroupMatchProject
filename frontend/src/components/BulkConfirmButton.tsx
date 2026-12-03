@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { api, type GroupDTO } from "../api";
-import { bulkConfirm } from "../lib/bulkConfirm";
+import { bulkConfirm, isBulkResultCurrent } from "../lib/bulkConfirm";
 import { CONFIRM_LABELS } from "../lib/labels";
 import { useBusy } from "../lib/useBusy";
 import Alert from "../ui/Alert";
@@ -34,7 +34,7 @@ export default function BulkConfirmButton({ disciplineName, groups, revision, on
     },
   });
   const hasCandidates = groups.some((g) => g.status === "UNCHECKED_MISSING_DATA");
-  const result = mutation.data;
+  const result = isBulkResultCurrent(mutation.data, revision) ? mutation.data : undefined;
   if (!hasCandidates && !result) return null;
   const notConfirmed = result ? result.skipped.length + result.remaining.length : 0;
 
@@ -61,7 +61,8 @@ export default function BulkConfirmButton({ disciplineName, groups, revision, on
           {notConfirmed > 0 && ` Не підтверджено: ${notConfirmed} (неповні дані або помилка).`}
         </Alert>
       )}
-      {result?.stoppedBy !== undefined && <ErrorNote error={result.stoppedBy} />}
+      {/* Помилку зупинки (напр. 412) лишаємо видимою й після оновлення ревізії: до наступного запуску. */}
+      {mutation.data?.stoppedBy !== undefined && <ErrorNote error={mutation.data.stoppedBy} />}
     </div>
   );
 }
