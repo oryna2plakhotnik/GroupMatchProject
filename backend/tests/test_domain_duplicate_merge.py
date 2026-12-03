@@ -8,7 +8,6 @@
 from dataclasses import replace
 
 from app.domain.duplicate_merge import apply_duplicate_merges
-
 from app.domain.schedule_records import ImportedGroup, ImportedLesson, ScheduleRecords, UnresolvedRecord
 from app.schemas.workspace import DuplicateDecision
 
@@ -120,6 +119,18 @@ def test_practical_lessons_that_differ_in_any_field_are_kept():
         result = apply_duplicate_merges(records, [merge("a", "b")])
 
         assert [x.id for x in result.lessons] == ["la", "lb"], change
+
+
+def test_practical_lessons_with_different_teachers_are_kept():
+    records = two_files()
+    records.lessons = [
+        replace(lesson("la", "f1", ("a",)), teacher="Тестенко А.Б."),
+        replace(lesson("lb", "f2", ("b",)), teacher="Іваненко П.Р."),
+    ]
+
+    result = apply_duplicate_merges(records, [merge("a", "b")])
+
+    assert [x.id for x in result.lessons] == ["la", "lb"]
 
 
 def test_lessons_with_unknown_slot_are_never_collapsed():
