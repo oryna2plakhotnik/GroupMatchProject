@@ -43,7 +43,13 @@ def set_group_confirmation(
             gaps = loaded.effective.group_gaps.get(group.id, [])
             if gaps:
                 reasons = "; ".join(_GAP_MESSAGES[reason] for reason in gaps)
-                raise ApiError(409, "GROUP_INCOMPLETE", f"Групу не можна підтвердити: {reasons}.")
+                # Кожна прогалина — окремий елемент details[]: клієнт показує причини, а не виводить їх сам.
+                raise ApiError(
+                    409,
+                    "GROUP_INCOMPLETE",
+                    f"Групу не можна підтвердити: {reasons}.",
+                    [detail("/confirmed", reason, _GAP_MESSAGES[reason]) for reason in gaps],
+                )
             if group.id in confirmed_ids:
                 return Mutation(value=None, changed=False, affected_ids=[])
             confirmed_ids.append(group.id)

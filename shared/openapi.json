@@ -2772,7 +2772,11 @@
               "OUT_OF_RANGE",
               "DUPLICATE",
               "INVALID_REFERENCE",
-              "INCONSISTENT_VALUE"
+              "INCONSISTENT_VALUE",
+              "NO_LESSONS",
+              "UNPLACED_LESSON",
+              "UNRESOLVED_DUPLICATE",
+              "UNRESOLVED_RECORD"
             ],
             "title": "Code"
           },

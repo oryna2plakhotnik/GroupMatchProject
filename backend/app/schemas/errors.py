@@ -12,6 +12,11 @@ DetailCode = Literal[
     "DUPLICATE",
     "INVALID_REFERENCE",
     "INCONSISTENT_VALUE",
+    # Причини відмови `409 GROUP_INCOMPLETE` (api.md §6): прогалини групи за domain/effective.py.
+    "NO_LESSONS",
+    "UNPLACED_LESSON",
+    "UNRESOLVED_DUPLICATE",
+    "UNRESOLVED_RECORD",
 ]
 
 

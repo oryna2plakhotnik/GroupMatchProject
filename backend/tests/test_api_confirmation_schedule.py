@@ -244,3 +244,57 @@ def test_manual_group_of_discipline_with_unresolved_record_is_blocked_too(new_se
 
     assert_error(confirm_group(s, manual), 409, "GROUP_INCOMPLETE")
 
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Причини відмови в тілі 409 (PR #217: клієнт показує причини з відповіді, а не виводить їх сам)
+# ---------------------------------------------------------------------------------------------------------------
+
+
+def gap_codes(error: dict) -> list[str]:
+    for item in error["details"]:
+        assert item["path"] == "/confirmed", item
+        assert item["message"], item
+    return [item["code"] for item in error["details"]]
+
+
+def test_incomplete_group_error_names_unplaced_lesson_gap(new_session):
+    s = session_with(new_session, schedule_of(row(course=COURSE, group="1", weeks="5-3")))
+    group = group_id(map_math(s), "1")
+
+    error = assert_error(confirm_group(s, group), 409, "GROUP_INCOMPLETE")
+
+    assert gap_codes(error) == ["UNPLACED_LESSON"]
+
+
+def test_incomplete_group_error_names_unresolved_record_gap(new_session):
+    lab = schedule_of(row(course=COURSE, group="Лабораторна"), row(course=COURSE, group="1", weeks="2-11"))
+    s = session_with(new_session, lab)
+    group = group_id(map_math(s), "1")
+
+    error = assert_error(confirm_group(s, group), 409, "GROUP_INCOMPLETE")
+
+    assert gap_codes(error) == ["UNRESOLVED_RECORD"]
+
+
+def test_incomplete_group_error_names_unresolved_duplicate_gap(new_session):
+    first = schedule_of(row(course=COURSE, group="1", weeks="2-11"))
+    second = schedule_of(row(course=COURSE, group="1", weeks="2-11", day="Вівторок", room="2-202"))
+    s = session_with(new_session, first, second)
+    data = map_math(s)
+    duplicates = [g["id"] for g in data["groups"] if g["name"] == "1"]
+
+    for group in duplicates:
+        error = assert_error(confirm_group(s, group), 409, "GROUP_INCOMPLETE")
+        assert "UNRESOLVED_DUPLICATE" in gap_codes(error)
+
+
+def test_incomplete_group_error_has_no_repeated_gap_codes(new_session):
+    first = schedule_of(row(course=COURSE, group="1", weeks="5-3"))
+    second = schedule_of(row(course=COURSE, group="1", weeks="2-11", day="Вівторок", room="2-202"))
+    s = session_with(new_session, first, second)
+    data = map_math(s)
+
+    for group in [g["id"] for g in data["groups"] if g["name"] == "1"]:
+        codes = gap_codes(assert_error(confirm_group(s, group), 409, "GROUP_INCOMPLETE"))
+        assert codes and len(codes) == len(set(codes)), codes
