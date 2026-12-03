@@ -11,6 +11,7 @@ import Card from "../ui/Card";
 import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
 import ErrorNote from "./ErrorNote";
+import FileName from "./FileName";
 import ReplaceConfirmDialog from "./ReplaceConfirmDialog";
 
 interface Props {
@@ -82,7 +83,7 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
   );
 
   return (
-    <Card className="space-y-4">
+    <Card className="flex flex-col space-y-4">
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-h3">1. Ваш ІНП (PDF)</h2>
@@ -93,12 +94,12 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
 
       {file && (
         <div className="flex min-h-11 items-center justify-between gap-3 rounded-ctl border border-line bg-soft px-4 py-2">
-          <span className="flex min-w-0 items-center gap-2.5">
+          <span className="flex min-w-0 flex-1 items-center gap-2.5">
             <Icon name="file" size={20} className="shrink-0 text-accent" />
-            <span className="min-w-0 break-words text-xs font-semibold">{shownName ?? file.filename}</span>
+            <FileName name={shownName ?? file.filename} className="text-xs font-semibold" />
           </span>
           {canReplace(file) && picker(
-            "inline-flex items-center gap-1.5 rounded text-xs font-semibold text-accent hover:underline",
+            "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded text-xs font-semibold text-accent hover:underline",
             // FAILED — виправлення ("Замінити"); опрацьований ІНП можна замінити новим (з підтвердженням втрати правок).
             failed ? (
               <>
@@ -138,11 +139,15 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
       )}
 
       {!file && (
-        <div className="space-y-2">
-          {picker(`${buttonClass({ variant: "tonal", block: true })} h-11`, "Завантажити ІНП")}
-          <p className="text-small text-muted">
-            Лише текстовий PDF з експорту САЗ. Скани й фото не підтримуються.
-          </p>
+        // Кнопка притиснута донизу картки: у початковому стані вона вирівнюється з кнопкою розкладів.
+        <div className="!mt-auto pt-4">
+          {picker(
+            `${buttonClass({ variant: "tonal", block: true })} h-11`,
+            <>
+              <Icon name="upload" size={18} />
+              Завантажити ІНП
+            </>,
+          )}
         </div>
       )}
       {/* Порожня область стану не повинна додавати проміжок у колонці картки. */}

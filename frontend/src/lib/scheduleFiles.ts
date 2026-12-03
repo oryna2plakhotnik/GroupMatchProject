@@ -23,6 +23,12 @@ export function scheduleTitle(filename: string, chosenName?: string | null): str
   return `${filename.replace(SERVER_EXTENSION, "")} (${chosenName})`;
 }
 
+/** Підписи компактного рядка: назва (вибрана, поки відома, інакше з сервера) і окремо «Розклад N» (лише за відомої назви). */
+export function scheduleRowLabels(filename: string, chosenName?: string | null): { name: string; slot: string | null } {
+  if (!chosenName) return { name: filename, slot: null };
+  return { name: chosenName, slot: filename.replace(SERVER_EXTENSION, "") };
+}
+
 export function tooManyFilesMessage(count: number): string | null {
   if (count <= MAX_FILES_PER_REQUEST) return null;
   return (
