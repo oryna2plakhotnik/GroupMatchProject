@@ -3,11 +3,9 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api, ApiError, LOST_SESSION_CODES, sessionStore, type Semester } from "../api";
 import ErrorNote from "../components/ErrorNote";
-import HealthCheck from "../HealthCheck";
-import DataPrepGuide from "../components/DataPrepGuide";
 import { startDemo } from "../lib/demoData";
 import { SEMESTER_NAMES, SEMESTER_QUALIFIERS, STANDARD_WEEKS_HINT } from "../lib/labels";
-import { readyLabels, SERVICE_DOES, SERVICE_DOES_NOT, SERVICE_LIMITS, STUDENT_DOES } from "../lib/serviceScope";
+import { INTRO_LIMITS, SERVICE_DOES } from "../lib/serviceScope";
 import Alert from "../ui/Alert";
 import Button from "../ui/Button";
 import Card from "../ui/Card";
@@ -203,41 +201,29 @@ export default function StartPage() {
       </ConfirmDialog>
 
       <div className="grid gap-4 md:grid-cols-2 md:gap-6">
-        <Card className="space-y-2.5">
-          <h2 className="text-h3">Що робить сервіс</h2>
-          <ul className="list-disc space-y-2 pl-5 text-small">
+        <Card className="space-y-2">
+          <h2 className="flex items-center gap-2 text-h3">
+            <Icon name="check-circle" size={18} className="text-ok-fg" />
+            Що робить сервіс
+          </h2>
+          <ul className="list-disc space-y-1 pl-10 text-small marker:text-muted">
             {SERVICE_DOES.map((item) => (
               <li key={item}>{item}</li>
             ))}
           </ul>
-          <h3 className="pt-1 text-small font-semibold">Що залишається за вами</h3>
-          <ul className="list-disc space-y-2 pl-5 text-small">
-            {STUDENT_DOES.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
         </Card>
-        <Card className="space-y-2.5">
-          <h2 className="text-h3">Чого сервіс не робить</h2>
-          <ul className="list-disc space-y-2 pl-5 text-small">
-            {[...SERVICE_DOES_NOT, ...SERVICE_LIMITS].map((item) => (
+        <Card className="space-y-2">
+          <h2 className="flex items-center gap-2 text-h3">
+            <Icon name="x-circle" size={18} className="text-err-fg" />
+            Чого сервіс не робить
+          </h2>
+          <ul className="list-disc space-y-1 pl-10 text-small marker:text-muted">
+            {INTRO_LIMITS.map((item) => (
               <li key={item}>{item}</li>
             ))}
           </ul>
-          <p className="flex gap-2 pt-1 text-small font-medium text-info-fg">
-            <Icon name="info" className="mt-0.5 shrink-0" />
-            <span>
-              Поки доступно: {readyLabels(true).join(", ")}. Найближчим часом: {readyLabels(false).join(", ")}.
-            </span>
-          </p>
         </Card>
       </div>
-
-      <Card>
-        <DataPrepGuide />
-      </Card>
-
-      {import.meta.env.DEV && <HealthCheck />}
     </div>
   );
 }

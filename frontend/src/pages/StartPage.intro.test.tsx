@@ -24,17 +24,26 @@ function render(): string {
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, " ");
 
 describe("StartPage: вступ", () => {
-  it("містить блоки «Що робить сервіс», «Чого сервіс не робить» і «Які файли потрібні»", () => {
+  it("містить блоки «Що робить сервіс» і «Чого сервіс не робить»", () => {
     const t = text(render());
     expect(t).toContain("Що робить сервіс");
     expect(t).toContain("Чого сервіс не робить");
-    expect(t).toContain("Які файли потрібні");
   });
 
-  it("показує довідку про файли повністю (без <details>) і не додає індикатор кроків", () => {
-    const html = render();
-    expect(html).not.toContain("<details");
-    expect(html).not.toContain('aria-label="Кроки"');
+  it("не містить довідки «Які файли потрібні»", () => {
+    const t = text(render());
+    expect(t).not.toContain("Які файли потрібні");
+    expect(t).not.toContain("Не підтримується");
+  });
+
+  it("не містить технічної перевірки зв’язку UI → API → БД (навіть у dev-режимі)", () => {
+    const t = text(render());
+    expect(t).not.toContain("Перевірка зв’язку");
+    expect(t).not.toContain("Перевірити знову");
+  });
+
+  it("не додає індикатор кроків", () => {
+    expect(render()).not.toContain('aria-label="Кроки"');
   });
 
   it("не містить застарілих фраз і заявок про недоступне", () => {
@@ -42,6 +51,19 @@ describe("StartPage: вступ", () => {
     expect(t).not.toContain("Згодом сервіс об");
     expect(t).not.toContain("Поки доступно: імпорт ІНП і розкладів XLSX");
     expect(t).not.toMatch(/гаранту(є|ємо) (запис|місц)/);
+  });
+
+  it("не містить блоку «Що залишається за вами»", () => {
+    const t = text(render());
+    expect(t).not.toContain("Що залишається за вами");
+    expect(t).not.toContain("Самостійно записуєтесь у САЗ");
+  });
+
+  it("не містить рядка «Поки доступно… Найближчим часом…» і довгих пояснень", () => {
+    const t = text(render());
+    expect(t).not.toContain("Поки доступно");
+    expect(t).not.toContain("Найближчим часом");
+    expect(t).not.toContain("перевіряється лише сумісність занять");
   });
 
   it("містить кнопку «Спробувати на демо-даних» і форму «Почати роботу»", () => {

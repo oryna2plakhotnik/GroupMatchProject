@@ -1,19 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { AVAILABILITY, DATA_PREP, SERVICE_DOES, SERVICE_DOES_NOT, SERVICE_LIMITS, serviceScopeText } from "./serviceScope";
+import {
+  AVAILABILITY,
+  DATA_PREP,
+  INTRO_LIMITS,
+  SERVICE_DOES,
+  SERVICE_DOES_NOT,
+  SERVICE_LIMITS,
+  serviceScopeText,
+} from "./serviceScope";
 
 // Тексти вступу (US-00, US-01; епік 6 §6.2–§6.3): перевіряються вимоги до змісту, а не дослівні формулювання.
 const all = serviceScopeText().toLowerCase();
 
 describe("serviceScope: US-00", () => {
-  it("називає самостійний запис у САЗ і відсутність відомостей про вільні місця", () => {
+  it("називає, що сервіс не записує в САЗ і не знає про вільні місця", () => {
     expect(all).toContain("саз");
-    expect(all).toMatch(/самостійно/);
+    expect(all).toMatch(/не записує/);
     expect(all).toMatch(/вільні місця|вільних місць/);
   });
 
-  it("каже, що дані перевіряє студент, і що за неповних даних є межі висновків", () => {
-    expect(all).toMatch(/перевіря(є|те) .*(дані|даних)|правильність і повноту/);
-    expect(all).toMatch(/меж/);
+  it("вступ коротший: без пунктів про заміни та результат за неповних даних", () => {
+    const text = [...SERVICE_DOES, ...INTRO_LIMITS].join(" ").toLowerCase();
+    expect(text).not.toContain("не застосовує заміни");
+    expect(text).not.toContain("за неповних даних");
+  });
+
+  it("вступ не містить окремого блоку «Що залишається за вами»", () => {
+    expect(all).not.toMatch(/самостійно (перевіряєте|записуєтесь)/);
+    expect(all).not.toContain("правильність і повноту даних");
   });
 
   it("не обіцяє побажань, фіксацій, виключень і застосування замін", () => {
@@ -23,9 +37,9 @@ describe("serviceScope: US-00", () => {
     expect(limits).toMatch(/виключ/);
   });
 
-  it("описує календар як огляд усіх занять, а не персональний план чи приклад плану", () => {
+  it("описує календар «Усі заняття» теперішнім часом, без прикладу плану", () => {
     expect(all).toMatch(/усі заняття|всі заняття/);
-    expect(all).toMatch(/не є персональним планом|не персональний план/);
+    expect(SERVICE_DOES).toContain("Показує календар «Усі заняття»");
     expect(all).not.toMatch(/приклад плану|сумісна комбінація|діагностичн/);
   });
 
@@ -35,33 +49,55 @@ describe("serviceScope: US-00", () => {
   });
 });
 
-describe("serviceScope: US-01", () => {
-  const prep = DATA_PREP.items.join(" ").toLowerCase();
-  const unsupported = DATA_PREP.unsupported.join(" ").toLowerCase();
+describe("serviceScope: стисле вступ на старті", () => {
+  const intro = [...SERVICE_DOES, ...INTRO_LIMITS];
 
-  it("перелічує ІНП (текстовий PDF) і розклади XLSX та DOCX", () => {
-    expect(prep).toMatch(/інп/);
-    expect(prep).toMatch(/pdf/);
-    expect(prep).toMatch(/xlsx/);
-    expect(prep).toMatch(/docx/);
+  it("три списки вступу разом короткі: пункти без пояснень і повторів", () => {
+    expect(intro.join("").length).toBeLessThan(520);
+    for (const line of intro) expect(line.length).toBeLessThan(80);
   });
 
-  it("пояснює, що розкладу власного курсу може бути недостатньо", () => {
-    expect(prep).toMatch(/власного курсу/);
+  it("«чого не робить» на старті: САЗ, вільні місця й конкуренція, побажання", () => {
+    const limits = INTRO_LIMITS.join(" ").toLowerCase();
+    for (const word of ["саз", "вільні місця", "конкуренц", "побажан", "виключен"])
+      expect(limits).toContain(word);
   });
 
-  it("перелічує непідтримуване: фото, скани, DOC, інші макети, календарні додатки", () => {
-    for (const word of ["фото", "скан", "doc", "макет", "календарн"]) expect(unsupported).toContain(word);
-    expect(unsupported).toMatch(/вручну/);
+  it("фіксації на старті не згадуються (повний перелік меж лишається в SERVICE_DOES_NOT для звіту)", () => {
+    expect(INTRO_LIMITS.join(" ").toLowerCase()).not.toContain("фіксац");
   });
 
-  it("описує вибір практичних, спільні лекції, лабораторні й вплив пропущеного розкладу", () => {
-    const rest = [...DATA_PREP.structure, ...DATA_PREP.rules].join(" ").toLowerCase();
-    expect(rest).toMatch(/практичн/);
-    expect(rest).toMatch(/лекці/);
-    expect(rest).toMatch(/лабораторн/);
-    expect(rest).toMatch(/пропущен|відсутн.* розклад/);
-    expect(rest).toMatch(/об’єднан|об'єднан/);
+  it("повні межі для HTML-звіту (SERVICE_DOES_NOT, SERVICE_LIMITS) не скорочено", () => {
+    expect([...SERVICE_DOES_NOT, ...SERVICE_LIMITS].join(" ")).toContain("Для часткових даних висновки стосуються лише перевіреної частини.");
+  });
+});
+
+describe("serviceScope: US-01 (довідка на /add)", () => {
+  it("ІНП — текстовий PDF з експорту САЗ; розклади — XLSX або DOCX", () => {
+    expect(DATA_PREP.items).toEqual(["ІНП — текстовий PDF з експорту САЗ", "XLSX або DOCX файли розкладів"]);
+  });
+
+  it("структура: лише ІНП і поля розкладу", () => {
+    expect(DATA_PREP.structure).toEqual([
+      "ІНП: дисципліни й стовпці семестрів",
+      "Розклад: день, час, дисципліна, група, тижні, аудиторія",
+    ]);
+  });
+
+  it("непідтримуване: фото / скани, DOC, інші макети", () => {
+    expect(DATA_PREP.unsupported).toEqual(["Фото / скани PDF", "DOC", "Інші макети таблиць"]);
+  });
+
+  it("правила: лекції спільні, практичні можна обрати, лабораторні не розглядаються", () => {
+    expect(DATA_PREP.rules).toEqual([
+      "Лекції спільні для всіх груп",
+      "Групи практичних можна обрати",
+      "Лабораторні не розглядаються",
+    ]);
+  });
+
+  it("довідка не входить до вступу на старті", () => {
+    expect(SERVICE_DOES.join(" ")).not.toContain("файли");
   });
 });
 
