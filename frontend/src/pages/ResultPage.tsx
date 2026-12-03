@@ -8,7 +8,7 @@ import AnalysisWaiting from "../components/result/AnalysisWaiting";
 import { exportAvailability, resultValidity } from "../lib/analysisView";
 import { clearsFocus, toggleDisciplineFocus, type Focus } from "../lib/calendarFocus";
 import { weekForDiscipline } from "../lib/calendarLayout";
-import { downloadHtml, exportBlockedMessage, saveReport, type SaveNote } from "../report/reportFlow";
+import { downloadHtml, exportBlockedMessage, freshFromRefetch, noteForResult, saveReport, type StoredNote } from "../report/reportFlow";
 import { chooseScope } from "../lib/runAnalysis";
 import { useAnalysis } from "../lib/useAnalysis";
 import { useInput } from "../lib/useInput";
@@ -27,7 +27,7 @@ export default function ResultPage() {
   const [week, setWeek] = useState(1);
   // Завантаження звіту: триває, і повідомлення про його результат.
   const [saving, setSaving] = useState(false);
-  const [reportNote, setReportNote] = useState<SaveNote | null>(null);
+  const [reportNote, setReportNote] = useState<StoredNote | null>(null);
   // Підсвічення за кліком по занятті календаря: підсвічує групу в календарі й картку дисципліни справа.
   const [focus, setFocus] = useState<Focus | null>(null);
   // Клік деінде (не по занятті календаря) скидає підсвічення; по занятті — його переносить чи знімає `toggleFocus`.
@@ -64,21 +64,24 @@ export default function ResultPage() {
     setSaving(true);
     setReportNote(null);
     try {
-      setReportNote(
-        await saveReport({
+      const note = await saveReport({
           shown: current,
           revision,
           week,
-          refetch: async () => (await analysis.refetch()).data?.data ?? null,
+          // `refetch()` не кидає помилку при збої: `freshFromRefetch` не дає взяти за свіжий результат кеш.
+          refetch: async () => freshFromRefetch(await analysis.refetch()),
           buildHtml: async (fresh, options) => (await import("../report/buildReportHtml")).buildReportHtml(fresh, options),
           download: downloadHtml,
           now: () => new Date(),
-        }),
-      );
+        });
+      // Повідомлення прив'язане до результату: після повторного запуску аналізу воно зникає.
+      setReportNote({ note, calculatedAt: current.calculatedAt });
     } finally {
       setSaving(false);
     }
   };
+
+  const shownNote = noteForResult(reportNote, current.calculatedAt);
 
   // Кнопка звіту — у шапці «Оцінка сумісності груп».
   const reportAction = (
@@ -87,7 +90,7 @@ export default function ResultPage() {
         {saving ? "Формуємо звіт…" : "Завантажити звіт"}
       </Button>
       {!exportState.available && <p className="text-small text-muted">{exportBlockedMessage(exportState.reason)}</p>}
-      {reportNote && <Alert tone={reportNote.tone}>{reportNote.text}</Alert>}
+      {shownNote && <Alert tone={shownNote.tone}>{shownNote.text}</Alert>}
     </div>
   );
 

@@ -78,7 +78,7 @@ export default function StartPage() {
     <div className="mx-auto w-full max-w-[848px] space-y-8 md:space-y-10 md:pt-4">
       <div className="space-y-4 text-center">
         <p className="mx-auto inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-ink">
-          <Icon name="calendar" size={14} />5 кроків · від ІНП до звіту
+          <Icon name="calendar" size={14} />4 кроки · від ІНП до звіту
         </p>
         <h1 className="text-[28px] font-semibold leading-9 tracking-tight md:text-[40px] md:leading-[44px]">
           Перевірте сумісність груп

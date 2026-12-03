@@ -77,3 +77,29 @@ export async function saveReport(deps: SaveReportDeps): Promise<SaveNote> {
     return { tone: "err", text: "Не вдалося сформувати звіт. Спробуйте ще раз." };
   }
 }
+
+/** Підмножина результату `refetch()` TanStack Query, потрібна для звіту. */
+export interface RefetchResult {
+  data?: { data: AnalysisDTO } | undefined;
+  isError: boolean;
+}
+
+/**
+ * `refetch()` при збої мережі чи 5xx не кидає помилку: повертає `isError` і попередні (кешовані) дані. Такий результат
+ * не свіжий, і звіт з нього не будується (`api.md` §12), тож помилку перетворюємо на виняток.
+ */
+export function freshFromRefetch(result: RefetchResult): AnalysisDTO | null {
+  if (result.isError) throw new Error("Не вдалося отримати свіжий GET /analysis: результат може бути закешованим.");
+  return result.data?.data ?? null;
+}
+
+/** Повідомлення про звіт разом із результатом (`calculatedAt`), для якого його показано. */
+export interface StoredNote {
+  note: SaveNote;
+  calculatedAt: string | null;
+}
+
+/** Повідомлення про збереження показується лише для того результату, для якого воно з'явилося. */
+export function noteForResult(stored: StoredNote | null, calculatedAt: string | null): SaveNote | null {
+  return stored && stored.calculatedAt === calculatedAt ? stored.note : null;
+}
