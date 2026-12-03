@@ -34,7 +34,14 @@ export default function CheckBottomBar({ view, onOpenFiles, leading, actions }: 
               {view.filesLabel}
             </button>
           )}
-          <span className="font-mono text-muted">{view.completeness}</span>
+          {view.partial ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-warn-bg px-3 py-1 text-xs font-medium text-warn-fg">
+              <Icon name="alert" size={14} />
+              {view.completeness}
+            </span>
+          ) : (
+            <span className="font-mono text-muted">{view.completeness}</span>
+          )}
           {view.hint && (
             <span aria-live="polite" className="text-muted">
               {view.hint}

@@ -40,11 +40,18 @@ describe("bottomBarView", () => {
     expect(bottomBarView(base).confirmed).toBe(false);
   });
 
-  it("перелік підтверджено, дані неповні — застереження про частковий аналіз", () => {
+  it("перелік підтверджено, дані неповні — мітка «Часткові дані (N з M повні)» і застереження з великої літери", () => {
     const view = bottomBarView({ ...base, planListConfirmed: true });
     expect(view.confirmed).toBe(true);
-    expect(view.hint).toContain("частковим");
-    expect(view.hint).toContain("перевіреної частини");
+    expect(view.partial).toBe(true);
+    expect(view.completeness).toBe("Часткові дані (2 з 7 повні)");
+    expect(view.hint).toBe("Аналіз буде частковим і стосуватиметься лише перевіреної частини.");
+  });
+
+  it("мітка часткових даних лише за підтвердженого переліку й наявних дисциплін", () => {
+    expect(bottomBarView(base).partial).toBe(false);
+    expect(bottomBarView({ ...base, planListConfirmed: true, readiness: "FULL" }).partial).toBe(false);
+    expect(bottomBarView({ ...base, planListConfirmed: true, readiness: "EMPTY", total: 0, complete: 0 }).partial).toBe(false);
   });
 
   it("перелік підтверджено, дані повні — підказки немає", () => {

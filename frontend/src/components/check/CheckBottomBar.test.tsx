@@ -30,6 +30,14 @@ describe("CheckBottomBar", () => {
     expect(renderBar()).toContain("Підтвердьте перелік дисциплін, щоб запустити аналіз.");
   });
 
+  it("підтверджений перелік із неповними даними: мітка «Часткові дані (2 з 7 повні)» і застереження, без «Дані неповні:»", () => {
+    const html = renderBar(view({ planListConfirmed: true }));
+    expect(html).toContain("Часткові дані (2 з 7 повні)");
+    expect(html).toContain("Аналіз буде частковим і стосуватиметься лише перевіреної частини.");
+    expect(html).not.toContain("Повні: 2 з 7");
+    expect(html).not.toContain("Дані неповні:");
+  });
+
   it("без неопрацьованих файлів індикатора файлів немає", () => {
     expect(renderBar()).not.toContain("не опрацьовано");
   });
