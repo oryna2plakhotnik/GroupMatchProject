@@ -45,6 +45,11 @@ describe("ReportNotice", () => {
     expect(html).toContain('aria-label="Закрити повідомлення"');
   });
 
+  // Рев'ю #208: попередження означає, що файл не створено, тож скрінрідер має його оголосити.
+  it("попередження оголошується екранним зчитувачем (role=alert)", () => {
+    expect(render({ tone: "warn", text: "Результат оновився — перегляньте його й збережіть ще раз" })).toContain('role="alert"');
+  });
+
   it("помилка — role=alert", () => {
     const html = render({ tone: "err", text: "Не вдалося сформувати звіт. Спробуйте ще раз." });
     expect(html).toContain('role="alert"');

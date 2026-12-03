@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { compatible, INPUT_REVISION } from "../dev/fixtures/analysis";
-import { freshFromRefetch, noteForResult, saveReport, shouldRevealNote } from "./reportFlow";
+import { freshFromRefetch, noteForResult, revealScrollBehavior, saveReport, shouldRevealNote } from "./reportFlow";
 
 // Рев'ю #208, п. 1 і 3. TanStack Query: `refetch()` при збої мережі чи 5xx не кидає помилку, а повертає
 // `{ isError: true, data: <попередні дані> }`. Звіт має будуватися лише зі свіжого результату (`api.md` §12),
@@ -77,5 +77,16 @@ describe("shouldRevealNote", () => {
   it("успіх і відсутність повідомлення не прокручують сторінку", () => {
     expect(shouldRevealNote({ tone: "ok", text: "x" })).toBe(false);
     expect(shouldRevealNote(null)).toBe(false);
+  });
+});
+
+describe("revealScrollBehavior", () => {
+  // Рев'ю #208: плавна прокрутка ігнорує `prefers-reduced-motion`; для таких користувачів прокрутка миттєва.
+  it("за prefers-reduced-motion — миттєва прокрутка", () => {
+    expect(revealScrollBehavior(true)).toBe("auto");
+  });
+
+  it("інакше — плавна", () => {
+    expect(revealScrollBehavior(false)).toBe("smooth");
   });
 });
