@@ -64,11 +64,11 @@ export default function ResultSummaryBar({ analysis, actions }: Props) {
   const forcedDisciplines = details.forcedConflicts.length;
   const unknown = cross.filter((o) => o.isInevitable === null).length - forcedPairs;
   const inevitableTotal = inevitable + forcedDisciplines;
-  // За PARTIAL `isInevitable = true` не ставиться, а блок доведено лише для перевіреної частини: це видно в мітці.
-  const inevitableLabel =
-    forcedDisciplines === 0
-      ? `Неминучі: ${inevitableTotal}`
-      : `${partial ? "Неминучі в перевіреній частині" : "Неминучі"}: щонайменше ${inevitableTotal}`;
+  // За PARTIAL `isInevitable = true` — лише `VERIFIED_SUBSET` (пара повністю перевірених дисциплін, #210), а блок доведено
+  // лише для перевіреної частини: це видно в мітці. «Щонайменше» — лише коли є блок (нижня межа).
+  const inevitableLabel = `${partial ? "Неминучі в перевіреній частині" : "Неминучі"}: ${
+    forcedDisciplines === 0 ? "" : "щонайменше "
+  }${inevitableTotal}`;
   const any = inevitableTotal + avoidable + unknown + forcedPairs + internal > 0;
 
   const outcome = outcomeView(analysis);
