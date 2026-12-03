@@ -38,7 +38,7 @@ export default function GroupConfirmButton({
     : CONFIRM_LABELS.groupConfirm;
 
   return (
-    <div className="mt-2 space-y-1.5">
+    <div className="space-y-1.5">
       <Button
         variant="secondary"
         size="sm"

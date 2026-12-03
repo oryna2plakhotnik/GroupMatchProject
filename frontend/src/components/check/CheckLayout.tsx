@@ -1,13 +1,25 @@
 import type { ReactNode } from "react";
 
 interface Props {
+  /** Згорнутий перелік для вузьких екранів (сам ховається на `lg+`). */
   mobileList: ReactNode;
   detail: ReactNode;
   desktopList: ReactNode;
 }
 
-/** Скелет (PR-A, S): без поведінки. */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export default function CheckLayout(_props: Props) {
-  return <div />;
+/**
+ * Розкладка екрана перевірки (макет V2): деталі вибраної дисципліни зліва, перелік справа, як на екрані календаря.
+ * Порядок у DOM збігається з візуальним (згорнутий перелік → деталі → перелік), тож Tab іде від деталей до переліку.
+ * Колонки задано явно, а не `order`, щоб візуальний і клавіатурний порядок не розходилися.
+ */
+export default function CheckLayout({ mobileList, detail, desktopList }: Props) {
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      {mobileList}
+      <div className="min-w-0 space-y-3 lg:col-start-1 lg:row-start-1">{detail}</div>
+      <div className="hidden lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1 lg:block lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
+        {desktopList}
+      </div>
+    </div>
+  );
 }
