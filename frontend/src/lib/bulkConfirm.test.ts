@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api";
-import { bulkConfirm, type BulkGroup } from "./bulkConfirm";
+import { bulkConfirm, isBulkResultCurrent, type BulkGroup } from "./bulkConfirm";
 
 // Масове підтвердження: послідовні виклики з ревізією з відповіді; пропуск лише 409 GROUP_INCOMPLETE.
 
@@ -72,5 +72,21 @@ describe("bulkConfirm", () => {
     });
     const r = await bulkConfirm({ groups: [g("a"), g("b"), g("c")], revision: 1, confirm });
     expect(r).toMatchObject({ confirmed: [], skipped: ["a"], remaining: ["b", "c"] });
+  });
+});
+
+describe("isBulkResultCurrent", () => {
+  const result = { confirmed: ["a"], skipped: ["b"], remaining: [], revision: 7 };
+
+  it("підсумок актуальний, поки ревізія даних збігається з ревізією після запуску", () => {
+    expect(isBulkResultCurrent(result, 7)).toBe(true);
+  });
+
+  it("після іншої зміни даних (ревізія змінилась) підсумок застарілий", () => {
+    expect(isBulkResultCurrent(result, 8)).toBe(false);
+  });
+
+  it("без результату нічого показувати", () => {
+    expect(isBulkResultCurrent(undefined, 7)).toBe(false);
   });
 });

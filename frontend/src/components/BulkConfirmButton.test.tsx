@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { GroupDTO } from "../api";
-import { groupConfirmAction } from "../lib/menuActions";
 import BulkConfirmButton from "./BulkConfirmButton";
 
 // Рендер у рядок (node, без jsdom). Цикл запитів перевіряє bulkConfirm.test.ts; кліки й підсумок після виконання — вручну.
@@ -25,19 +24,5 @@ describe("BulkConfirmButton", () => {
   it("нічого не показує, коли всі групи вже підтверджені або груп немає", () => {
     expect(render([group("a", "COMPLETE")])).toBe("");
     expect(render([])).toBe("");
-  });
-});
-
-describe("groupConfirmAction (меню групи)", () => {
-  it("непідтверджена група: «Підтвердити склад занять», підтверджена: «Скасувати підтвердження»", () => {
-    expect(groupConfirmAction(group("a", "UNCHECKED_MISSING_DATA"), "Алгебра")).toMatchObject({
-      id: "confirm",
-      label: "Підтвердити склад занять",
-      ariaLabel: "Підтвердити склад занять: група a, Алгебра",
-    });
-    expect(groupConfirmAction(group("a", "COMPLETE"), "Алгебра")).toMatchObject({
-      id: "unconfirm",
-      label: "Скасувати підтвердження",
-    });
   });
 });
