@@ -306,7 +306,7 @@ export default function DisciplineDetail({
                 const incomplete = own.filter((l) => l.calendarPlacement.status === "UNPLACED").length;
                 return (
                   <li key={g.id} className="rounded-ctl bg-soft px-4 py-3">
-                    <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2.5 pb-2">
                       <span className="text-[14px] font-semibold leading-5">Група {g.name}</span>
                       <StatusChip view={groupStatusView(g.status)} />
                       {own.length > 0 && <span className="text-small text-muted">{lessonsCountLabel(own.length)}</span>}
