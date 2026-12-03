@@ -40,7 +40,8 @@ export function group(
   lessonIds: string[],
   status: GroupDTO["status"] = "COMPLETE",
 ): GroupDTO {
-  return { id, disciplineId, name, status, lessonIds, provenance: provenance(id) };
+  // `displayName` у фікстурах не задається: підпис береться з `name` (`groupLabel`), тож тести можуть міняти `name`.
+  return { id, disciplineId, name, status, lessonIds, provenance: provenance(id) } as unknown as GroupDTO;
 }
 
 interface LessonSpec {

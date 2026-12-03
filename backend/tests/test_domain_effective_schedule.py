@@ -749,13 +749,15 @@ def test_decision_removes_unresolved_duplicate_and_keeps_all_records(decision):
         duplicateDecisions=[{"recordType": "GROUP", "recordIds": ["g1", "g2"], "decision": decision}],
     )
     assert issues_of(effective, "UNRESOLVED_DUPLICATE") == []
-    assert {g.id for g in effective.groups} == {"g1", "g2"}
+    # MERGE_SAME обʼєднує записи в одну групу (рішення координаторки 03.12, #198); KEEP_DISTINCT лишає два записи.
+    merged = decision == "MERGE_SAME"
+    assert {g.id for g in effective.groups} == ({"g1"} if merged else {"g1", "g2"})
     assert {x.id for x in effective.lessons} == {"p1", "p2", "p2b"}, "різні заняття збережено"
     assert all("UNRESOLVED_DUPLICATE" not in x.placement_reasons for x in effective.lessons)
     assert all(x.placement_status == "PLACEABLE" for x in effective.lessons)
     assert all("UNRESOLVED_DUPLICATE" not in effective.group_gaps.get(g.id, []) for g in effective.groups)
     assert all(g.status == "COMPLETE" for g in effective.groups)
-    assert all(len(g.sources) == 1 for g in effective.groups), "походження кожної групи збережено"
+    assert all(len(g.sources) == (2 if merged else 1) for g in effective.groups), "походження збережено"
 
 
 def test_decision_does_not_cover_other_duplicate_pairs():

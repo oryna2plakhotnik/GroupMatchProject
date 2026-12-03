@@ -1,6 +1,7 @@
 import type { GroupAnalysis } from "../api";
 import type { Catalog } from "../components/result/catalog";
 import { groupTitle } from "./disciplineCardView";
+import { groupLabel } from "./groupLabel";
 
 export interface AvoidanceHint {
   disciplineName: string;
@@ -24,7 +25,7 @@ export function avoidanceHints(lessonIds: readonly string[], catalog: Catalog, g
     );
     if (alternatives.length === 0) continue;
     const names = byDiscipline.get(lesson.disciplineId) ?? [];
-    for (const g of alternatives) if (!names.includes(groupTitle(g.name))) names.push(groupTitle(g.name));
+    for (const g of alternatives) if (!names.includes(groupTitle(groupLabel(g)))) names.push(groupTitle(groupLabel(g)));
     byDiscipline.set(lesson.disciplineId, names);
   }
   return [...byDiscipline].map(([disciplineId, groupNames]) => ({

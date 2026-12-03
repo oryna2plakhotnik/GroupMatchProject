@@ -42,7 +42,7 @@ def load_input(db: Session, row: SessionRow) -> LoadedInput:
     files = list_files(db, row.id)
     workspace = get_workspace(db, row.id)
     changes = WorkspaceChanges.model_validate(workspace.changes)
-    sources = [SourceFile(str(f.id), f.generation, f.source_type, f.status, f.payload) for f in files]
+    sources = [SourceFile(str(f.id), f.generation, f.source_type, f.status, f.payload, f.slot_number) for f in files]
     effective = build_effective_input(row.semester, row.week_count, sources, changes)
     return LoadedInput(files=files, workspace=workspace, changes=changes, effective=effective, sources=sources)
 
@@ -128,6 +128,7 @@ def input_dto(row: SessionRow, loaded: LoadedInput) -> InputDTO:
                 id=g.id,
                 discipline_id=g.discipline_id,
                 name=g.name,
+                display_name=g.display_name or g.name,
                 status=g.status,  # type: ignore[arg-type]
                 lesson_ids=g.lesson_ids,
                 provenance=_provenance(g.sources, g.added_manually, g.edited_fields),

@@ -119,7 +119,7 @@ class SuppressedRecord(ApiModel):
 class DuplicateDecision(ApiModel):
     """Рішення студента щодо можливого дубля: однакові записи чи різні (data-model.md §7; api.md §6).
 
-    `MERGE_SAME` не видаляє записів і не губить походження чи різних занять; `KEEP_DISTINCT` залишає їх окремими.
+    `MERGE_SAME` обʼєднує групи в одну, не гублячи походження чи різних занять; `KEEP_DISTINCT` залишає їх окремими.
     """
 
     record_type: Literal["GROUP", "LESSON"]

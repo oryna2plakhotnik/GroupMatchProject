@@ -11,6 +11,7 @@ import type {
 import type { LabelContext } from "./analysisLabels";
 import type { CalendarSource } from "./analysisView";
 import { DAY_SHORT_LABELS } from "./labels";
+import { groupLabel } from "./groupLabel";
 
 /** Дані для календаря поза `CalendarSource`: назви, статуси груп, нерозміщені записи й межі тижнів. Лише подання. */
 export interface CalendarContext {
@@ -79,7 +80,8 @@ export function overlapKey(o: CalendarOverlapDTO): string {
 }
 
 export function groupName(ctx: CalendarContext, groupId: string): string {
-  return ctx.groups.find((g) => g.id === groupId)?.name ?? groupId;
+  const group = ctx.groups.find((g) => g.id === groupId);
+  return group ? groupLabel(group) : groupId;
 }
 
 export function disciplineName(ctx: CalendarContext, disciplineId: string): string {

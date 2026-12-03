@@ -2490,7 +2490,7 @@
           "decision"
         ],
         "title": "DuplicateDecision",
-        "description": "Рішення студента щодо можливого дубля: однакові записи чи різні (data-model.md §7; api.md §6).\n\n`MERGE_SAME` не видаляє записів і не губить походження чи різних занять; `KEEP_DISTINCT` залишає їх окремими."
+        "description": "Рішення студента щодо можливого дубля: однакові записи чи різні (data-model.md §7; api.md §6).\n\n`MERGE_SAME` обʼєднує групи в одну, не гублячи походження чи різних занять; `KEEP_DISTINCT` залишає їх окремими."
       },
       "DuplicateWarningDTO": {
         "properties": {
@@ -3227,6 +3227,10 @@
             "type": "string",
             "title": "Name"
           },
+          "displayName": {
+            "type": "string",
+            "title": "Displayname"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -3252,6 +3256,7 @@
           "id",
           "disciplineId",
           "name",
+          "displayName",
           "status",
           "lessonIds",
           "provenance"
