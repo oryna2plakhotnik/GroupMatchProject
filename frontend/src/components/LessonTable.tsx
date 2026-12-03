@@ -88,7 +88,7 @@ export default function LessonTable({
             const label = labelOf(lesson);
             return (
               <Fragment key={row.editKey}>
-                <tr className="border-t border-line align-top">
+                <tr className="border-t border-line align-middle">
                   <td className="py-2 pr-4">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="font-semibold">{LESSON_TYPE_LABELS[lesson.type ?? ""] ?? "Тип не визначено"}</span>

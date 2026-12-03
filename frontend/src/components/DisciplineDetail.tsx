@@ -298,7 +298,7 @@ export default function DisciplineDetail({
                       {manuallyEditedView(g.provenance.manuallyEditedFields) && (
                         <StatusChip view={manuallyEditedView(g.provenance.manuallyEditedFields)!} />
                       )}
-                      <div className="ml-auto flex items-start gap-2">
+                      <div className="ml-auto flex items-center gap-2">
                         <GroupConfirmButton
                           group={g}
                           disciplineName={discipline.name}

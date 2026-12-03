@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { InputDTO } from "../api";
 import { DirtyScopeContext, useRequestLeave } from "../components/DirtyFormsProvider";
+import CheckLayout from "../components/check/CheckLayout";
 import DisciplineList from "../components/check/DisciplineList";
+import DisciplineNav from "../components/check/DisciplineNav";
 import DisciplineDetail from "../components/DisciplineDetail";
 import {
   filterCounts,
@@ -16,7 +18,6 @@ import {
 } from "../lib/disciplineList";
 import { disciplineProgress } from "../lib/groupSummary";
 import { selectionSurvives } from "../lib/listBadge";
-import Button from "../ui/Button";
 import Card from "../ui/Card";
 
 interface Props {
@@ -107,44 +108,25 @@ export default function CheckWorkspace({ data, revision, attentionIds, onChanged
   );
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-      {/* Вузький екран: перелік згортається в розкривний блок над деталями. */}
-      <details
-        open={mobileOpen}
-        onToggle={(e) => setMobileOpen(e.currentTarget.open)}
-        className="rounded-card border border-line bg-card lg:hidden"
-      >
-        <summary className="cursor-pointer px-4 py-3 text-[14px] font-semibold">
-          {`Дисципліни (${counts.all})`}
-          {nav ? ` · ${nav.position} з ${nav.total}` : ""}
-        </summary>
-        <div className="p-3">{mobileOpen ? listView : null}</div>
-      </details>
-      <div className="hidden lg:sticky lg:top-6 lg:block lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">{listView}</div>
-
-      <div className="min-w-0 space-y-3">
-        {selected ? (
+    <CheckLayout
+      // Вузький екран: перелік згортається в розкривний блок над деталями.
+      mobileList={
+        <details
+          open={mobileOpen}
+          onToggle={(e) => setMobileOpen(e.currentTarget.open)}
+          className="rounded-card border border-line bg-card lg:hidden"
+        >
+          <summary className="cursor-pointer px-4 py-3 text-[14px] font-semibold">
+            {`Дисципліни (${counts.all})`}
+            {nav ? ` · ${nav.position} з ${nav.total}` : ""}
+          </summary>
+          <div className="p-3">{mobileOpen ? listView : null}</div>
+        </details>
+      }
+      desktopList={listView}
+      detail={
+        selected ? (
           <>
-            <div className="flex items-center justify-end gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                icon="arrow-left"
-                aria-disabled={!nav?.previousId || undefined}
-                onClick={() => nav?.previousId && select(nav.previousId)}
-              >
-                Попередня
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                iconRight="arrow-right"
-                aria-disabled={!nav?.nextId || undefined}
-                onClick={() => nav?.nextId && select(nav.nextId)}
-              >
-                Наступна
-              </Button>
-            </div>
             <DirtyScopeContext.Provider value="detail">
               <DisciplineDetail
                 key={selected.id}
@@ -165,6 +147,7 @@ export default function CheckWorkspace({ data, revision, attentionIds, onChanged
                 onChanged={onChanged}
               />
             </DirtyScopeContext.Provider>
+            <DisciplineNav nav={nav} onSelect={select} />
           </>
         ) : (
           <Card className="text-small text-muted">
@@ -172,8 +155,8 @@ export default function CheckWorkspace({ data, revision, attentionIds, onChanged
               ? "Дисциплін обраного семестру ще немає. Додайте пропущену дисципліну ІНП."
               : "Оберіть дисципліну зі списку або скиньте фільтр."}
           </Card>
-        )}
-      </div>
-    </div>
+        )
+      }
+    />
   );
 }
