@@ -153,6 +153,15 @@ describe("ResultCalendar: джерело — InputDTO без позначок", 
     }
   });
 
+  it("не доведене («plain») відрізняється від «без перетину» (ok): лише контур без заливки, без зелених класів", () => {
+    const plain = view(inputFor(compatibleCatalog), timedOut);
+    expect(plain).toContain("border-line bg-transparent");
+    expect(plain).not.toMatch(/border-line bg-soft|border-ok-bd|bg-ok-bg/);
+    const ok = view(inputFor(compatibleCatalog), compatible);
+    expect(ok).toContain("border-line bg-soft");
+    expect(ok).not.toContain("border-line bg-transparent");
+  });
+
   it("результат для іншої редакції входу не показує своїх позначок і каталогу", () => {
     const html = view(inputFor(noSolutionCatalog), compatible, INPUT_REVISION + 1);
     expect(html).not.toContain("без перетину");
