@@ -67,7 +67,7 @@ export default function AddDataPage() {
         </div>
 
         {/* Закріплена внизу вікна: кнопка переходу під рукою, навіть коли список файлів довгий. */}
-        <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-end bg-page px-4 py-2 md:-mx-6 md:px-6">
+        <div className="gm-sticky-bar sticky bottom-0 z-10 -mx-4 flex items-center justify-end bg-page px-4 py-2 md:-mx-6 md:px-6">
           {ready ? (
             <Link to="/check" className={buttonClass({ variant: "primary" })}>
               Перейти до перевірки
