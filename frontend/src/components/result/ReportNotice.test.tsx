@@ -44,19 +44,21 @@ describe("ReportNotice", () => {
     expect(html.indexOf("Звіт завантажено")).toBeLessThan(html.indexOf("HTML-файл збережено"));
   });
 
-  it("банер лежить поверх відступу між блоками (absolute), тож не зсуває решту сторінки", () => {
+  it("банер лежить поверх відступу над кроками (absolute, bottom-full), тож не зсуває решту сторінки", () => {
     const cls = render(ok).match(/^<div[^>]*class="([^"]*)"/)?.[1] ?? "";
     expect(cls).toContain("absolute");
-    expect(cls).toContain("top-full");
+    expect(cls).toContain("bottom-full");
+    expect(cls).not.toContain("top-full");
   });
 
-  // Банер стоїть між блоками «Кроки» й «Оцінка сумісності груп»: проміжок space-y-6 = 24 px, банер заввишки 30 px
-  // (border 2 + py-1 8 + рядок 20) центровано в ньому, тож він на 3 px заходить на край кожного з блоків.
-  it("банер центровано між кроками й оцінкою: зсув -3px від низу кроків, розмір не зменшено", () => {
+  // Банер стоїть між шапкою (GroupMatch) і блоком «Кроки». Проміжок = py-8 у main (32 px) + поле space-y-6 перед кроками
+  // (24 px) = 56 px на desktop (py-6 + 24 = 48 px на мобільному). Банер заввишки 30 px (border 2 + py-1 8 + рядок 20)
+  // центровано: 13 px (desktop) і 9 px (мобільний) від верху кроків, тобто по 13 px / 9 px до шапки й до кроків.
+  it("банер центровано між шапкою й кроками, розмір не зменшено", () => {
     const html = render(ok);
     const wrapper = html.match(/^<div[^>]*class="([^"]*)"/)?.[1] ?? "";
-    expect(wrapper).toContain("mt-[-3px]");
-    expect(wrapper).not.toContain("bottom-full");
+    expect(wrapper).toContain("mb-[9px]");
+    expect(wrapper).toContain("md:mb-[13px]");
     expect(html).toContain("py-1 ");
     expect(html).toContain("h-6 w-6");
   });
