@@ -292,17 +292,21 @@ export default function DisciplineDetail({
         ))}
 
         {groups.length > 0 && (
-          <section className="space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h4 className="text-[15px] font-semibold leading-6">Академічні групи</h4>
-              <Chip tone="neu">{`${progress.verified} з ${progress.total} перевірено`}</Chip>
+          <section className="space-y-2">
+            {/* Заголовок і рядок масового підтвердження щільно разом: пояснення читається як підзаголовок.
+                Нижній відступ до карток груп дорівнює видимому проміжку між заголовком і поясненням. */}
+            <div className="space-y-1 pb-2">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h4 className="text-[15px] font-semibold leading-6">Академічні групи</h4>
+                <Chip tone="neu">{`${progress.verified} з ${progress.total} перевірено`}</Chip>
+              </div>
+              <BulkConfirmButton
+                disciplineName={discipline.name}
+                groups={groups}
+                revision={revision}
+                onChanged={onChanged}
+              />
             </div>
-            <BulkConfirmButton
-              disciplineName={discipline.name}
-              groups={groups}
-              revision={revision}
-              onChanged={onChanged}
-            />
             {confirmGroup.error && (
               <p className="text-small text-muted">{groupConfirmErrorLabel(confirmGroup.variables?.name)}</p>
             )}
