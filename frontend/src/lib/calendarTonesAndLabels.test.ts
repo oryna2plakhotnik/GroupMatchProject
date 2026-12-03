@@ -80,6 +80,11 @@ describe("внутрішня накладка групи відрізняєть�
     expect(eventAriaLabel(cross, ctx("FULL"), a1)).toContain("перетин варіантів");
   });
 
+  it("FIXED_LECTURES — реальний перетин обов'язкових занять: позначається як перетин, а не нейтрально (issue #205)", () => {
+    const fixed = source([overlap(["l1", "l2"], "FIXED_LECTURES")]);
+    expect(lessonTone(fixed, ctx("FULL"), a1)).toBe("warn");
+  });
+
   it("ALTERNATIVE_GROUPS лишається нейтральним", () => {
     const alt = source([overlap(["l1", "l2"], "ALTERNATIVE_GROUPS")]);
     expect(["ok", "plain"]).toContain(lessonTone(alt, ctx("FULL"), a1));

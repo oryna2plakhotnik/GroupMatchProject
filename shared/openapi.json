@@ -1950,7 +1950,8 @@
             "enum": [
               "CROSS_DISCIPLINE",
               "INTERNAL_GROUP",
-              "ALTERNATIVE_GROUPS"
+              "ALTERNATIVE_GROUPS",
+              "FIXED_LECTURES"
             ],
             "title": "Kind"
           },

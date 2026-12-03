@@ -45,7 +45,8 @@ function badgeOf(o: CalendarOverlapDTO, forced: boolean): Badge {
 
 /** Порядок у списку: неминучі, «за будь-якої групи», не встановлені, ті, що можна уникнути, решта. */
 function rank(o: CalendarOverlapDTO, forced: boolean): number {
-  if (o.kind !== "CROSS_DISCIPLINE") return o.kind === "INTERNAL_GROUP" ? 0 : 4;
+  // Перетин обов'язкових лекцій дисципліни без груп (`FIXED_LECTURES`) оцінюється за `isInevitable`, як перетин дисциплін.
+  if (o.kind !== "CROSS_DISCIPLINE" && o.kind !== "FIXED_LECTURES") return o.kind === "INTERNAL_GROUP" ? 0 : 4;
   if (o.isInevitable === true) return 0;
   if (o.isInevitable === null) return forced ? 1 : 2;
   return 3;
