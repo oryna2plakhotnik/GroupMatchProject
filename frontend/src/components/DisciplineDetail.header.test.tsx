@@ -96,15 +96,36 @@ describe("DisciplineDetail: чип зіставлення «Відповідни
   });
 });
 
-describe("DisciplineDetail: чип повноти «Повнота»", () => {
-  it("повні дані", () => {
-    expect(render({ discipline: { dataComplete: true } })).toContain("Повнота: Дані повні");
+describe("DisciplineDetail: чип повноти даних", () => {
+  it("повні дані: чип без підпису «Повнота:»", () => {
+    const html = render({ discipline: { dataComplete: true } });
+    expect(html).toContain("Дані повні");
+    expect(html).not.toContain("Повнота:");
   });
 
   it("неповні дані: підтверджений відповідник не означає повноти груп", () => {
     const html = render({ discipline: { status: "CONFIRMED", dataComplete: false } });
     expect(html).toContain("Відповідник: Підтверджено");
-    expect(html).toContain("Повнота: Дані неповні");
+    expect(html).toContain("Дані неповні");
+    expect(html).not.toContain("Повнота:");
+  });
+});
+
+describe("DisciplineDetail: кнопка «Підтвердити розклад» у шапці", () => {
+  it("стоїть біля назви дисципліни, зліва від меню дій, а не в блоці груп", () => {
+    const html = render();
+    const button = html.indexOf('aria-label="Підтвердити розклад: Алгоритми та структури даних"');
+    const menu = html.indexOf('aria-label="Дії з дисципліною: Алгоритми та структури даних"');
+    const groupsHeading = html.indexOf("Академічні групи");
+    expect(button).toBeGreaterThan(-1);
+    expect(button).toBeLessThan(menu);
+    expect(menu).toBeLessThan(groupsHeading);
+    expect(html.indexOf("Підтвердити розклад")).toBeLessThan(groupsHeading);
+  });
+
+  it("без непідтверджених груп кнопки немає", () => {
+    const confirmed = { ...group(), status: "COMPLETE" } as GroupDTO;
+    expect(render({ groups: [confirmed] })).not.toContain("Підтвердити розклад");
   });
 });
 

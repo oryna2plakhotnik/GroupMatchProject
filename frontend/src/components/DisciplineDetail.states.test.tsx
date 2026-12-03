@@ -101,6 +101,29 @@ describe("DisciplineDetail: спільні лекції", () => {
     }
   });
 
+  // Фрагмент блоку лекцій: від його заголовка до таблиці, щоб не плутати з чипами шапки й груп.
+  const lecturesHeader = (h: string) => h.slice(h.indexOf("Спільні лекції"), h.indexOf("<table"));
+
+  it("чип «Дані повні» біля лекцій, коли всі розміщені в календарі", () => {
+    expect(lecturesHeader(html)).toContain("Дані повні");
+    expect(lecturesHeader(html)).not.toContain("Дані неповні");
+  });
+
+  it("чип «Дані неповні» біля лекцій, коли в одній немає дня чи часу", () => {
+    const unplaced = lesson("lec", {
+      type: "LECTURE",
+      groupIds: [],
+      day: null,
+      startTime: null,
+      endTime: null,
+      weeks: null,
+      calendarPlacement: { status: "UNPLACED", reasons: ["MISSING_DAY"] },
+    });
+    const partial = render({ groups: [g1], lessons: [lesson("p1"), unplaced] });
+    expect(lecturesHeader(partial)).toContain("Дані неповні");
+    expect(lecturesHeader(partial)).not.toContain("Дані повні");
+  });
+
   it("блок лекцій не з'являється, коли спільних лекцій немає", () => {
     const none = render({ groups: [group("g1", "1", ["p1"])], lessons: [lesson("p1")] });
     expect(none).not.toContain("Спільні лекції");

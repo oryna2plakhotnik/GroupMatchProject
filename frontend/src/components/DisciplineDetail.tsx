@@ -41,7 +41,7 @@ import Icon from "../ui/Icon";
 import Menu from "../ui/Menu";
 import StatusChip from "../ui/StatusChip";
 import AttendanceButton, { useAttendanceToggle } from "./AttendanceButton";
-import BulkConfirmButton from "./BulkConfirmButton";
+import BulkConfirmButton, { BulkConfirmFeedback, useBulkConfirm } from "./BulkConfirmButton";
 import DeleteDialog, { type DeleteTarget } from "./DeleteDialog";
 import DisciplineEditForm from "./DisciplineEditForm";
 import DuplicateResolution from "./DuplicateResolution";
@@ -147,6 +147,9 @@ export default function DisciplineDetail({
   const mappingView = disciplineStatusView(discipline.status);
   const completeView = dataCompleteView(discipline.dataComplete);
   const progress = groupProgress(groups);
+  const bulk = useBulkConfirm({ groups, revision, onChanged });
+  // Спільна лекція без дня, часу чи тижнів блокує підтвердження групи, тому її повноту показуємо так само, як групи.
+  const lecturesComplete = lectures.every((l) => l.calendarPlacement.status !== "UNPLACED");
   // Порожня дисципліна без відповідника чи з підтвердженою відсутністю занять має власну панель з діями.
   const emptyPanel = groups.length === 0 && (notFound || noScheduledClasses);
   const hasCourses = courses.length > 0;
@@ -211,14 +214,17 @@ export default function DisciplineDetail({
           <h3 ref={heading} tabIndex={-1} className="text-h3 outline-none">
             {discipline.name}
           </h3>
-          {disciplineMenu.length > 0 && (
-            <Menu
-              id={`discipline-menu-${discipline.id}`}
-              label={`Дії з дисципліною: ${discipline.name}`}
-              busy={busy}
-              items={disciplineMenu}
-            />
-          )}
+          <div className="flex shrink-0 items-center gap-2">
+            <BulkConfirmButton bulk={bulk} disciplineName={discipline.name} />
+            {disciplineMenu.length > 0 && (
+              <Menu
+                id={`discipline-menu-${discipline.id}`}
+                label={`Дії з дисципліною: ${discipline.name}`}
+                busy={busy}
+                items={disciplineMenu}
+              />
+            )}
+          </div>
         </div>
         {/* Два окремі стани: зіставлення з розкладом і повнота даних груп. Підтверджений відповідник не означає повноти. */}
         <div className="flex flex-wrap items-center gap-2">
@@ -227,12 +233,13 @@ export default function DisciplineDetail({
           ) : (
             <>
               <StatusChip view={{ ...mappingView, label: `Відповідник: ${mappingView.label}` }} />
-              <StatusChip view={{ ...completeView, label: `Повнота: ${completeView.label}` }} />
+              <StatusChip view={completeView} />
             </>
           )}
           {discipline.provenance.addedManually && <StatusChip view={MANUAL_VIEW} />}
           {edited && <StatusChip view={edited} />}
         </div>
+        <BulkConfirmFeedback bulk={bulk} />
       </div>
 
       <div className="space-y-3.5">
@@ -264,7 +271,10 @@ export default function DisciplineDetail({
         {lectures.length > 0 && (
           <section className="rounded-ctl bg-soft px-4 py-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <h4 className="text-[15px] font-semibold leading-6">Спільні лекції</h4>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h4 className="text-[15px] font-semibold leading-6">Спільні лекції</h4>
+                <StatusChip view={dataCompleteView(lecturesComplete)} />
+              </div>
               <span className="text-small text-muted">Обов’язкові для всіх груп</span>
             </div>
             <LessonTable
@@ -293,19 +303,9 @@ export default function DisciplineDetail({
 
         {groups.length > 0 && (
           <section className="space-y-2">
-            {/* Заголовок і рядок масового підтвердження щільно разом: пояснення читається як підзаголовок.
-                Нижній відступ до карток груп дорівнює видимому проміжку між заголовком і поясненням. */}
-            <div className="space-y-1 pb-2">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h4 className="text-[15px] font-semibold leading-6">Академічні групи</h4>
-                <Chip tone="neu">{`${progress.verified} з ${progress.total} перевірено`}</Chip>
-              </div>
-              <BulkConfirmButton
-                disciplineName={discipline.name}
-                groups={groups}
-                revision={revision}
-                onChanged={onChanged}
-              />
+            <div className="flex flex-wrap items-center gap-2.5 pb-2">
+              <h4 className="text-[15px] font-semibold leading-6">Академічні групи</h4>
+              <Chip tone="neu">{`${progress.verified} з ${progress.total} перевірено`}</Chip>
             </div>
             {confirmGroup.error && (
               <p className="text-small text-muted">{groupConfirmErrorLabel(confirmGroup.variables?.name)}</p>
