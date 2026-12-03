@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import StartPage from "./StartPage";
+import startPageSource from "./StartPage.tsx?raw";
 
 // Вступ на `/` (US-00, US-01; епік 6 §6.1) і кнопка демо-даних (7.3): розмітка до створення сесії, без запитів до API.
 beforeEach(() => {
@@ -66,13 +67,28 @@ describe("StartPage: вступ", () => {
     expect(t).not.toContain("перевіряється лише сумісність занять");
   });
 
-  it("містить кнопку «Спробувати на демо-даних» і форму «Почати роботу»", () => {
+  it("містить блок демо «Хочете спершу подивитися, як це працює?» із кнопкою «Протестувати демо» і форму «Почати роботу»", () => {
     const t = text(render());
-    expect(t).toContain("Спробувати на демо-даних");
+    expect(t).toContain("Хочете спершу подивитися, як це працює?");
+    expect(t).toContain("Відкрийте готовий приклад розкладу без завантаження власних файлів");
+    expect(t).not.toContain("власних файлів.");
+    expect(t).toContain("Протестувати демо");
     expect(t).toContain("Почати роботу");
   });
 
-  it("пояснює, що демо-дані знеособлені й не є вашими", () => {
-    expect(text(render())).toMatch(/демо-дані|демонстраційн/i);
+  it("старий блок демо («Спробувати без власних файлів», «Спробувати на демо-даних») прибрано", () => {
+    const t = text(render());
+    expect(t).not.toContain("Спробувати без власних файлів");
+    expect(t).not.toContain("Спробувати на демо-даних");
+  });
+
+  it("плитка блоку демо з іконкою ракети", () => {
+    expect(startPageSource).toContain('<Icon name="rocket"');
+    expect(startPageSource).not.toContain('<Icon name="play"');
+  });
+
+  it("кнопка демо — залита (tonal) зі стрілкою, а не друга головна кнопка «Почати роботу»", () => {
+    const html = render();
+    expect(html).toMatch(/bg-sel[^>]*>(<svg.*?<\/svg>)?\s*Протестувати демо\s*(<svg|<\/button>)/s);
   });
 });

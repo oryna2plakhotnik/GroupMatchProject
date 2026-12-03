@@ -73,7 +73,7 @@ export default function StartPage() {
     setWeekCount(String(Math.min(WEEKS_MAX, Math.max(WEEKS_MIN, shownWeeks + delta))));
 
   return (
-    <div className="mx-auto w-full max-w-[848px] space-y-8 md:space-y-10 md:pt-4">
+    <div className="mx-auto w-full max-w-[848px] space-y-4 md:space-y-5 -mt-2.5 md:-mt-1">
       <div className="space-y-4 text-center">
         <p className="mx-auto inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-ink">
           <Icon name="calendar" size={14} />4 кроки · від ІНП до звіту
@@ -102,7 +102,7 @@ export default function StartPage() {
             create.mutate();
           }}
         >
-          <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_255px]">
+          <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_255px] [&>div]:gap-2.5">
             <div className="flex min-w-0 flex-col gap-1.5">
               <span id="semester-label" className="text-small font-medium leading-[18px]">
                 Семестр
@@ -118,7 +118,7 @@ export default function StartPage() {
                     key={option.value}
                     className={`flex flex-1 cursor-pointer items-center justify-center rounded-md border px-2 text-small font-medium focus-within:outline focus-within:outline-2 focus-within:outline-halo ${
                       semester === option.value
-                        ? "border-outline bg-sel text-ink"
+                        ? "border-transparent bg-sel text-ink"
                         : "border-transparent text-muted hover:bg-info-bg"
                     }`}
                   >
@@ -176,15 +176,26 @@ export default function StartPage() {
         <ErrorNote error={create.error} />
       </Card>
 
-      <Card className="space-y-2.5">
-        <h2 className="text-h3">Спробувати без власних файлів</h2>
-        <p className="text-small">
-          Демо-дані — знеособлені зразки ІНП і розкладу (весняний семестр). Кнопка створить нову сесію й завантажить їх
-          так само, як ви завантажили б власні файли. Перевірку даних і запуск аналізу ви виконуєте самі.
-        </p>
-        <Button type="button" variant="secondary" loading={demo.isPending} onClick={askDemo}>
-          Спробувати на демо-даних
-        </Button>
+      <Card className="space-y-3">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-ctl border border-line-strong bg-soft text-accent">
+            <Icon name="rocket" size={20} />
+          </span>
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <h2 className="text-h3">Хочете спершу подивитися, як це працює?</h2>
+            <p className="text-small text-muted">Відкрийте готовий приклад розкладу без завантаження власних файлів</p>
+          </div>
+          <Button
+            type="button"
+            variant="tonal"
+            iconRight="arrow-right"
+            loading={demo.isPending}
+            onClick={askDemo}
+            className="shrink-0 max-sm:w-full md:w-[255px]"
+          >
+            Протестувати демо
+          </Button>
+        </div>
         <ErrorNote error={demo.error} />
       </Card>
       <ConfirmDialog
@@ -200,7 +211,7 @@ export default function StartPage() {
         У цьому браузері вже є сесія. Демо створить нову, а доступ до поточної в цьому браузері буде втрачено.
       </ConfirmDialog>
 
-      <div className="grid gap-4 md:grid-cols-2 md:gap-6">
+      <div className="grid gap-2 md:grid-cols-2 md:gap-3">
         <Card className="space-y-2">
           <h2 className="flex items-center gap-2 text-h3">
             <Icon name="check-circle" size={18} className="text-ok-fg" />
