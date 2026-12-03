@@ -61,6 +61,9 @@ export default function AddDataPage() {
           </Alert>
         )}
 
+        {/* До першого завантаження: що зчитується, для чого й як довго зберігається (US-02). Згорнуто за замовчуванням. */}
+        <PrivacyNote />
+
         <div className={`grid gap-4 md:grid-cols-2 ${initial ? "items-stretch" : "items-start"}`}>
           <InpUpload file={inpFile} revision={meta.inputRevision} onChanged={refresh} />
           <ScheduleUpload files={data.files} revision={meta.inputRevision} inpReady={ready} onChanged={refresh} />
@@ -86,11 +89,8 @@ export default function AddDataPage() {
           )}
         </div>
 
-        {/* Довідка під основною дією: згорнута за замовчуванням, гарантії конфіденційності видно завжди (US-02). */}
-        <div className="space-y-2">
-          <PrivacyNote />
-          <DataPrepGuide collapsible />
-        </div>
+        {/* Довідка під основною дією: згорнута за замовчуванням. */}
+        <DataPrepGuide collapsible />
       </div>
     </div>
   );

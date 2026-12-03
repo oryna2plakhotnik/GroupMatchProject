@@ -17,14 +17,17 @@ describe("AddDataPage: порядок блоків", () => {
     expect(at(addPage, "<Stepper")).toBeLessThan(at(addPage, "max-w-[848px]"));
   });
 
-  it("акордеони — після блоків завантаження й дії переходу до перевірки", () => {
+  it("«Як обробляються ваші дані» — над картками завантаження (US-02: пояснено до першого завантаження)", () => {
+    expect(at(addPage, "<PrivacyNote")).toBeLessThan(at(addPage, "<InpUpload"));
+    expect(at(addPage, "<PrivacyNote")).toBeLessThan(at(addPage, "<ScheduleUpload"));
+  });
+
+  it("довідка «Які файли потрібні» — після блоків завантаження й дії переходу до перевірки", () => {
     const upload = at(addPage, "<ScheduleUpload");
     const next = at(addPage, "Перейти до перевірки");
-    const privacy = at(addPage, "<PrivacyNote");
     const guide = at(addPage, "<DataPrepGuide");
     expect(upload).toBeLessThan(next);
-    expect(next).toBeLessThan(privacy);
-    expect(privacy).toBeLessThan(guide);
+    expect(next).toBeLessThan(guide);
   });
 
   it("PrivacyNote показується завжди, а не лише поки ІНП не завантажено", () => {

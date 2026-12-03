@@ -153,6 +153,7 @@ describe("акордеони: коротший текст зі збережен�
   it("«Як обробляються ваші дані» стала коротшою, гарантії лишаються", () => {
     const items = [...render(<PrivacyNote />).matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => plain(m[1] ?? "").trim());
     expect(items).toHaveLength(4);
-    expect(items.join("").length).toBeLessThanOrEqual(400); // було ~430
+    // Було ~430; 400 вистачало, доки текст не містив мети зчитування («щоб показати перелік…», US-02 «для чого»).
+    expect(items.join("").length).toBeLessThanOrEqual(430);
   });
 });
