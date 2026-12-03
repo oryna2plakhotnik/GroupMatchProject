@@ -38,7 +38,8 @@ describe("ReportNotice", () => {
   // Макет Stitch «Крок 4 · Варіант 2»: компактний банер, заголовок і пояснення в одному рядку.
   it("заголовок і пояснення в одному рядку (без блокових абзаців) дрібним шрифтом", () => {
     const html = render(ok);
-    expect(html).not.toContain("<p");
+    // Не `<p`: цей префікс збігся б із `<path` в іконці.
+    expect(html).not.toMatch(/<p[ >]/);
     expect(html).toContain("text-[13px]");
     expect(html.indexOf("Звіт завантажено")).toBeLessThan(html.indexOf("HTML-файл збережено"));
   });

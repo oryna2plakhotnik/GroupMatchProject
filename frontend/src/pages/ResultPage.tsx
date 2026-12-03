@@ -96,7 +96,7 @@ export default function ResultPage() {
   );
 
   return (
-    <div className="mx-auto w-full space-y-6">
+    <div className="relative mx-auto w-full space-y-6">
       <h1 className="sr-only">Результат аналізу</h1>
       {shownNote && <ReportNotice note={shownNote} onDismiss={() => setReportNote(null)} />}
       <Stepper current={4} />
