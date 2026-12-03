@@ -59,6 +59,13 @@ describe("звіт: розділ «Неминучий за будь-якої г�
     expect(intro(forcedConflictsPartial)).toContain("Лише для перевіреної частини");
   });
 
+  it("вступ пояснює склад «Неминучі: щонайменше N» зі сторінки: пари `true` + по одній накладці на дисципліну розділу", () => {
+    const t = plain(section(build(forcedConflicts)));
+    expect(t).toContain("щонайменше N");
+    expect(t).toContain("по одній накладці на кожну дисципліну цього розділу");
+    expect(t).toContain("не мають спільних пар");
+  });
+
   it("за PARTIAL: межі доведення — лише перевірена частина", () => {
     const t = plain(section(build(forcedConflictsPartial)));
     expect(t).toContain("Межі доведення: лише перевірена частина");
