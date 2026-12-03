@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 // PR3: рестайлінг «Refined Midnight & Mint» (handoff FINAL v2, groupmatch_design_system.md).
-// Тести перевіряють токени, контраст (WCAG AA 4.5:1 для тексту, 3:1 для функціональних меж), шрифти
-// та відсутність заборонених прийомів (довільні HEX, opacity для disabled, blur, тіні, градієнти).
+// Тести перевіряють токени, контраст (WCAG AA 4.5:1 для тексту, 3:1 для меж), шрифти
+// та відсутність заборонених прийомів (довільні кольори, opacity для disabled, blur, тіні, градієнти).
 
 type Rgb = [number, number, number];
 const lum = (hex: string) => {
@@ -21,7 +21,7 @@ interface TwConfig {
     extend: {
       colors: Palette;
       fontFamily: Record<string, string[]>;
-      borderRadius: Record<string, string>;
+      borderRadius: Record<string, string | undefined>;
       fontSize: Record<string, [string, { lineHeight: string }]>;
     };
   };
@@ -34,11 +34,22 @@ const colors = config.theme.extend.colors;
 const flat = (name: string) => colors[name] as string;
 const role = (name: string) => colors[name] as { bg: string; bd: string; fg: string };
 
-const sources = import.meta.glob(["../**/*.{ts,tsx,css}", "../../index.html"], {
+// Vitest віддає порожній рядок для `.css`, навіть із `?raw` (скан був би порожнім), тож index.css читаємо напряму.
+const fsModule = "node:fs";
+const fs = (await import(/* @vite-ignore */ fsModule)) as { readFileSync(p: URL, enc: string): string };
+const stripComments = (text: string) =>
+  text
+    .split("/*")
+    .map((part, n) => (n === 0 ? part : part.slice(part.indexOf("*/") + 2)))
+    .join("");
+const cssText = fs.readFileSync(new URL("../index.css", import.meta.url), "utf-8");
+
+const rawSources = import.meta.glob(["../**/*.{ts,tsx}", "../../index.html"], {
   query: "?raw",
   import: "default",
   eager: true,
 }) as Record<string, string>;
+const sources: Record<string, string> = { ...rawSources, "../index.css": stripComments(cssText) };
 const productionSources = Object.entries(sources).filter(
   ([path]) => !/\.test\.tsx?$/.test(path) && !path.includes("/report/") && !path.includes("/dev/"),
 );
@@ -133,6 +144,14 @@ describe("контраст", () => {
   it("межа помилкового поля err-line ≥ 3:1", () => {
     for (const s of surfaces()) expect(contrast((colors.err as Record<string, string>).line, s)).toBeGreaterThanOrEqual(3);
   });
+
+  // Рев'ю #212, п. 1: `outline` (4.0:1 на soft) — колір меж, а не тексту; `placeholder:text-outline` був нижчий за 4.5:1.
+  it("колір `outline` не використовується для тексту (лише для меж), placeholder — text-muted", () => {
+    const offenders = productionSources.filter(([, text]) => /\btext-outline\b/.test(text)).map(([path]) => path);
+    expect(offenders).toEqual([]);
+    expect(src("/ui/Field.tsx")).toContain("placeholder:text-muted");
+    expect(contrast(flat("muted"), flat("soft"))).toBeGreaterThanOrEqual(4.5);
+  });
 });
 
 describe("типографіка й радіуси", () => {
@@ -144,24 +163,26 @@ describe("типографіка й радіуси", () => {
   });
 
   it("шкала розмірів за handoff", () => {
-    const fs = config.theme.extend.fontSize;
-    expect(fs["headline-lg"][0]).toBe("24px");
-    expect(fs["headline-lg"][1].lineHeight).toBe("32px");
-    expect(fs["body-md"][0]).toBe("14px");
-    expect(fs["body-sm"][0]).toBe("13px");
-    expect(fs["mono-sm"][0]).toBe("12px");
-    expect(fs.h1[0]).toBe("24px");
-    expect(fs.body[0]).toBe("14px");
-    expect(fs.small[0]).toBe("13px");
+    const fs2 = config.theme.extend.fontSize;
+    expect(fs2["headline-lg"][0]).toBe("24px");
+    expect(fs2["headline-lg"][1].lineHeight).toBe("32px");
+    expect(fs2["body-md"][0]).toBe("14px");
+    expect(fs2["body-sm"][0]).toBe("13px");
+    expect(fs2["mono-sm"][0]).toBe("12px");
+    expect(fs2.h1[0]).toBe("24px");
+    expect(fs2.body[0]).toBe("14px");
+    expect(fs2.small[0]).toBe("13px");
   });
 
-  it("радіуси 4 / 8 / 12", () => {
+  // Рев'ю #212, п. 2: перевизначення `DEFAULT`/`md`/`sm` змінило радіуси в календарі та інших місцях, яких PR не мав чіпати.
+  // Радіуси 8/12 з handoff — окремі токени `rounded-ctl` і `rounded-card`; стандартні Tailwind-радіуси не чіпаємо.
+  it("радіуси handoff — окремі токени ctl 8px і card 12px; DEFAULT, sm, md не перевизначені", () => {
     const r = config.theme.extend.borderRadius;
-    expect(r.sm).toBe("4px");
-    expect(r.DEFAULT).toBe("8px");
-    expect(r.md).toBe("12px");
     expect(r.ctl).toBe("8px");
     expect(r.card).toBe("12px");
+    expect(r.DEFAULT).toBeUndefined();
+    expect(r.sm).toBeUndefined();
+    expect(r.md).toBeUndefined();
   });
 
   it("шрифти підключено локально через Fontsource (без CDN)", () => {
@@ -177,43 +198,45 @@ describe("типографіка й радіуси", () => {
 });
 
 describe("заборонені прийоми", () => {
-  const scan = (re: RegExp) =>
-    productionSources.filter(([, text]) => re.test(text)).map(([path]) => path);
+  const scan = (re: RegExp) => productionSources.filter(([, text]) => re.test(text)).map(([path]) => path);
 
-  it("немає довільних HEX у production-коді (крім report/ і dev/)", () => {
+  it("немає довільних кольорів у production-коді (крім report/ і dev/): HEX у класах, rgb()/hsl(), black/white", () => {
     expect(scan(/#[0-9a-fA-F]{6}\b/)).toEqual([]);
+    expect(scan(/\[#[0-9a-fA-F]{3,8}\]/)).toEqual([]);
+    expect(scan(/\b(rgba?|hsla?)\(/)).toEqual([]);
+    expect(scan(/\b(bg|text|border|ring|outline|fill|stroke|divide)-(black|white)\b/)).toEqual([]);
   });
 
-  it("disabled/busy-стани без opacity", () => {
+  it("disabled/busy-стани без opacity (включно з index.css)", () => {
     expect(scan(/disabled:opacity-|opacity-50|opacity-60|:disabled[^}]*opacity/)).toEqual([]);
+    expect(src("/index.css")).not.toContain("opacity");
   });
 
   it("немає blur, тіней і градієнтів", () => {
     expect(scan(/backdrop-blur|shadow-(sm|md|lg|xl|2xl)|\bshadow\b|bg-gradient|linear-gradient/)).toEqual([]);
   });
 
-  it("data-URI галочки чекбокса використовує on-primary #FFFFFF", async () => {
-    // Vitest віддає порожній рядок для `.css`, навіть із `?raw`, тож читаємо файл напряму.
-    const fsModule = "node:fs";
-    const fs = (await import(/* @vite-ignore */ fsModule)) as { readFileSync(p: URL, enc: string): string };
-    const css = fs.readFileSync(new URL("../index.css", import.meta.url), "utf-8");
+  it("data-URI галочки чекбокса використовує on-primary #FFFFFF", () => {
+    const css = src("/index.css");
     expect(css).not.toContain("%23F2F4FF");
     expect(css).toContain("%23FFFFFF");
   });
 
-  it("index.css: disabled-стани без opacity", async () => {
-    const fsModule = "node:fs";
-    const fs = (await import(/* @vite-ignore */ fsModule)) as { readFileSync(p: URL, enc: string): string };
-    const css = fs.readFileSync(new URL("../index.css", import.meta.url), "utf-8");
-    // Без коментарів; скидання `opacity: 1` у блоці forced-colors дозволене.
-    const code = css.split("/*").map((part, n) => (n === 0 ? part : part.slice(part.indexOf("*/") + 2))).join("");
-    expect(code.includes("opacity-")).toBe(false);
-    expect(code.includes("opacity: 0") || code.includes("opacity: .")).toBe(false);
+  // Рев'ю #212, п. 3: без opacity вимкнений вибраний чекбокс мав вигляд увімкненого (`:checked` стоїть після `:disabled`).
+  it("вимкнений вибраний .gm-choice має власне правило після :checked", () => {
+    const css = src("/index.css");
+    const disabledChecked = css.indexOf(".gm-choice:checked:disabled");
+    expect(disabledChecked, "правило .gm-choice:checked:disabled").toBeGreaterThan(-1);
+    expect(disabledChecked).toBeGreaterThan(css.indexOf(".gm-choice:checked {"));
   });
 
-  it("підкладка діалогу — суцільний токен surface/80 без blur", () => {
-    const dialog = src("/ui/ConfirmDialog.tsx");
-    expect(dialog).toContain("backdrop:bg-page/80");
-    expect(dialog).not.toContain("black/60");
+  // Рев'ю #212, п. 6: у ConfirmDialog межа border-line (1.6:1) зливається зі скрімом; Modal уже має line-strong.
+  it("діалоги: суцільна підкладка bg-page/80 без blur і межа line-strong в обох", () => {
+    for (const file of ["/ui/ConfirmDialog.tsx", "/ui/Modal.tsx"]) {
+      const text = src(file);
+      expect(text, file).toContain("backdrop:bg-page/80");
+      expect(text, file).toContain("border-line-strong");
+      expect(text, file).not.toContain("black/60");
+    }
   });
 });
