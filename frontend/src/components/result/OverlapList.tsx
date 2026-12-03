@@ -22,7 +22,7 @@ interface Props {
   classificationMode: "GLOBAL" | "LOCAL" | "NONE";
   /**
    * Пари блоку `forcedConflicts` («неминучий за будь-якої групи», `forcedPairKeys`): замість «Не встановлено» вони
-   * отримують мітку «Неминучий за будь-якої групи». Неминучість стосується дисципліни (кожна її група має накладку),
+   * отримують мітку «Накладка неминуча для дисципліни» (тон warn, не err, як у «Неминучий» для `true`). Неминучість стосується дисципліни (кожна її група має накладку),
    * а не окремої пари: `isInevitable` пари лишається `null`, тож це не мітка «Неминучий» для `true`.
    */
   forcedPairs?: ReadonlySet<string>;
@@ -40,7 +40,7 @@ interface Badge {
  * Альтернативні групи однієї дисципліни й внутрішня накладка — окремі види, не змішуються з перетином між дисциплінами.
  */
 function badgeOf(o: CalendarOverlapDTO, forced: boolean): Badge {
-  if (forced && o.kind === "CROSS_DISCIPLINE" && o.isInevitable === null) return { label: "Неминучий за будь-якої групи", tone: "err", icon: "alert" };
+  if (forced && o.kind === "CROSS_DISCIPLINE" && o.isInevitable === null) return { label: "Накладка неминуча для дисципліни", tone: "warn", icon: "alert" };
   if (o.kind === "ALTERNATIVE_GROUPS") return { label: "Альтернативи", tone: "neu", icon: "info" };
   if (o.kind === "INTERNAL_GROUP") return { label: "Накладка в групі", tone: "warn", icon: "alert" };
   if (o.isInevitable === true) return { label: "Неминучий", tone: "err", icon: "alert" };

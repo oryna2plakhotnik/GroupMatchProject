@@ -53,6 +53,12 @@ describe("звіт: розділ «Неминучий за будь-якої г�
     expect(t).toContain("заміна створює інший перетин");
   });
 
+  it("вступ розділу сам називає межу: FULL — без застережень, PARTIAL — лише перевірена частина", () => {
+    const intro = (a: AnalysisDTO) => plain(section(build(a))).split("Дисципліна Р")[0];
+    expect(intro(forcedConflicts)).not.toContain("перевіреної частини");
+    expect(intro(forcedConflictsPartial)).toContain("Лише для перевіреної частини");
+  });
+
   it("за PARTIAL: межі доведення — лише перевірена частина", () => {
     const t = plain(section(build(forcedConflictsPartial)));
     expect(t).toContain("Межі доведення: лише перевірена частина");

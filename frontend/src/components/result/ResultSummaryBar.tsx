@@ -38,7 +38,7 @@ function outcomeView(analysis: AnalysisDTO): OutcomeView {
  * «Неминучі», «Можна уникнути», «Не встановлено» (`isInevitable` = true / false / null) і «Накладка в групі». Кожна дисципліна блоку
  * `forcedConflicts` («неминучий за будь-якої групи») дає щонайменше одну неминучу накладку, а блоки різних дисциплін
  * не мають спільних пар, тож «Неминучі» = неминучі пари + дисципліни блоку, зі словом «щонайменше». Пари блоку в
- * переліку мають мітку «Неминучий за будь-якої групи» і в «Не встановлено» не рахуються.
+ * переліку мають мітку «Накладка неминуча для дисципліни» і в «Не встановлено» не рахуються.
  * Замінює перелік попереджень; лише подання даних результату. Перетини «альтернативні групи однієї дисципліни» не є
  * конфліктом і не рахуються. Лічильники — пари загального огляду, а не накладки особистого плану студента.
  */
@@ -53,7 +53,7 @@ export default function ResultSummaryBar({ analysis, actions }: Props) {
   const inevitable = cross.filter((o) => o.isInevitable === true).length;
   const avoidable = cross.filter((o) => o.isInevitable === false).length;
   const internal = details.calendarOverlaps.filter((o) => o.kind === "INTERNAL_GROUP").length;
-  // Пари блоку `forcedConflicts` у переліку мають мітку «Неминучий за будь-якої групи», а не «Не встановлено»:
+  // Пари блоку `forcedConflicts` у переліку мають мітку «Накладка неминуча для дисципліни», а не «Не встановлено»:
   // щоб шапка й перелік збігалися, «Не встановлено» їх не рахує. Сама пара не `true`, але в кожній дисципліні блоку
   // хоча б одна накладка неминуча (кожна група має накладку із заняттям, обов'язковим за будь-якого вибору), а пари
   // різних блоків різні: нижня межа неминучих накладок — неминучі пари + дисципліни блоку.
@@ -91,11 +91,9 @@ export default function ResultSummaryBar({ analysis, actions }: Props) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="text-small text-muted">Накладки:</span>
           {inevitableTotal > 0 && (
-            <span title={forcedDisciplines > 0 ? "Неминучі пари плюс по одній накладці на кожну дисципліну з міткою «Неминучий за будь-якої групи»" : undefined}>
-              <Chip tone="err" icon="alert">
-                {inevitableLabel}
-              </Chip>
-            </span>
+            <Chip tone="err" icon="alert">
+              {inevitableLabel}
+            </Chip>
           )}
           {avoidable > 0 && (
             <Chip tone="info" icon="sliders">

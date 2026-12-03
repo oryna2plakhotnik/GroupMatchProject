@@ -1,11 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { compatible, forcedConflicts, forcedConflictsPartial, noSolution, partial } from "../../dev/fixtures/analysis";
+import { compatible, forcedConflicts, forcedConflictsPartial, noSolution, partial, timedOut } from "../../dev/fixtures/analysis";
 import type { AnalysisDTO } from "../../api";
 import ResultSummaryBar from "./ResultSummaryBar";
 import ResultView from "./ResultView";
 
-// «Неминучий за будь-якої групи» на /result: пари позначено в «Перетини занять», окремого блоку немає, у шапці
+// Пари блоку «неминучий за будь-якої групи» на /result (мітка «Накладка неминуча для дисципліни»): пари позначено в «Перетини занять», окремого блоку немає, у шапці
 // «Неминучі» — «щонайменше N» (неминучі пари + дисципліни блоку; рішення Т1/Т2). Повний виклад — лише в HTML-звіті.
 
 const noop = () => {};
@@ -15,23 +15,23 @@ const text = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " "
 const count = (t: string, s: string) => t.split(s).length - 1;
 
 describe("сторінка: пари з блоку позначено в «Перетини занять»", () => {
-  it("мітка «Неминучий за будь-якої групи» на трьох парах; окремого блоку (заголовка) немає", () => {
+  it("мітка «Накладка неминуча для дисципліни» на трьох парах; окремого блоку (заголовка) немає", () => {
     for (const a of [forcedConflicts, forcedConflictsPartial]) {
       const html = page(a);
-      expect(count(html, "Неминучий за будь-якої групи</span>")).toBe(3);
-      expect(html).not.toMatch(/<h[23][^>]*>\s*Неминучий за будь-якої групи/);
+      expect(count(html, "Накладка неминуча для дисципліни</span>")).toBe(3);
+      expect(html).not.toMatch(/<h[23][^>]*>\s*(Накладка неминуча для дисципліни|Неминучий за будь-якої групи)/);
       expect(text(html)).not.toContain("перетин із:");
     }
   });
 
   it("мітки стоять у переліку перетинів, до «Категорії дисциплін»", () => {
     const aside = page(forcedConflicts).split("<aside")[1];
-    expect(aside.indexOf("Перетини занять")).toBeLessThan(aside.indexOf("Неминучий за будь-якої групи"));
-    expect(aside.indexOf("Неминучий за будь-якої групи")).toBeLessThan(aside.indexOf("Категорії дисциплін"));
+    expect(aside.indexOf("Перетини занять")).toBeLessThan(aside.indexOf("Накладка неминуча для дисципліни"));
+    expect(aside.indexOf("Накладка неминуча для дисципліни")).toBeLessThan(aside.indexOf("Категорії дисциплін"));
   });
 
   it("без блоку в даних міток немає", () => {
-    for (const a of [compatible, noSolution, partial]) expect(text(page(a))).not.toContain("за будь-якої групи");
+    for (const a of [compatible, noSolution, partial, timedOut]) expect(text(page(a))).not.toContain("неминуча для дисципліни");
   });
 
   it("на сторінці немає пояснення блоку", () => {
@@ -43,6 +43,10 @@ describe("сторінка: пари з блоку позначено в «Пе�
 describe("шапка: «Неминучі» враховує дисципліни блоку", () => {
   it("окремої мітки «За будь-якої групи» в шапці немає", () => {
     for (const a of [forcedConflicts, forcedConflictsPartial]) expect(text(bar(a))).not.toContain("За будь-якої групи");
+  });
+
+  it("лічильник без `title`: пояснення складу N не залежить від наведення (touch, скрінрідери)", () => {
+    for (const a of [forcedConflicts, forcedConflictsPartial]) expect(bar(a)).not.toContain("title=");
   });
 
   it("FULL: неминучі пари + по одній на дисципліну блоку — «щонайменше 2» (1 пара + дисципліна Р)", () => {
