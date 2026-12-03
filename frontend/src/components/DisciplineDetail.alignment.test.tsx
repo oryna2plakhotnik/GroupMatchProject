@@ -56,12 +56,18 @@ describe("DisciplineDetail: вирівнювання рядків", () => {
     expect(html).not.toContain("ml-auto flex items-start");
   });
 
-  it("кнопка підтвердження групи не має власного верхнього відступу, що зсуває її відносно меню", () => {
-    expect(html).not.toContain('class="mt-2 space-y-1.5"');
+  it("обгортка кнопки підтвердження групи не має верхнього відступу (mt-*), що зсуває її відносно меню", () => {
+    const wrapper = html.match(/<div class="([^"]*)"><button[^>]*aria-label="Підтвердити склад занять/);
+    expect(wrapper).not.toBeNull();
+    expect(wrapper![1]).not.toMatch(/(^|\s)-?mt-/);
   });
 
   it("рядок заняття вирівняно по центру, а не по верху", () => {
-    expect(html).toMatch(/<tr class="border-t border-line align-middle">/);
-    expect(html).not.toContain("align-top");
+    const rows = html.match(/<tr class="[^"]*border-t[^"]*">/g) ?? [];
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row).toContain("align-middle");
+      expect(row).not.toContain("align-top");
+    }
   });
 });

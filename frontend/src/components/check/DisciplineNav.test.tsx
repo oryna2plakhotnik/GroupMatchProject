@@ -48,6 +48,13 @@ describe("DisciplineNav", () => {
     expect(render(null)).toBe("");
   });
 
+  // Рев'ю #209, п. 1: на 360 px дві кнопки з лічильником не вміщаються в один рядок.
+  it("рядок переноситься, а лічильник ховається нижче sm (на мобільному він є в згорнутому переліку)", () => {
+    const html = render(nav(2));
+    expect(html).toMatch(/<nav[^>]*class="[^"]*flex-wrap/);
+    expect(html).toMatch(/<span class="[^"]*hidden[^"]*sm:block[^"]*">Дисципліна 2 з 7/);
+  });
+
   it("не закріплена окремо (sticky): глобальна нижня панель уже закріплена", () => {
     expect(render(nav(2))).not.toContain("sticky");
   });
