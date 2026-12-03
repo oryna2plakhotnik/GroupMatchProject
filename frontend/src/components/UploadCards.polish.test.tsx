@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import type { FileDTO } from "../api";
-import { hiddenFilesNotice } from "../lib/scheduleFiles";
 import DataPrepGuide from "./DataPrepGuide";
 import InpUpload from "./InpUpload";
 import PrivacyNote from "./PrivacyNote";
@@ -113,12 +112,10 @@ describe("«Замінити»: єдиний стиль для ІНП і роз�
     expect(cls.has("focus-within:outline-accent")).toBe(true);
   });
 
-  it("FAILED-розклад у червоному блоці лишає колір помилки; ІНП FAILED — акцентний; решта класів однакова", () => {
+  it("FAILED-розклад: той самий акцентний стиль, що й в опрацьованого (червоне лише для помилки, не для дії)", () => {
     const failed = classesOf(render(<ScheduleUpload files={[failedSchedule()]} revision={1} inpReady onChanged={() => {}} />), LABEL);
-    const base = classesOf(schOk, LABEL);
-    expect(failed.has("text-err-fg")).toBe(true);
-    expect(failed.has("text-accent")).toBe(false);
-    for (const c of base) if (c !== "text-accent") expect(failed.has(c), c).toBe(true);
+    expect(failed).toEqual(classesOf(schOk, LABEL));
+    expect(failed.has("text-err-fg")).toBe(false);
     expect(classesOf(render(<InpUpload file={failedInp()} revision={1} onChanged={() => {}} />), LABEL).has("text-accent")).toBe(true);
   });
 
@@ -128,41 +125,11 @@ describe("«Замінити»: єдиний стиль для ІНП і роз�
   });
 });
 
-describe("hiddenFilesNotice: природне формулювання з відмінюванням", () => {
-  const tail = "Розгорніть список, щоб переглянути причини.";
-
-  it("немає прихованих проблемних файлів — немає повідомлення", () => {
-    expect(hiddenFilesNotice(0, 0)).toBeNull();
-  });
-
-  it.each([
-    [1, "1 прихований файл не опрацьовано."],
-    [2, "2 приховані файли не опрацьовано."],
-    [4, "4 приховані файли не опрацьовано."],
-    [5, "5 прихованих файлів не опрацьовано."],
-    [11, "11 прихованих файлів не опрацьовано."],
-    [12, "12 прихованих файлів не опрацьовано."],
-    [21, "21 прихований файл не опрацьовано."],
-    [22, "22 приховані файли не опрацьовано."],
-  ])("не опрацьовано: %i", (n, sentence) => {
-    expect(hiddenFilesNotice(n, 0)).toBe(`${sentence} ${tail}`);
-  });
-
-  it("лише з попередженнями", () => {
-    expect(hiddenFilesNotice(0, 1)).toBe(`1 прихований файл опрацьовано з попередженнями. ${tail}`);
-    expect(hiddenFilesNotice(0, 3)).toBe(`3 приховані файли опрацьовано з попередженнями. ${tail}`);
-  });
-
-  it("обидва види: окремі речення, один заклик розгорнути список", () => {
-    expect(hiddenFilesNotice(1, 2)).toBe(
-      `1 прихований файл не опрацьовано. 2 приховані файли опрацьовано з попередженнями. ${tail}`,
-    );
-  });
-
-  it("у картці розкладів показується нове формулювання зі старим змістом (кількість по видах)", () => {
+describe("попередження про приховані файли в картці розкладів", () => {
+  it("показується кількість неопрацьованих у згорнутій частині (формулювання й форми — у UploadCards.notices.test.tsx)", () => {
     const files = [schedule({ id: "1" }), schedule({ id: "2" }), failedSchedule(), schedule({ id: "4", status: "FAILED" }), schedule({ id: "5" })];
     const html = render(<ScheduleUpload files={files} revision={1} inpReady onChanged={() => {}} />);
-    expect(html).toContain("2 приховані файли не опрацьовано.");
+    expect(html).toContain("Не опрацьовано ще 2 файли.");
     expect(html).not.toContain("Серед схованих файлів");
   });
 });
