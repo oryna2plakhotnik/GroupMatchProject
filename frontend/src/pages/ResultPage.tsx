@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import ErrorNote from "../components/ErrorNote";
+import ReportAction from "../components/result/ReportAction";
 import ResultCalendar from "../components/result/ResultCalendar";
 import ResultUnplaced from "../components/result/ResultUnplaced";
 import ResultView from "../components/result/ResultView";
@@ -85,13 +86,13 @@ export default function ResultPage() {
 
   // Кнопка звіту — у шапці «Оцінка сумісності груп».
   const reportAction = (
-    <div className="space-y-2">
-      <Button disabled={!exportState.available || saving} onClick={() => void downloadReport()}>
-        {saving ? "Формуємо звіт…" : "Завантажити звіт"}
-      </Button>
-      {!exportState.available && <p className="text-small text-muted">{exportBlockedMessage(exportState.reason)}</p>}
-      {shownNote && <Alert tone={shownNote.tone}>{shownNote.text}</Alert>}
-    </div>
+    <ReportAction
+      disabled={!exportState.available}
+      saving={saving}
+      blockedMessage={exportState.available ? null : exportBlockedMessage(exportState.reason)}
+      note={shownNote}
+      onDownload={() => void downloadReport()}
+    />
   );
 
   return (
