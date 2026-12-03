@@ -17,12 +17,12 @@
   .gm-choice:hover {
     @apply border-outline;
   }
-  /* Недоступний вибір приглушується; рамка лишається видимою (WCAG 1.4.11 не поширюється на вимкнені елементи). */
+  /* Недоступний вибір — приглушені межа й фон токенами, без opacity (воно знижує контраст на темному тлі). */
   .gm-choice:disabled {
-    @apply cursor-not-allowed opacity-50;
+    @apply cursor-not-allowed border-line bg-card;
   }
   .gm-choice:disabled:hover {
-    @apply border-line-strong;
+    @apply border-line;
   }
   .gm-choice:focus-visible {
     @apply outline outline-2 outline-offset-2 outline-accent;
@@ -31,19 +31,23 @@
   .gm-choice:checked {
     @apply border-accent bg-primary;
   }
+  /* Вимкнений вибраний: правило після :checked, інакше він схожий на увімкнений (рев'ю #212, п. 3). */
+  .gm-choice:checked:disabled {
+    @apply border-line bg-sel;
+  }
   .gm-choice[type="checkbox"] {
     @apply rounded;
   }
   .gm-choice[type="checkbox"]:checked {
     background-size: 12px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23F2F4FF' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
   }
   .gm-choice[type="radio"] {
     @apply rounded-full;
   }
   .gm-choice[type="radio"]:checked {
     background-size: 8px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Ccircle cx='4' cy='4' r='4' fill='%23F2F4FF'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Ccircle cx='4' cy='4' r='4' fill='%23FFFFFF'/%3E%3C/svg%3E");
   }
 
   /* Режим високого контрасту (Windows): браузер скидає фон і зображення, тож вибраний стан задаємо системними кольорами. */
@@ -59,7 +63,6 @@
     }
     .gm-choice:disabled {
       border-color: GrayText;
-      opacity: 1;
     }
     .gm-choice:disabled:checked {
       background-color: GrayText;

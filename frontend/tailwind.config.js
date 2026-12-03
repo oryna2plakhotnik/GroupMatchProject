@@ -1,57 +1,87 @@
 // Дизайн-токени GroupMatch: темна тема, плоский мінімалізм без тіней і градієнтів.
-// Джерело — макет у Figma (файл «groupmatch»); кожна семантична роль має три значення: фон, межа, текст.
+// Джерело — handoff FINAL v2 і дизайн-система Stitch; кожна семантична роль має три значення: фон, межа, текст.
 const role = (bg, bd, fg) => ({ bg, bd, fg });
+
+const surface = "#031120";
+const surfaceLow = "#071628";
+const surfaceContainer = "#0C1E33";
+const surfaceHigh = "#122740";
+const surfaceSelected = "#213454";
+const onSurface = "#D3E4FE";
+const onSurfaceVariant = "#A3B4D0";
+const borderSubtle = "#283A56";
+const outline = "#6D7C99";
+const accent = "#BAC3FF";
 
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        ink: "#D3E4FE",
-        muted: "#C5C5D6",
-        line: "#444654",
-        // Межі полів, чекбоксів і кіл кроків: контраст ≥3:1 на фоні сторінки, картки й полів (`soft`), WCAG 1.4.11.
-        "line-strong": "#666B8A",
-        // Контур вторинних кнопок.
-        outline: "#8E90A2",
-        page: "#031427",
-        // Картка та шапка/підвал.
-        card: "#000F21",
-        // Вкладені поверхні всередині картки й поля форм.
-        soft: "#0B1C30",
-        // Вибраний сегмент, тональна кнопка.
-        sel: "#374669",
-        "sel-hover": "#46567F",
-        navy: "#000F21",
-        brand: "#BAC3FF",
-        footer: "#000F21",
-        "footer-fg": "#C5C5D6",
-        // Акцент для тексту, посилань, іконок і фокусу: світлий лавандовий (на темному фоні читається добре).
-        accent: "#BAC3FF",
-        // Заливка головних дій (кнопка, вибраний фільтр, поточний крок): приглушений індиго зі світлим текстом.
-        // Майже білий лавандовий як заливка сліпить після тривалої роботи; тут світлота в ~3.7 раза нижча,
-        // текст — 5.6:1, заливка до фону — 3.0:1.
+        // Refined Midnight & Mint (docs: handoff FINAL v2). Імена зі шкали Material — джерело значень;
+        // давніші імена (page, card, soft, ink…) лишаються як синоніми, щоб не переписувати розмітку.
+        surface,
+        "surface-container-low": surfaceLow,
+        "surface-container": surfaceContainer,
+        "surface-container-high": surfaceHigh,
+        "surface-selected": surfaceSelected,
+        "on-surface": onSurface,
+        "on-surface-selected": "#E6F0FF",
+        "on-surface-variant": onSurfaceVariant,
+        "border-subtle": borderSubtle,
+        // Підсилена межа модалок і hover вторинних кнопок. Лише 2.9:1 на фоні сторінки, тож межі полів форм
+        // (потрібно ≥3:1, WCAG 1.4.11) беруть `line-strong` = `outline`.
+        "border-strong": "#4A5E82",
+        outline,
+        ink: onSurface,
+        muted: onSurfaceVariant,
+        line: borderSubtle,
+        "line-strong": outline,
+        page: surface,
+        card: surfaceLow,
+        soft: surfaceContainer,
+        "soft-hover": surfaceHigh,
+        sel: surfaceSelected,
+        "sel-hover": "#2C426B",
+        navy: surfaceLow,
+        footer: surfaceLow,
+        "footer-fg": onSurfaceVariant,
+        // Лавандовий акцент для тексту, посилань, іконок і фокусу; заливка головних дій — primary.
+        accent,
+        brand: accent,
+        "on-accent": "#071628",
         primary: "#4A5AB5",
         "primary-hover": "#5566C4",
-        "on-primary": "#F2F4FF",
+        "on-primary": "#FFFFFF",
         halo: "#7F8BD6",
-        ok: role("#005320", "#1F7A3E", "#7FFC97"),
-        warn: role("#332B1A", "#7A6A47", "#F2DFB3"),
-        err: { ...role("#3F1214", "#7F2A2E", "#FFB4AB"), line: "#FF8A80" },
-        info: role("#1A2A4D", "#3B4F85", "#B9C8FF"),
+        // Фон, приглушена межа (≥3:1 на поверхнях), текст (≥4.5:1 на фоні ролі).
+        ok: role("#093025", "#2E8466", "#6EE7B7"),
+        warn: role("#2E2414", "#8A7340", "#F0D59C"),
+        err: { ...role("#381418", "#A8545A", "#F7ABA3"), line: "#F7ABA3" },
+        info: role("#18284A", "#4D6BB0", "#B9C8FF"),
         man: role("#56428A", "#7864B0", "#F2ECFF"),
-        neu: role("#1B2B40", "#444654", "#C5C5D6"),
+        neu: role("#17263B", "#5A6C8C", "#C5C5D6"),
       },
       borderRadius: { ctl: "8px", card: "12px" },
       fontFamily: {
-        sans: ['-apple-system', "BlinkMacSystemFont", '"Segoe UI"', "Roboto", '"Helvetica Neue"', "Arial", "sans-serif"],
+        sans: ["Inter", "-apple-system", "BlinkMacSystemFont", '"Segoe UI"', "Roboto", '"Helvetica Neue"', "Arial", "sans-serif"],
+        mono: ['"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
       fontSize: {
-        h1: ["28px", { lineHeight: "36px", letterSpacing: "-0.01em", fontWeight: "600" }],
-        h2: ["20px", { lineHeight: "28px", fontWeight: "600" }],
-        h3: ["16px", { lineHeight: "24px", fontWeight: "600" }],
-        body: ["15px", { lineHeight: "24px" }],
-        small: ["13px", { lineHeight: "20px" }],
+        "headline-lg": ["24px", { lineHeight: "32px", letterSpacing: "-0.3px", fontWeight: "600" }],
+        "headline-md": ["18px", { lineHeight: "26px", letterSpacing: "-0.2px", fontWeight: "600" }],
+        "title-md": ["15px", { lineHeight: "22px", letterSpacing: "-0.1px", fontWeight: "600" }],
+        "body-md": ["14px", { lineHeight: "20px" }],
+        "body-sm": ["13px", { lineHeight: "18px" }],
+        "label-lg": ["14px", { lineHeight: "20px", fontWeight: "500" }],
+        "label-md": ["12px", { lineHeight: "16px", letterSpacing: "0.1px", fontWeight: "500" }],
+        "mono-sm": ["12px", { lineHeight: "16px", fontWeight: "500" }],
+        // Наявні імена — на шкалі handoff.
+        h1: ["24px", { lineHeight: "32px", letterSpacing: "-0.3px", fontWeight: "600" }],
+        h2: ["18px", { lineHeight: "26px", letterSpacing: "-0.2px", fontWeight: "600" }],
+        h3: ["15px", { lineHeight: "22px", letterSpacing: "-0.1px", fontWeight: "600" }],
+        body: ["14px", { lineHeight: "20px" }],
+        small: ["13px", { lineHeight: "18px" }],
       },
       // Рухомий відрізок смуги очікування (без відсотків: показує лише, що екран «очікує»).
       keyframes: {

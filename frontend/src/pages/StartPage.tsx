@@ -146,7 +146,7 @@ export default function StartPage() {
                   aria-label="Менше тижнів"
                   disabled={shownWeeks <= WEEKS_MIN}
                   onClick={() => stepWeeks(-1)}
-                  className="grid w-10 shrink-0 place-items-center border-r border-line-strong hover:bg-sel disabled:text-[#6F7389] disabled:hover:bg-transparent"
+                  className="grid w-10 shrink-0 place-items-center border-r border-line-strong hover:bg-sel disabled:text-muted disabled:hover:bg-transparent"
                 >
                   <Icon name="minus" />
                 </button>
@@ -164,7 +164,7 @@ export default function StartPage() {
                   aria-label="Більше тижнів"
                   disabled={shownWeeks >= WEEKS_MAX}
                   onClick={() => stepWeeks(1)}
-                  className="grid w-10 shrink-0 place-items-center border-l border-line-strong hover:bg-sel disabled:text-[#6F7389] disabled:hover:bg-transparent"
+                  className="grid w-10 shrink-0 place-items-center border-l border-line-strong hover:bg-sel disabled:text-muted disabled:hover:bg-transparent"
                 >
                   <Icon name="plus" />
                 </button>

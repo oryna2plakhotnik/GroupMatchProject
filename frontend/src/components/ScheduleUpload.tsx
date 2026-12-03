@@ -115,7 +115,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
       <label
         aria-disabled={busy || undefined}
         className={`${buttonClass({ variant: "tonal", block: true })} h-11 ${
-          busy ? "pointer-events-none opacity-60" : "cursor-pointer"
+          busy ? "pointer-events-none" : "cursor-pointer"
         } focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
       >
         {upload.isPending ? <Icon name="spinner" /> : <Icon name="upload" size={18} />}
@@ -329,9 +329,9 @@ export function ReplaceButton({ file, title, revision, busy, onReplaced, onChang
       <label
         aria-disabled={busy || undefined}
         className={`inline-flex min-h-6 shrink-0 items-center rounded text-xs font-semibold underline ${
-          processed ? "text-accent" : "text-err-fg"
+          replace.isPending || busy ? "text-muted" : processed ? "text-accent" : "text-err-fg"
         } ${
-          replace.isPending || busy ? "pointer-events-none opacity-60" : "cursor-pointer"
+          replace.isPending || busy ? "pointer-events-none" : "cursor-pointer"
         } focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
       >
         {replace.isPending ? "Обробляємо…" : processed ? "Завантажити новий файл" : "Замінити файл"}

@@ -6,7 +6,7 @@ interface Props {
 
 const BTN =
   "grid h-8 w-8 place-items-center rounded-ctl border border-line-strong bg-soft text-ink " +
-  "enabled:hover:border-accent disabled:cursor-not-allowed disabled:opacity-50 " +
+  "enabled:hover:border-accent disabled:cursor-not-allowed disabled:border-line disabled:bg-card disabled:text-muted " +
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 /** Перемикач навчального тижня «Тиждень N з M»; лише локальний стан, без запитів. */

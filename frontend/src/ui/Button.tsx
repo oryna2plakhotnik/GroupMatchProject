@@ -16,7 +16,7 @@ const BASE =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed aria-disabled:cursor-not-allowed";
 
 const DISABLED =
-  "disabled:border-line disabled:bg-soft disabled:text-[#6F7389] aria-disabled:border-line aria-disabled:bg-soft aria-disabled:text-[#6F7389]";
+  "disabled:border-line disabled:bg-soft disabled:text-muted aria-disabled:border-line aria-disabled:bg-soft aria-disabled:text-muted";
 
 const VARIANTS: Record<ButtonVariant, string> = {
   // Колір межі задає сам варіант (border-transparent у спільній базі перебивав би border-line-strong тощо).

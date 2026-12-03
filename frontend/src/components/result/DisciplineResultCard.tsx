@@ -93,7 +93,7 @@ export default function DisciplineResultCard({ analysis, groups, catalog, overla
               )}
               <span className={`whitespace-nowrap text-right ${STATUS_TEXT[r.tone]}`}>{r.status}</span>
               {r.conflictWith.length > 0 && (
-                <ul className="col-span-full text-err-fg">
+                <ul className="col-span-full mt-1 text-err-fg">
                   {r.conflictWith.map((name) => (
                     <li key={name} className="flex gap-2">
                       <span aria-hidden="true">·</span>
