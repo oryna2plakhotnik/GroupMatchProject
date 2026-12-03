@@ -71,6 +71,14 @@ describe("ResultSummaryBar", () => {
       expect(t).not.toMatch(/у календарі/);
     });
 
+    it("часткове покриття: `true` + VERIFIED_SUBSET без блоку — «Неминучі в перевіреній частині», без «щонайменше» (#210)", () => {
+      const partialNoBlock: AnalysisDTO = { ...withOverlaps([o("CROSS_DISCIPLINE", true), o("CROSS_DISCIPLINE", null)]), coverage: "PARTIAL" };
+      const t = text(partialNoBlock);
+      expect(t).toContain("Неминучі в перевіреній частині: 1");
+      expect(t).not.toContain("щонайменше");
+      expect(t).toContain("Не встановлено: 1");
+    });
+
     it("мітка з нульовим лічильником не показується", () => {
       const t = text(withOverlaps([o("CROSS_DISCIPLINE", false)]));
       expect(t).toContain("Можна уникнути: 1");

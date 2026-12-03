@@ -56,7 +56,7 @@ describe.each(completedFixtures)("%s: CalendarOverlapDTO", (_, a) => {
 });
 
 describe("PARTIAL", () => {
-  it("isInevitable = true не встановлюється, proofScope ≠ FULL_PLAN (перетини й конфлікти пакетів)", () => {
+  it("у фікстурі partial немає пар повністю перевірених дисциплін: isInevitable ≠ true, proofScope ≠ FULL_PLAN (перетини й конфлікти пакетів)", () => {
     const details = f.partial.details;
     const all = [...overlapsOf(f.partial), ...(details?.linkedPackages.flatMap((p) => p.remainingConflicts) ?? [])];
     for (const o of all) {

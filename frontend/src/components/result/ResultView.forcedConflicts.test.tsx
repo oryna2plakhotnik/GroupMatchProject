@@ -55,9 +55,9 @@ describe("шапка: «Неминучі» враховує дисципліни
     expect(t).not.toContain("перевіреній частині");
   });
 
-  it("PARTIAL: неминучість лише в перевіреній частині (`true` за PARTIAL не ставиться): «щонайменше 1»", () => {
+  it("PARTIAL: неминучість лише в перевіреній частині (пара `true` / VERIFIED_SUBSET, #210 + дисципліна блоку): «щонайменше 2»", () => {
     const t = text(bar(forcedConflictsPartial));
-    expect(t).toContain("Неминучі в перевіреній частині: щонайменше 1");
+    expect(t).toContain("Неминучі в перевіреній частині: щонайменше 2");
     expect(t).toContain("Часткове покриття");
   });
 
@@ -65,9 +65,9 @@ describe("шапка: «Неминучі» враховує дисципліни
     const full = text(bar(forcedConflicts));
     expect(full).not.toContain("Не встановлено");
     expect(full).not.toContain("Перетинів немає");
-    // PARTIAL: пара Я1 ↔ лекція В не `true` (за PARTIAL неминучість пари не ставиться) — лише вона «Не встановлено».
+    // PARTIAL: пара Я1 ↔ лекція В — `true` / VERIFIED_SUBSET (обидві дисципліни без неперевірених груп, #210): як за FULL.
     const partial = text(bar(forcedConflictsPartial));
-    expect(partial).toContain("Не встановлено: 1");
+    expect(partial).not.toContain("Не встановлено");
     expect(partial).not.toContain("Перетинів немає");
   });
 

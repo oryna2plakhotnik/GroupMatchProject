@@ -98,7 +98,8 @@ export const forcedConflicts = completed(
 
 // Те саме, але з неперевіреною дисципліною Z (група Z1 без днів, часу й тижнів): покриття PARTIAL. Блок за
 // PARTIAL будується лише тому, що в Р і в дисциплін занять-контексту (Я, В) немає неперевірених груп;
-// `proofScope = VERIFIED_SUBSET`, а `isInevitable = true` для пар за PARTIAL не ставиться (domain-model.md §9).
+// `proofScope = VERIFIED_SUBSET`. Пара Я1 ↔ лекція В лишається `true`, але з `VERIFIED_SUBSET`: обидві її дисципліни
+// повністю перевірені, а неперевірена Z на пару не впливає (issue #210; domain-model.md §9).
 const base = forcedConflicts.details;
 if (!base) throw new Error("МОК forcedConflicts має details");
 
@@ -144,7 +145,9 @@ export const forcedConflictsPartial = {
       { groupId: "g-Z1", disciplineId: "d-Z", compatibility: "UNCHECKED" as const, ...noReplacement },
     ],
     catalog: partialCatalog,
-    calendarOverlaps: base.calendarOverlaps.map((o) => ({ ...o, isInevitable: null, proofScope: null })),
+    calendarOverlaps: base.calendarOverlaps.map((o) =>
+      o.isInevitable === true ? { ...o, proofScope: "VERIFIED_SUBSET" as const } : o,
+    ),
     forcedConflicts: base.forcedConflicts.map((f) => ({
       ...f,
       proofScope: "VERIFIED_SUBSET" as const,

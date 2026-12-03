@@ -5,7 +5,11 @@
 для всіх COMPLETE-груп своєї дисципліни (спільна лекція або заняття єдиної повної групи), тож перебір комбінацій
 не потрібен: пара неминуча, якщо обидва її заняття такі.
 
-- `true` / `FULL_PLAN` — лише за `coverage = FULL` (за PARTIAL неперевірена група могла б дозволити уникнути пари);
+- `true` — обидва заняття входять до кожного вибору. За `coverage = FULL` — `FULL_PLAN`. За PARTIAL (issue #210,
+  рішення Т1) — `VERIFIED_SUBSET`, і лише якщо обидві дисципліни пари враховані й не мають неперевірених груп:
+  неперевірена група дисципліни пари могла б не містити заняття й дозволила б уникнути пари, а неперевірена група
+  чи невраховані дисципліни решти ІНП на пару не впливають. Лекція дисципліни без повних груп і без позначки
+  (не врахована, рішення Т1 від 02.12) `true` за PARTIAL не отримує;
 - `false` — пару можна уникнути, обидва заняття в області перевірки:
   · є спільне рішення (F ≠ ∅): існує конкретна повна комбінація (по одній COMPLETE-групі кожної врахованої дисципліни),
     сумісна в усіх вибраних групах і без цієї пари. Свідок — опорний вибір пошуку (`reference`). Локальної ознаки
@@ -19,8 +23,10 @@
 - `null` / `null` — в усіх інших випадках: ALTERNATIVE_GROUPS, пари із заняттями поза областю перевірки, усувність
   не доведена.
 Сам факт відсутності спільного рішення пари неминучими не робить.
-Перетин двох лекцій дисципліни без груп (`FIXED_LECTURES`, issue #205) — пара обов'язкових занять: `true` за FULL,
-за PARTIAL `null`; `false` не виникає, бо обидві лекції входять до кожного вибору й не мають усувності.
+Перетин двох лекцій дисципліни без груп (`FIXED_LECTURES`, issue #205) — пара обов'язкових занять: `true` за FULL;
+за PARTIAL — `true` / `VERIFIED_SUBSET` для врахованої дисципліни (з позначкою «Немає планових занять») без
+неперевірених груп, для не врахованої (без позначки) — `null`; `false` не виникає, бо обидві лекції входять
+до кожного вибору й не мають усувності.
 
 Бюджет тут не перевіряється: кроки лінійні за кількістю вже знайдених перетинів. За F ≠ ∅ це O(1) на пару
 (належність множині); за F = ∅ — O(кількості COMPLETE-груп двох дисциплін пари) з перевіркою належності множині на
@@ -35,6 +41,13 @@ from app.domain.analysis.search import Selection
 from app.schemas.analysis import CalendarOverlapDTO
 
 _INEVITABLE = "Ці заняття обов'язкові в кожній повній комбінації врахованих груп: перетин неминучий за повних даних."
+# За PARTIAL доведення обмежене перевіреною частиною: обидві дисципліни пари повністю перевірені, а неперевірені групи
+# й дисципліни решти ІНП пари не змінюють (issue #210).
+_INEVITABLE_PARTIAL = (
+    "Ці заняття обов'язкові в кожній повній комбінації врахованих груп своїх дисциплін, а всі групи цих дисциплін "
+    "перевірено: перетин неминучий. Лише для перевіреної частини: неперевірені групи й дисципліни решти ІНП "
+    "на цю пару не впливають."
+)
 _AVOIDABLE = "Цей перетин можна уникнути: існує перевірена сумісна повна комбінація груп без цієї пари."
 # Немає спільного рішення: усувність локальна (П-1), сумісності всього розкладу вона не гарантує.
 # Умови П-1 названо явно (AGENTS.md §6): група не має накладок усередині своєї дисципліни й з вибраними групами інших.
@@ -61,6 +74,10 @@ _VERIFIED_PART = " Лише для перевіреної частини: неп
 class Inevitability:
     def __init__(self, snapshot: AnalysisSnapshot, scope: Scope):
         self._full = scope.coverage == "FULL"
+        # Дисципліни, чия неповнота за PARTIAL не дозволяє довести неминучість їхніх занять: з неперевіреною групою
+        # (вона могла б не містити заняття) і не враховані (нічого не перевірено; рішення Т1 від 02.12).
+        group_discipline = {g.id: g.discipline_id for g in snapshot.groups}
+        self._unverified = {group_discipline[g] for g in scope.unchecked_groups} | set(scope.unaccounted)
         lessons_of = {g.id: set(g.lesson_ids) for g in snapshot.groups}
         self._lessons_of = lessons_of
         # Заняття → врахована дисципліна: для локального правила П-1 (немає спільного рішення) за нею шукаються
@@ -84,7 +101,10 @@ class Inevitability:
         return lesson_id in self._in_every_selection
 
     def pair_is_inevitable(self, first: str, second: str) -> bool:
-        return self._full and first in self._in_every_selection and second in self._in_every_selection
+        """Обидва заняття входять до кожного вибору; за PARTIAL — ще й їхні дисципліни повністю перевірені."""
+        if first not in self._in_every_selection or second not in self._in_every_selection:
+            return False
+        return self._full or not {self._lesson_discipline[first], self._lesson_discipline[second]} & self._unverified
 
     def pair_is_avoidable(self, first: str, second: str, witness: set[str] | None) -> bool:
         """Обидва заняття в області, а `witness` — заняття сумісного повного вибору — не містить обох.
@@ -130,11 +150,10 @@ class Inevitability:
             if overlap.kind != "ALTERNATIVE_GROUPS" and self.pair_is_inevitable(*overlap.lesson_ids):
                 # Для INTERNAL_GROUP підказку «перевірте дані групи» (api.md §8) зберігаємо й доповнюємо; текст
                 # CROSS_DISCIPLINE («не доводить відсутності інших поєднань») неминучий перетин замінює.
-                explanation = (
-                    f"{overlap.explanation} {_INEVITABLE}" if overlap.kind == "INTERNAL_GROUP" else _INEVITABLE
-                )
+                reason = _INEVITABLE if self._full else _INEVITABLE_PARTIAL
+                explanation = f"{overlap.explanation} {reason}" if overlap.kind == "INTERNAL_GROUP" else reason
                 overlap = overlap.model_copy(
-                    update={"is_inevitable": True, "proof_scope": "FULL_PLAN", "explanation": explanation}
+                    update={"is_inevitable": True, "proof_scope": scope, "explanation": explanation}
                 )
             elif overlap.kind != "ALTERNATIVE_GROUPS" and (
                 self.pair_is_avoidable(*overlap.lesson_ids, witness)
