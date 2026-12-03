@@ -89,7 +89,7 @@ export default function AddDataPage() {
         {/* Довідка під основною дією: згорнута за замовчуванням, гарантії конфіденційності видно завжди (US-02). */}
         <div className="space-y-2">
           <PrivacyNote />
-          <DataPrepGuide />
+          <DataPrepGuide collapsible />
         </div>
       </div>
     </div>
