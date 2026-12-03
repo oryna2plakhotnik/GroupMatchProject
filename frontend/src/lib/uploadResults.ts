@@ -1,5 +1,5 @@
 import type { FileDTO, FileUploadItem } from "../api";
-import { matchUploadItems, scheduleRowLabels, scheduleTitle, uploadPositionLabel } from "./scheduleFiles";
+import { filesWord, matchUploadItems, scheduleRowLabels, scheduleTitle, uploadPositionLabel } from "./scheduleFiles";
 import { fileStatusView } from "./status";
 
 /** Підпис повтору за структурованим кодом `DUPLICATE_FILE` (як підписи станів у labels.ts): серверний текст не розбирається. */
@@ -26,6 +26,19 @@ export interface UploadResultLine {
 /** Рядки, які варто показати окремим блоком: решту вже показують картки файлів. */
 export const linesNeedingAttention = (lines: UploadResultLine[]): UploadResultLine[] =>
   lines.filter((l) => l.needsAttention);
+
+/**
+ * Короткий підсумок для допоміжних технологій (WCAG 4.1.3): картки файлів не є живою областю, а компактний блок
+ * показує лише повтори й невідомі результати, тож успішне додавання інакше ніде не оголошується.
+ * `null`, якщо жодного файлу не створено.
+ */
+export function uploadSummary(items: FileUploadItem[]): string | null {
+  const createdFiles = items.flatMap((item) => (item.outcome === "CREATED" ? [item.file] : []));
+  if (createdFiles.length === 0) return null;
+  const failed = createdFiles.filter((f) => f.status === "FAILED").length;
+  const head = `Додано ${createdFiles.length} ${filesWord(createdFiles.length)}`;
+  return failed > 0 ? `${head}, не опрацьовано ${failed}.` : `${head}.`;
+}
 
 export interface AttentionGroup {
   heading: string;

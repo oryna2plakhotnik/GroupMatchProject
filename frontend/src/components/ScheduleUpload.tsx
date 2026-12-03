@@ -12,7 +12,7 @@ import {
   scheduleTitle,
   tooManyFilesMessage,
 } from "../lib/scheduleFiles";
-import { linesNeedingAttention, uploadResultLines, type UploadResultLine } from "../lib/uploadResults";
+import { linesNeedingAttention, uploadResultLines, uploadSummary, type UploadResultLine } from "../lib/uploadResults";
 import UploadAttention from "./UploadAttention";
 import { fileStatusView } from "../lib/status";
 import { useBusy } from "../lib/useBusy";
@@ -58,16 +58,22 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
   const [ignored, setIgnored] = useState(false);
   const [names, setNames] = useState<Record<string, string>>({});
   const [results, setResults] = useState<UploadResultLine[]>([]);
+  // Лише для допоміжних технологій: що саме додано (картки файлів не є живою областю).
+  const [summary, setSummary] = useState<string | null>(null);
 
   const upload = useMutation({
     mutationFn: (chosen: File[]) => api.uploadSchedules(chosen, revision),
-    onMutate: () => setResults([]),
+    onMutate: () => {
+      setResults([]);
+      setSummary(null);
+    },
     onSuccess: ({ response, clientFileIds }, chosen) => {
       const chosenNames = chosen.map((f) => f.name);
       const items = response.data.items;
       const known = { ...names, ...namesByFileId(clientFileIds, chosenNames, items) };
       setNames(known);
       setResults(uploadResultLines(clientFileIds, chosenNames, items, schedules, known));
+      setSummary(uploadSummary(items));
     },
     onSettled: onChanged,
   });
@@ -98,6 +104,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
   const onReplaced = (fileId: string, name: string) => {
     setNames((prev) => ({ ...prev, [fileId]: name }));
     setResults([]);
+    setSummary(null);
   };
 
   return (
@@ -161,7 +168,8 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
           busy && <p className="sr-only">Зачекайте, поки завершиться інша дія з даними.</p>
         )}
       </div>
-      <div role="status" className="empty:!mt-0">
+      <div role="status" className="empty:!mt-0 has-[>.sr-only:only-child]:!mt-0">
+        {summary && <p className="sr-only">{summary}</p>}
         {attention.length > 0 && <UploadAttention lines={attention} />}
       </div>
 
