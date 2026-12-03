@@ -79,8 +79,8 @@ export async function saveReport(deps: SaveReportDeps): Promise<SaveNote> {
 }
 
 /** Підмножина результату `refetch()` TanStack Query, потрібна для звіту. */
-export interface RefetchResult {
-  data?: { data: AnalysisDTO } | undefined;
+export interface RefetchResult<T> {
+  data?: { data: T } | undefined;
   isError: boolean;
 }
 
@@ -88,7 +88,7 @@ export interface RefetchResult {
  * `refetch()` при збої мережі чи 5xx не кидає помилку: повертає `isError` і попередні (кешовані) дані. Такий результат
  * не свіжий, і звіт з нього не будується (`api.md` §12), тож помилку перетворюємо на виняток.
  */
-export function freshFromRefetch(result: RefetchResult): AnalysisDTO | null {
+export function freshFromRefetch<T>(result: RefetchResult<T>): T | null {
   if (result.isError) throw new Error("Не вдалося отримати свіжий GET /analysis: результат може бути закешованим.");
   return result.data?.data ?? null;
 }
