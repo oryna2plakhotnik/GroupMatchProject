@@ -10,13 +10,13 @@ const render = (over: Partial<Parameters<typeof ReportAction>[0]> = {}) =>
   renderToStaticMarkup(<ReportAction {...base} {...over} />);
 // Атрибут кнопки, а не слово в класах (`disabled:cursor-not-allowed`).
 const isDisabled = (html: string) => /<button[^>]*\sdisabled(=""|\s|>)/.test(html);
-const note = { tone: "ok" as const, text: "Звіт збережено. Файл відкривається без інтернету й без входу в сервіс." };
+const note = { tone: "ok" as const, text: "Звіт завантажено" };
 
 describe("ReportAction", () => {
-  it("кнопка «Завантажити звіт» без повідомлень", () => {
+  it("кнопка «Завантажити HTML-звіт» без повідомлень", () => {
     const html = render();
-    expect(html).toContain("Завантажити звіт");
-    expect(html).not.toContain("Звіт збережено");
+    expect(html).toContain("Завантажити HTML-звіт");
+    expect(html).not.toContain("Звіт завантажено");
     expect(isDisabled(html)).toBe(false);
   });
 
@@ -33,7 +33,14 @@ describe("ReportAction", () => {
   });
 
   it("показує повідомлення про результат", () => {
-    expect(render({ note })).toContain("Звіт збережено.");
+    expect(render({ note })).toContain("Звіт завантажено");
+  });
+
+  it("кнопка й повідомлення вирівняні по правому краю блоку", () => {
+    const wrapper = (html: string) => html.match(/^<div class="([^"]*)"/)?.[1] ?? "";
+    expect(wrapper(render())).toMatch(/\bflex\b/);
+    expect(wrapper(render())).toContain("flex-col");
+    expect(wrapper(render())).toContain("items-end");
   });
 
   it("блок має однакову сталу ширину з повідомленням і без нього (кнопка не стрибає)", () => {
