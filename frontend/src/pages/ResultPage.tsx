@@ -15,6 +15,7 @@ import {
   exportBlockedMessage,
   freshFromRefetch,
   noteForResult,
+  revealScrollBehavior,
   saveReport,
   shouldRevealNote,
   type StoredNote,
@@ -41,7 +42,9 @@ export default function ResultPage() {
   // Попередження й помилка (файлу немає) мають бути видимі: банер над кроками, а закріплена шапка результату лишається
   // на екрані під час прокрутки, тож прокручуємо вгору.
   useEffect(() => {
-    if (shouldRevealNote(reportNote?.note ?? null)) window.scrollTo({ top: 0, behavior: "smooth" });
+    if (!shouldRevealNote(reportNote?.note ?? null)) return;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    window.scrollTo({ top: 0, behavior: revealScrollBehavior(reduced) });
   }, [reportNote]);
   // Підсвічення за кліком по занятті календаря: підсвічує групу в календарі й картку дисципліни справа.
   const [focus, setFocus] = useState<Focus | null>(null);

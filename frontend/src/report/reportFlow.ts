@@ -112,6 +112,11 @@ export function noteForResult(stored: StoredNote | null, calculatedAt: string | 
   return stored.calculatedAt === calculatedAt ? stored.note : null;
 }
 
+/** Плавна прокрутка ігнорує `prefers-reduced-motion`: для таких користувачів вона миттєва. */
+export function revealScrollBehavior(prefersReducedMotion: boolean): "auto" | "smooth" {
+  return prefersReducedMotion ? "auto" : "smooth";
+}
+
 /** Попередження й помилку треба показати (прокрутити вгору): файлу немає, а банер може бути поза екраном. */
 export function shouldRevealNote(note: SaveNote | null): boolean {
   return note !== null && note.tone !== "ok";
