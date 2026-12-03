@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { DisciplineDTO } from "../../api";
 import type { ListFilter } from "../../lib/disciplineList";
 import { listBadge, type ListBadgeKind } from "../../lib/listBadge";
@@ -15,6 +16,8 @@ interface Props {
   progress: { complete: number; total: number };
   onSelect: (id: string) => void;
   onFilter: (filter: ListFilter) => void;
+  /** Дія над усім переліком (підтвердження переліку): показується в картці прогресу під фільтрами. */
+  listAction?: ReactNode;
 }
 
 const FILTERS: { value: ListFilter; label: string; key: keyof Props["counts"] }[] = [
@@ -30,7 +33,7 @@ function badgeView(discipline: DisciplineDTO, kind: ListBadgeKind): StatusView {
 }
 
 /** Список дисциплін ІНП із прогресом перевірки, фільтрами й вибором активної (ліва колонка Master-Detail). */
-export default function DisciplineList({ items, selectedId, filter, counts, progress, onSelect, onFilter }: Props) {
+export default function DisciplineList({ items, selectedId, filter, counts, progress, onSelect, onFilter, listAction }: Props) {
   const percent = progress.total === 0 ? 0 : Math.round((progress.complete / progress.total) * 100);
   return (
     <div className="space-y-3">
@@ -67,6 +70,7 @@ export default function DisciplineList({ items, selectedId, filter, counts, prog
             </button>
           ))}
         </div>
+        {listAction && <div className="border-t border-line pt-3">{listAction}</div>}
       </div>
 
       {items.length === 0 ? (

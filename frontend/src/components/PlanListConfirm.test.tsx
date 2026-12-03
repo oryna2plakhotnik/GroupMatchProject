@@ -39,6 +39,7 @@ describe("PlanListResult", () => {
     expect(html).toContain("Бази даних");
     expect(html).not.toContain("Не враховано");
     expect(html).not.toContain("Аналіз буде частковим");
+    expect(html).not.toContain("Дані повні");
   });
 
   it("часткові дані: показує не враховані дисципліни, неперевірені групи й попередження про часткову перевірку", () => {
@@ -49,7 +50,12 @@ describe("PlanListResult", () => {
     expect(html).toContain("Практика");
     expect(html).toContain("Неперевірені групи (1)");
     expect(html).toContain("Бази даних, група ІНФ-1");
-    expect(html).toContain("Аналіз буде частковим");
+  });
+
+  it("не дублює статус готовності й попередження про частковий аналіз: вони вже є в нижній панелі", () => {
+    const html = render(result({ readiness: "PARTIAL", unaccountedDisciplineIds: ["d2"] }));
+    expect(html).not.toContain("Дані неповні");
+    expect(html).not.toContain("Аналіз буде частковим");
   });
 
   it("повторне підтвердження без змін: повідомляє, що перелік уже було підтверджено", () => {

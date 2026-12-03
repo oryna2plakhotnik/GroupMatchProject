@@ -30,6 +30,25 @@ const render = (over: Partial<Parameters<typeof DisciplineList>[0]> = {}) =>
     />,
   );
 
+describe("DisciplineList: дія над переліком", () => {
+  it("слот listAction показується в картці прогресу після фільтрів", () => {
+    const html = render({ listAction: <button>Підтвердити перелік дисциплін</button> });
+    const card = html.slice(0, html.indexOf("<nav"));
+    expect(card).toContain("Підтвердити перелік дисциплін");
+    expect(card.indexOf("Усі (5)")).toBeLessThan(card.indexOf("Підтвердити перелік дисциплін"));
+  });
+
+  it("без listAction картка прогресу лишається як була", () => {
+    expect(render()).not.toContain("Підтвердити перелік дисциплін");
+  });
+});
+
+describe("DisciplineList: без внутрішньої прокрутки", () => {
+  it("перелік дисциплін показується повністю, без контейнера прокрутки", () => {
+    expect(render()).not.toContain("overflow-y-auto");
+  });
+});
+
 describe("DisciplineList", () => {
   const html = render();
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { InputDTO } from "../api";
 import { DirtyScopeContext, useRequestLeave } from "../components/DirtyFormsProvider";
 import CheckLayout from "../components/check/CheckLayout";
@@ -26,6 +26,8 @@ interface Props {
   /** Ідентифікатори дисциплін, що потребують дій (`needsAttention`): обчислює сторінка. */
   attentionIds: ReadonlySet<string>;
   onChanged: () => void | Promise<unknown>;
+  /** Дія над усім переліком дисциплін (підтвердження переліку): передається в картку прогресу. */
+  listAction?: ReactNode;
 }
 
 interface ListState {
@@ -39,7 +41,7 @@ interface ListState {
  * Деталі монтуються за `key` дисципліни: стан форм не просочується з однієї дисципліни в іншу, а оновлення даних
  * вибір і форми не скидає.
  */
-export default function CheckWorkspace({ data, revision, attentionIds, onChanged }: Props) {
+export default function CheckWorkspace({ data, revision, attentionIds, onChanged, listAction }: Props) {
   const requestLeave = useRequestLeave();
   const disciplines = data.disciplines;
   const [list, setList] = useState<ListState>(() => {
@@ -104,6 +106,7 @@ export default function CheckWorkspace({ data, revision, attentionIds, onChanged
       progress={progress}
       onSelect={select}
       onFilter={changeFilter}
+      listAction={listAction}
     />
   );
 
