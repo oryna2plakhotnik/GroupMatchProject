@@ -3,7 +3,6 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "./Layout";
 import AddDataPage from "./pages/AddDataPage";
 import CheckPage from "./pages/CheckPage";
-import ReportPage from "./pages/ReportPage";
 import ResultPage from "./pages/ResultPage";
 import StartPage from "./pages/StartPage";
 
@@ -22,7 +21,8 @@ export default function App() {
         {/* Запуск і очікування аналізу — на /check; /analysis лишено як перенаправлення. Крок «Оцінка» — /result. */}
         <Route path="/analysis" element={<Navigate to="/check" replace />} />
         <Route path="/result" element={<ResultPage />} />
-        <Route path="/report" element={<ReportPage />} />
+        {/* Окремого кроку «Збереження звіту» немає: звіт завантажується кнопкою на /result, /report лишено як перенаправлення. */}
+        <Route path="/report" element={<Navigate to="/result" replace />} />
         {/* Раніше обидва кроки були однією сторінкою /plan. */}
         <Route path="/plan" element={<Navigate to="/check" replace />} />
         {ResultPreviewPage && (

@@ -28,6 +28,7 @@ const PATHS = {
     </>
   ),
   spinner: <path d="M12 3a9 9 0 1 0 9 9" />,
+  download: <path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 19.5h14" />,
   dashed: <circle cx="12" cy="12" r="9" strokeDasharray="3 3" />,
   pencil: <path d="M4 20l1-4L16 5l3 3L8 19z" />,
   "minus-circle": (

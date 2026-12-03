@@ -385,7 +385,7 @@
 | Логіка подання | `frontend/src/lib/analysisLabels.ts`, `analysisView.ts`, `calendarLayout.ts` | §6.9; `layoutDay` і групування подій за днями | Р2 / Р1 |
 | Календар | `frontend/src/components/calendar/` (`AllLessonsCalendar`, `WeekSwitcher`, `LessonEvent`, `UnplacedList`) | §6.6–§6.7 | Р1 |
 | Результат | `frontend/src/components/result/` (`AnalysisWaiting`, `ResultStatus`, `ResultSummaryBar`, `DisciplineResultCard`, `OverlapList`, `ResultUnplaced`, `StickyTop`, `RegistrationGuide`, `ResultCalendar`) | §6.2, §6.4–§6.5 | Р2 |
-| Сторінки | `frontend/src/pages/ResultPage.tsx` (`/result`, `Stepper current={4}`). Зміни в `CheckPage.tsx`: кнопка, очікування, видалення пунктів «Аналіз…» і «Загальний календар…» з `NOT_IMPLEMENTED` після інтеграції | Р2 |
+| Сторінки | `frontend/src/pages/ResultPage.tsx` (`/result`, `Stepper current={4}`, кнопка «Завантажити HTML-звіт» у `reportAction`, PR2). Зміни в `CheckPage.tsx`: кнопка, очікування, видалення пунктів «Аналіз…» і «Загальний календар…» з `NOT_IMPLEMENTED` після інтеграції | Р2 |
 | Dev | `frontend/src/dev/` (фікстури, `ResultPreviewPage`), маршрут у `App.tsx` під `import.meta.env.DEV` | Р2, Р1 |
 | UI-примітиви | `ui/Alert`, `Card`, `Chip`, `StatusChip`, `Button`, `Stepper`, `ConfirmDialog`, `Icon` (нові іконки додавати в `PATHS`) | — |
 
