@@ -5,7 +5,7 @@ set -euo pipefail
 
 up() {
   if ! is_local_db; then echo "DATABASE_URL не локальний — використовується зовнішня БД."; return; fi
-  [ -x "$PGBIN/pg_ctl" ] || { echo "Не знайдено PostgreSQL (brew install postgresql@16)"; exit 1; }
+  [ -x "$PGBIN/pg_ctl" ] || { echo "Локальний PostgreSQL не знайдено. Найпростіше (усі ОС, обов'язково на Windows): вкажіть власну базу Neon у DATABASE_URL у .env (README, «Власна база на Neon»). Альтернатива лише для macOS/Linux: brew install postgresql@16."; exit 1; }
   if [ ! -d "$PGDATA_DIR" ]; then
     "$PGBIN/initdb" -D "$PGDATA_DIR" -U postgres --auth=trust -E UTF8 >/dev/null
   fi

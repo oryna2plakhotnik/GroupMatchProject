@@ -35,22 +35,59 @@ Frontend: [groupmatch-ashy.vercel.app](https://groupmatch-ashy.vercel.app) (Verc
 
 ## Швидкий старт
 
-Потрібні: Node.js ≥ 20 і npm, Python ≥ 3.11, PostgreSQL 16 (локальний або Neon), bash (на Windows — Git Bash).
+**Потрібні програми** (Docker, Java та інші сервіси не потрібні):
+
+| Програма | Версія | Для чого |
+| --- | --- | --- |
+| Node.js і npm | Node ≥ 20 (перевірено на 24, npm 11) | лише frontend і інструменти розробки |
+| Python | ≥ 3.11 (перевірено на 3.12 і 3.13) | backend (FastAPI) |
+| bash | macOS/Linux — системний; Windows — **Git Bash** | усі команди `npm run …` |
+| PostgreSQL 16 | **Neon** (усі ОС) або локальний (лише macOS/Linux) | база даних, див. крок 1 |
+
+**Крок 1. База даних.** Оберіть один варіант:
+
+- **Neon — рекомендовано для всіх ОС, обов'язково на Windows.** Безкоштовна хмарна БД без встановлення. Інструкція — [«Власна база на Neon»](#власна-база-на-neon-5-хвилин) нижче; рядок підключення вставляється в `DATABASE_URL` у `.env` після кроку 2.
+- **Локальний PostgreSQL — альтернатива лише для macOS/Linux.** Встановіть PostgreSQL 16 (`brew install postgresql@16`); більше нічого робити не треба: `.env` за замовчуванням вказує на `localhost:5433`, і `npm run dev` сам створить кластер у `.pgdata/`.
+
+**Крок 2. Встановлення** (одноразово, ≈ 5 хв):
 
 ```bash
+git clone https://github.com/oryna2plakhotnik/GroupMatchProject.git && cd GroupMatchProject
 npm run setup   # venv і залежності backend, npm install, типи API, .env з .env.example
-npm run dev     # БД (за потреби), міграції, backend і frontend
 ```
 
-Далі відкрийте http://localhost:5173 і натисніть «Спробувати на демо-даних» або створіть сесію самостійно.
+Під час `npm install` з'являються «N vulnerabilities (… critical)» від `npm audit` і попередження npm про незатверджений скрипт `esbuild`. Це очікувано й запуску не блокує. Якщо обрали Neon, відкрийте щойно створений `.env` і замініть `DATABASE_URL` на свій рядок із Neon.
+
+**Крок 3. Запуск:**
+
+```bash
+npm run dev     # БД (якщо локальна), міграції Alembic, backend :8000, frontend :5173
+```
+
+На порожній базі міграції `0001`–`0004` застосовуються автоматично. Далі відкрийте http://localhost:5173 і натисніть «Спробувати на демо-даних». Перевірка, що backend і БД живі: http://localhost:8000/api/v1/health. Зупинка — **Ctrl+C**.
 
 | Що | Порт / адреса |
 | --- | --- |
 | Frontend (Vite) | http://localhost:5173 |
 | Backend (FastAPI) | http://localhost:8000 · Swagger — `/docs` |
-| Локальна БД (PostgreSQL) | `localhost:5433` (кластер у `.pgdata/`) |
+| Локальна БД (PostgreSQL) | `localhost:5433` (кластер у `.pgdata/`; лише якщо `DATABASE_URL` на `localhost:5433`) |
 
-Змінні середовища — у `.env` (шаблон `.env.example` із поясненнями; `.env` у Git не потрапляє). Докладніше про вимоги, Windows і БД — нижче.
+Змінні середовища — у `.env` (шаблон `.env.example` із поясненнями й демонстраційними значеннями, без секретів; `.env` у Git не потрапляє). Для запуску застосунку потрібна лише `DATABASE_URL`; `TEST_DATABASE_URL` потрібна тільки для `npm test` (див. нижче). Докладніше про вимоги, Windows і БД — нижче.
+
+### Власна база на Neon (5 хвилин)
+
+1. Зареєструйтеся на [neon.tech](https://neon.tech) (безкоштовний тариф, картка не потрібна) і створіть проєкт (будь-яка назва; регіон — найближчий, напр. Frankfurt; версія Postgres — 16 або новіша).
+2. У проєкті натисніть **Connect**. **Вимкніть перемикач «Connection pooling»**: потрібне пряме з'єднання (хост без `-pooler`). Скопіюйте рядок вигляду `postgresql://USER:PASSWORD@ep-xxxx.region.aws.neon.tech/neondb?sslmode=require`.
+3. У `.env` (створюється під час `npm run setup`) замініть `DATABASE_URL` на цей рядок, **змінивши початок на `postgresql+psycopg://`** і **взявши весь рядок у лапки**:
+
+   ```bash
+   DATABASE_URL="postgresql+psycopg://USER:PASSWORD@ep-xxxx.region.aws.neon.tech/neondb?sslmode=require"
+   ```
+
+   Лапки обов'язкові: рядок підключається через bash, а символ `&` (його Neon може додавати, напр. `&channel_binding=require`) без лапок ламає розбір. Хост без `localhost:5433` — сигнал скриптам не запускати локальну БД.
+4. `npm run dev` сам застосує міграції на порожню базу. Якщо база щойно «прокинулась» після простою, перший запит може тривати кілька секунд.
+
+Не використовуйте рядок підключення чужої (спільної командної) бази: створіть власну порожню.
 
 ## Поточний стан
 
@@ -129,14 +166,14 @@ npm run check        # повна перевірка: ruff, mypy, pytest, ESLint
 
 - Node.js ≥ 20 і npm (лише frontend/інструменти);
 - Python ≥ 3.11 (перевірено на 3.12 і 3.13);
-- PostgreSQL 16: або локальний (`brew install postgresql@16` — `npm run dev` сам ініціалізує кластер у `.pgdata/` на порту 5433), або Neon через `DATABASE_URL` у `.env`;
+- PostgreSQL 16: або Neon через `DATABASE_URL` у `.env` (усі ОС, інструкція — «Власна база на Neon» вище), або локальний лише на macOS/Linux (`brew install postgresql@16` — `npm run dev` сам ініціалізує кластер у `.pgdata/` на порту 5433);
 - bash: на macOS/Linux — системний, на Windows — **Git Bash**.
 
 #### Windows
 
 - Усі команди `npm run …` виконуйте в терміналі **Git Bash** (у VS Code: стрілка біля `+` у панелі терміналу → Git Bash). Із PowerShell або cmd команда `bash` може запустити WSL: тоді venv створиться для Linux і з Windows не працюватиме. Якщо так сталося, видаліть `backend/.venv` і повторіть `npm run setup` з Git Bash.
 - Якщо PowerShell повідомляє `running scripts is disabled on this system`, один раз виконайте `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`.
-- Локальний PostgreSQL через скрипти не підтримується: у `.env` вкажіть Neon (пряме з'єднання без pooling) у форматі `DATABASE_URL="postgresql+psycopg://USER:PASSWORD@HOST.neon.tech/neondb?sslmode=require"` — з префіксом `postgresql+psycopg://` і в лапках.
+- Локальний PostgreSQL через скрипти не підтримується: **до першого `npm run dev` у `.env` вкажіть Neon** (пряме з'єднання без pooling) у форматі `DATABASE_URL="postgresql+psycopg://USER:PASSWORD@HOST.neon.tech/neondb?sslmode=require"` — з префіксом `postgresql+psycopg://` і в лапках (покроково — «Власна база на Neon»). Значення за замовчуванням (`localhost:5433`) на Windows дає помилку «Не знайдено PostgreSQL».
 
 ### Запуск (з кореня)
 
@@ -150,7 +187,7 @@ npm run check        # повна перевірка: ruff, mypy, pytest, ESLint
 
 ### Як перевірити наскрізний сценарій
 
-Передумови: одноразово `npm run setup`; у `.env` — `DATABASE_URL` (спільна dev-БД на Neon або локальна) і власна `TEST_DATABASE_URL` на базу `test_<ім'я>` (`docs/dev/database.md`). Міграції на спільну dev-БД застосовує лише їхній автор, решта перед `npm run dev` оновлює свою гілку, щоб міграція була в коді. Розширений чекліст із результатами — `docs/testing-report.md` §3.
+Передумови: одноразово `npm run setup`; у `.env` — `DATABASE_URL` (власна база на Neon або локальна). `TEST_DATABASE_URL` (окрема база `test_<ім'я>`, `docs/dev/database.md`) потрібна лише для `npm test` / `npm run check`, а не для запуску застосунку. *Для учасників команди:* міграції на спільну dev-БД застосовує лише їхній автор, решта перед `npm run dev` оновлює свою гілку, щоб міграція була в коді. Розширений чекліст із результатами — `docs/testing-report.md` §3.
 
 **Швидкий шлях (демо-дані):**
 
