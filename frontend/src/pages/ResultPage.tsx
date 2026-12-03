@@ -10,7 +10,15 @@ import AnalysisWaiting from "../components/result/AnalysisWaiting";
 import { exportAvailability, resultValidity } from "../lib/analysisView";
 import { clearsFocus, toggleDisciplineFocus, type Focus } from "../lib/calendarFocus";
 import { weekForDiscipline } from "../lib/calendarLayout";
-import { downloadHtml, exportBlockedMessage, freshFromRefetch, noteForResult, saveReport, type StoredNote } from "../report/reportFlow";
+import {
+  downloadHtml,
+  exportBlockedMessage,
+  freshFromRefetch,
+  noteForResult,
+  saveReport,
+  shouldRevealNote,
+  type StoredNote,
+} from "../report/reportFlow";
 import { chooseScope } from "../lib/runAnalysis";
 import { useAnalysis } from "../lib/useAnalysis";
 import { useInput } from "../lib/useInput";
@@ -30,6 +38,11 @@ export default function ResultPage() {
   // Завантаження звіту: триває, і повідомлення про його результат.
   const [saving, setSaving] = useState(false);
   const [reportNote, setReportNote] = useState<StoredNote | null>(null);
+  // Попередження й помилка (файлу немає) мають бути видимі: банер над кроками, а закріплена шапка результату лишається
+  // на екрані під час прокрутки, тож прокручуємо вгору.
+  useEffect(() => {
+    if (shouldRevealNote(reportNote?.note ?? null)) window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [reportNote]);
   // Підсвічення за кліком по занятті календаря: підсвічує групу в календарі й картку дисципліни справа.
   const [focus, setFocus] = useState<Focus | null>(null);
   // Клік деінде (не по занятті календаря) скидає підсвічення; по занятті — його переносить чи знімає `toggleFocus`.
@@ -54,9 +67,13 @@ export default function ResultPage() {
   if (!current || validity === "NONE" || validity === "STALE" || validity === "NOT_CALCULATED") return <Navigate to="/check" replace />;
 
   const exportState = exportAvailability(current, revision);
-  const rerun = () => runner.run(chooseScope(input.data.data.readiness), revision);
+  const rerun = () => {
+    setReportNote(null);
+    runner.run(chooseScope(input.data.data.readiness), revision);
+  };
   // Один `GET /analysis` за раз: поки запит триває, кнопка неактивна (`busy`).
   const checkState = () => {
+    setReportNote(null);
     if (!analysis.isFetching) void analysis.refetch();
   };
 
@@ -67,16 +84,16 @@ export default function ResultPage() {
     setReportNote(null);
     try {
       const note = await saveReport({
-          shown: current,
-          revision,
-          week,
-          // `refetch()` не кидає помилку при збої: `freshFromRefetch` не дає взяти за свіжий результат кеш.
-          refetch: async () => freshFromRefetch(await analysis.refetch()),
-          buildHtml: async (fresh, options) => (await import("../report/buildReportHtml")).buildReportHtml(fresh, options),
-          download: downloadHtml,
-          now: () => new Date(),
-        });
-      // Повідомлення прив'язане до результату: після повторного запуску аналізу воно зникає.
+        shown: current,
+        revision,
+        week,
+        // `refetch()` не кидає помилку при збої: `freshFromRefetch` не дає взяти за свіжий результат кеш.
+        refetch: async () => freshFromRefetch(await analysis.refetch()),
+        buildHtml: async (fresh, options) => (await import("../report/buildReportHtml")).buildReportHtml(fresh, options),
+        download: downloadHtml,
+        now: () => new Date(),
+      });
+      // Успіх прив'язано до результату (після повторного запуску зникає); попередження й помилка до нього не прив'язані.
       setReportNote({ note, calculatedAt: current.calculatedAt });
     } finally {
       setSaving(false);

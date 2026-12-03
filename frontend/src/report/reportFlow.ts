@@ -101,7 +101,18 @@ export interface StoredNote {
   calculatedAt: string | null;
 }
 
-/** Повідомлення про збереження показується лише для того результату, для якого воно з'явилося. */
+/**
+ * Успіх показується лише для того результату, для якого воно з'явилося (після повторного запуску зникає). Попередження
+ * й помилка до результату не прив'язані: «Результат оновився» з'являється саме тоді, коли `refetch` приніс інший
+ * `calculatedAt`; їх скидають повторний запуск, перевірка стану й закриття банера.
+ */
 export function noteForResult(stored: StoredNote | null, calculatedAt: string | null): SaveNote | null {
-  return stored && stored.calculatedAt === calculatedAt ? stored.note : null;
+  if (!stored) return null;
+  if (stored.note.tone !== "ok") return stored.note;
+  return stored.calculatedAt === calculatedAt ? stored.note : null;
+}
+
+/** Попередження й помилку треба показати (прокрутити вгору): файлу немає, а банер може бути поза екраном. */
+export function shouldRevealNote(note: SaveNote | null): boolean {
+  return note !== null && note.tone !== "ok";
 }
