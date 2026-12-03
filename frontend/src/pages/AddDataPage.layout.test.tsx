@@ -49,10 +49,7 @@ describe("Stepper на інших сторінках", () => {
     expect(at(waiting, "<Stepper")).toBeLessThan(at(waiting, "max-w-[848px]"));
   });
 
-  it("/result: ReportNotice лишається в одній relative-обгортці зі Stepper", () => {
-    const i = at(resultPage, "<Stepper current={4}");
-    const wrapper = resultPage.slice(Math.max(0, i - 120), i);
-    expect(wrapper).toMatch(/className="relative"/);
-    expect(resultPage.slice(i, i + 200)).toContain("<ReportNotice");
+  it("/result: ReportNotice іде в потоці одразу після Stepper (див. ReportNotice.placement.test.tsx)", () => {
+    expect(at(resultPage, "<Stepper current={4}")).toBeLessThan(at(resultPage, "<ReportNotice"));
   });
 });
