@@ -27,7 +27,8 @@ const present = (clientFileId: string, existingFileId: string): FileUploadItem =
 describe("uploadResultLines: needsAttention", () => {
   it("створений файл не потребує уваги: він повністю відображений карткою", () => {
     const lines = uploadResultLines(["c1"], ["a.xlsx"], [created("c1", file("f1", "Розклад 1.xlsx", "PROCESSED"))], [], {});
-    expect(lines.map((l) => l.needsAttention)).toEqual([false]);
+    // Поле лише `true`: наявний uploadResults.test.ts порівнює рядки через toEqual({ key, text }).
+    expect(lines.map((l) => Boolean(l.needsAttention))).toEqual([false]);
   });
 
   it("повтор потребує уваги, текст і підпис «Файл N» збережено", () => {
