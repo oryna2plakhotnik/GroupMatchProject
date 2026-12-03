@@ -16,7 +16,12 @@ import { disciplineSources } from "../lib/disciplineSource";
 import { duplicateClusters, withClusterPeers } from "../lib/duplicates";
 import { firstExistingId, removalFocusCandidates } from "../lib/focusReturn";
 import { groupProgress, lessonsCountLabel } from "../lib/groupSummary";
-import { CONFIRM_LABELS, DAY_SHORT_LABELS, DISCIPLINE_TYPE_LABELS } from "../lib/labels";
+import {
+  CONFIRM_LABELS,
+  DAY_SHORT_LABELS,
+  DISCIPLINE_TYPE_LABELS,
+  groupConfirmErrorLabel,
+} from "../lib/labels";
 import { canPickManually, type MappingLike } from "../lib/manualMapping";
 import { emptyDisciplineNote } from "../lib/mapping";
 import { disciplineActions, groupActions, groupConfirmAction } from "../lib/menuActions";
@@ -36,11 +41,11 @@ import Icon from "../ui/Icon";
 import Menu from "../ui/Menu";
 import StatusChip from "../ui/StatusChip";
 import AttendanceButton, { useAttendanceToggle } from "./AttendanceButton";
+import BulkConfirmButton from "./BulkConfirmButton";
 import DeleteDialog, { type DeleteTarget } from "./DeleteDialog";
 import DisciplineEditForm from "./DisciplineEditForm";
 import DuplicateResolution from "./DuplicateResolution";
 import ErrorNote from "./ErrorNote";
-import BulkConfirmButton from "./BulkConfirmButton";
 import GroupRenameForm from "./GroupRenameForm";
 import GuardedModal from "./GuardedModal";
 import LessonForm from "./LessonForm";
@@ -292,9 +297,14 @@ export default function DisciplineDetail({
               <h4 className="text-[15px] font-semibold leading-6">Академічні групи</h4>
               <Chip tone="neu">{`${progress.verified} з ${progress.total} перевірено`}</Chip>
             </div>
-            <BulkConfirmButton disciplineName={discipline.name} groups={groups} revision={revision} onChanged={onChanged} />
+            <BulkConfirmButton
+              disciplineName={discipline.name}
+              groups={groups}
+              revision={revision}
+              onChanged={onChanged}
+            />
             {confirmGroup.error && (
-              <p className="text-small text-muted">{`Група ${confirmGroup.variables?.name ?? ""}: помилка підтвердження`}</p>
+              <p className="text-small text-muted">{groupConfirmErrorLabel(confirmGroup.variables?.name)}</p>
             )}
             <ErrorNote error={confirmGroup.error} />
             <ul className="space-y-2.5">
@@ -320,24 +330,27 @@ export default function DisciplineDetail({
                           id={`rename-group-${g.id}`}
                           label={`Дії з групою ${g.name}: ${discipline.name}`}
                           busy={busy}
-                          items={[groupConfirmAction(g, discipline.name), ...groupActions(g.name, discipline.name)].map((action) => ({
+                          items={[
+                            groupConfirmAction(g, discipline.name),
+                            ...groupActions(g.name, discipline.name),
+                          ].map((action) => ({
                             ...action,
                             onSelect:
                               action.id === "confirm" || action.id === "unconfirm"
                                 ? () => confirmGroup.mutate(g)
                                 : action.id === "rename"
-                                ? () => setRenamingGroupId(g.id)
-                                : () => {
-                                    // Після видалення групи фокус іде на меню сусідньої групи, потім на кнопку додавання.
-                                    setDeleteRestore(
-                                      removalFocusCandidates(
-                                        `rename-group-${g.id}`,
-                                        groups.map((x) => `rename-group-${x.id}`),
-                                        [addLessonId],
-                                      ),
-                                    );
-                                    setDeleteTarget({ kind: "group", groupId: g.id });
-                                  },
+                                  ? () => setRenamingGroupId(g.id)
+                                  : () => {
+                                      // Після видалення групи фокус іде на меню сусідньої групи, потім на кнопку додавання.
+                                      setDeleteRestore(
+                                        removalFocusCandidates(
+                                          `rename-group-${g.id}`,
+                                          groups.map((x) => `rename-group-${x.id}`),
+                                          [addLessonId],
+                                        ),
+                                      );
+                                      setDeleteTarget({ kind: "group", groupId: g.id });
+                                    },
                           }))}
                         />
                       </div>

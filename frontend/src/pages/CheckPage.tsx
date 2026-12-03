@@ -6,6 +6,7 @@ import AddDisciplineModal from "../components/AddDisciplineModal";
 import { useRequestLeave } from "../components/DirtyFormsProvider";
 import ErrorNote from "../components/ErrorNote";
 import CheckBottomBar from "../components/check/CheckBottomBar";
+import RefreshErrorBanner from "../components/check/RefreshErrorBanner";
 import UnprocessedFilesDialog from "../components/check/UnprocessedFilesDialog";
 import PlanListConfirm, { PlanListConfirmButton, usePlanListConfirm } from "../components/PlanListConfirm";
 import AnalysisWaiting from "../components/result/AnalysisWaiting";
@@ -23,7 +24,7 @@ import { chooseScope } from "../lib/runAnalysis";
 import { useInput } from "../lib/useInput";
 import { useRunAnalysis } from "../lib/useRunAnalysis";
 import Alert from "../ui/Alert";
-import Button, { buttonClass } from "../ui/Button";
+import { buttonClass } from "../ui/Button";
 import Card from "../ui/Card";
 import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
@@ -123,16 +124,10 @@ export default function CheckPage() {
       </div>
 
       {view.refreshError && (
-        <Alert tone="warn" title="Не вдалося оновити дані">
-          <p>
-            Показано останній відомий стан. Введені вами незбережені зміни не втрачено: повторіть дію, коли з'єднання
-            відновиться.
-          </p>
-          <ErrorNote error={input.error} />
-          <Button className="mt-2" size="sm" variant="secondary" onClick={() => void refresh()}>
-            Спробувати ще раз
-          </Button>
-        </Alert>
+        // Закріплений угорі: помилку видно з будь-якого місця сторінки, а не лише біля заголовка.
+        <div className="sticky top-2 z-20">
+          <RefreshErrorBanner error={input.error} onRetry={() => void refresh()} />
+        </div>
       )}
 
       {/* Блоків «Сесія» й «ІНП» у макеті немає: семестр і тижні — у шапці, статус файлу — на кроці 1.
