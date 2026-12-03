@@ -3,13 +3,15 @@ import { useMemo, useState } from "react";
 import type { AnalysisDTO } from "../api";
 import { buildReportHtml } from "../report/buildReportHtml";
 import Alert from "../ui/Alert";
-import { compatible, escaping, nonOverlappingWeeks, noSolution, partial, partialNoSolution } from "./fixtures/analysis";
+import { compatible, escaping, forcedConflicts, forcedConflictsPartial, nonOverlappingWeeks, noSolution, partial, partialNoSolution } from "./fixtures/analysis";
 
 const FIXTURES: Record<string, AnalysisDTO> = {
   "COMPLETED · сумісний вибір": compatible,
   "COMPLETED · немає рішення": noSolution,
   "COMPLETED · часткове покриття": partial,
   "COMPLETED · часткове покриття, немає рішення": partialNoSolution,
+  "COMPLETED · неминучий за будь-якої групи": forcedConflicts,
+  "COMPLETED · неминучий за будь-якої групи, часткове покриття": forcedConflictsPartial,
   "Непересічні тижні (D5)": nonOverlappingWeeks,
   "Екранування": escaping,
 };

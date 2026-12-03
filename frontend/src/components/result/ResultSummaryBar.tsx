@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { AnalysisDTO } from "../../api";
+import { forcedPairKeys, isForcedPair } from "../../lib/forcedConflictsView";
 import type { IconName } from "../../ui/Icon";
 import Chip, { type Tone } from "../../ui/Chip";
 
@@ -34,7 +35,10 @@ function outcomeView(analysis: AnalysisDTO): OutcomeView {
 /**
  * Шапка результату у два рядки. Перший: заголовок, мітка висновку («Сумісний вибір знайдено» / «Сумісного рішення немає»)
  * і мітка покриття («Часткове покриття (4 з 6)»). Другий: «Накладки:» і окремі мітки перетинів за неминучістю —
- * «Неминучі», «Можна уникнути», «Не встановлено» (`isInevitable` = true / false / null), а також «Накладка в групі».
+ * «Неминучі», «Можна уникнути», «Не встановлено» (`isInevitable` = true / false / null) і «Накладка в групі». Кожна дисципліна блоку
+ * `forcedConflicts` («неминучий за будь-якої групи») дає щонайменше одну неминучу накладку, а блоки різних дисциплін
+ * не мають спільних пар, тож «Неминучі» = неминучі пари + дисципліни блоку, зі словом «щонайменше». Пари блоку в
+ * переліку мають мітку «Накладка неминуча для дисципліни» і в «Не встановлено» не рахуються.
  * Замінює перелік попереджень; лише подання даних результату. Перетини «альтернативні групи однієї дисципліни» не є
  * конфліктом і не рахуються. Лічильники — пари загального огляду, а не накладки особистого плану студента.
  */
@@ -48,9 +52,22 @@ export default function ResultSummaryBar({ analysis, actions }: Props) {
   const cross = details.calendarOverlaps.filter((o) => o.kind === "CROSS_DISCIPLINE");
   const inevitable = cross.filter((o) => o.isInevitable === true).length;
   const avoidable = cross.filter((o) => o.isInevitable === false).length;
-  const unknown = cross.filter((o) => o.isInevitable === null).length;
   const internal = details.calendarOverlaps.filter((o) => o.kind === "INTERNAL_GROUP").length;
-  const any = inevitable + avoidable + unknown + internal > 0;
+  // Пари блоку `forcedConflicts` у переліку мають мітку «Накладка неминуча для дисципліни», а не «Не встановлено»:
+  // щоб шапка й перелік збігалися, «Не встановлено» їх не рахує. Сама пара не `true`, але в кожній дисципліні блоку
+  // хоча б одна накладка неминуча (кожна група має накладку із заняттям, обов'язковим за будь-якого вибору), а пари
+  // різних блоків різні: нижня межа неминучих накладок — неминучі пари + дисципліни блоку.
+  const forcedKeys = forcedPairKeys(details.forcedConflicts);
+  const forcedPairs = cross.filter((o) => o.isInevitable === null && isForcedPair(forcedKeys, o.lessonIds)).length;
+  const forcedDisciplines = details.forcedConflicts.length;
+  const unknown = cross.filter((o) => o.isInevitable === null).length - forcedPairs;
+  const inevitableTotal = inevitable + forcedDisciplines;
+  // За PARTIAL `isInevitable = true` не ставиться, а блок доведено лише для перевіреної частини: це видно в мітці.
+  const inevitableLabel =
+    forcedDisciplines === 0
+      ? `Неминучі: ${inevitableTotal}`
+      : `${partial ? "Неминучі в перевіреній частині" : "Неминучі"}: щонайменше ${inevitableTotal}`;
+  const any = inevitableTotal + avoidable + unknown + forcedPairs + internal > 0;
 
   const outcome = outcomeView(analysis);
 
@@ -73,9 +90,9 @@ export default function ResultSummaryBar({ analysis, actions }: Props) {
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="text-small text-muted">Накладки:</span>
-          {inevitable > 0 && (
+          {inevitableTotal > 0 && (
             <Chip tone="err" icon="alert">
-              Неминучі: {inevitable}
+              {inevitableLabel}
             </Chip>
           )}
           {avoidable > 0 && (

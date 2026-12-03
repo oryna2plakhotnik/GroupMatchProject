@@ -14,6 +14,7 @@ import {
 import { disciplineName, formatChange, formatCondition, groupName, overallStatus, type CalendarSource } from "../lib/analysisView";
 import { clampWeek, placementIssues } from "../lib/calendarLayout";
 import { overlapsForLesson } from "../lib/calendarView";
+import { overlapOfPair } from "../lib/forcedConflictsView";
 import { DAY_LABELS, GROUP_STATUS_LABELS, LESSON_TYPE_LABELS, SEMESTER_NAMES } from "../lib/labels";
 import { REPORT_NOTES, SERVICE_DOES_NOT, SERVICE_LIMITS } from "../lib/serviceScope";
 import { MANUAL_VIEW, manuallyEditedView } from "../lib/status";
@@ -259,6 +260,52 @@ export default function ReportDocument({ analysis, week, generatedAt }: Props) {
             </li>
           ))}
         </ul>
+      )}
+
+      {details.forcedConflicts.length > 0 && (
+        <>
+          <h2>Неминучий за будь-якої групи</h2>
+          <p className="muted">
+            Кожна група цих дисциплін перетинається із заняттям, обов’язковим за будь-якого вибору. Окремі пари тут
+            мають позначку «Неминучість не встановлено»: кожну з них усувають заміною групи, але заміна створює інший
+            перетин. У шапці сторінки «Неминучі: щонайменше N» дорівнює кількості пар «Неминучий» плюс по одній накладці на кожну дисципліну цього розділу: кожна з них гарантує щонайменше одну неминучу накладку, а блоки різних дисциплін не мають спільних пар.
+            {analysis.coverage === "PARTIAL" && " Лише для перевіреної частини: неперевірені групи могли б дозволити уникнути накладки."}
+          </p>
+          {details.forcedConflicts.map((f) => (
+            <section key={f.disciplineId}>
+              <h3>{disciplineName(catalog, f.disciplineId)}</h3>
+              <p>
+                <Chip tone={f.proofScope === "VERIFIED_SUBSET" ? "warn" : undefined}>{PROOF_SCOPE_VIEWS[f.proofScope].label}</Chip>
+              </p>
+              <p>{f.explanation}</p>
+              {f.groups.map((g) => (
+                <div className="box" key={g.groupId}>
+                  <p>
+                    <strong>Група {groupName(catalog, g.groupId)}</strong>
+                  </p>
+                  <ul>
+                    {g.overlapLessonIds.map((pair) => {
+                      const o = overlapOfPair(details.calendarOverlaps, pair);
+                      return (
+                        <li key={pair.join("|")}>
+                          {pair.map(lessonLabel).join(" ↔ ")}
+                          {o && (
+                            <>
+                              <br />
+                              {DAY_LABELS[o.day]}, {o.overlapStartTime}–{o.overlapEndTime}, спільні тижні: {formatWeeks(o.weeks)}
+                              <br />
+                              {inevitableLabel(o.isInevitable, analysis.coverage)}
+                            </>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </section>
+          ))}
+        </>
       )}
 
       <h2>

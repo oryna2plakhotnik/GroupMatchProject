@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from "react";
 import type { AnalysisDTO } from "../../api";
 import { overallStatus, resultClassificationMode } from "../../lib/analysisView";
+import { forcedPairKeys } from "../../lib/forcedConflictsView";
 import { useElementHeight } from "../../lib/useElementHeight";
 import Alert, { type AlertTone } from "../../ui/Alert";
 import type { Tone } from "../../ui/Chip";
@@ -97,6 +98,7 @@ export default function ResultView({ analysis, busy, onRerun, onCheckState, cale
               groups={details.groupCategories}
               overviewComplete={details.overlapOverviewComplete}
               classificationMode={resultClassificationMode(details.disciplineAnalysis)}
+              forcedPairs={forcedPairKeys(details.forcedConflicts)}
             />
 
             {unplaced}

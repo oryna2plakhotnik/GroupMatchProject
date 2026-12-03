@@ -9,6 +9,7 @@ import Alert from "../ui/Alert";
 import {
   INPUT_REVISION,
   compatible,
+  forcedConflicts,
   inputFor,
   nonOverlappingWeeks,
   noSolution,
@@ -22,6 +23,7 @@ const FIXTURES: Record<string, AnalysisDTO> = {
   "COMPLETED · немає рішення": noSolution,
   "COMPLETED · часткове покриття": partial,
   "COMPLETED · часткове покриття, немає рішення": partialNoSolution,
+  "COMPLETED · неминучий за будь-якої групи": forcedConflicts,
   "Непересічні тижні (D5)": nonOverlappingWeeks,
   "TIMED_OUT (джерело — InputDTO)": timedOut,
 };
