@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { BarView } from "../../lib/bottomBar";
+import { CONTAINER } from "../../ui/container";
 import Icon from "../../ui/Icon";
 
 interface Props {
@@ -12,14 +13,14 @@ interface Props {
   actions: ReactNode;
 }
 
-/** Нижня панель основних дій перевірки даних. Закріплена знизу, не перекриває вміст. */
+/** Нижня панель основних дій перевірки даних. Фон і лінія на всю ширину; закріплення знизу робить слот Layout. */
 export default function CheckBottomBar({ view, onOpenFiles, leading, actions }: Props) {
   return (
     <section
       aria-label="Основні дії"
-      className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-card px-4 py-3 md:-mx-6 md:px-6"
+      className="border-t border-line bg-card py-3"
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className={`${CONTAINER} flex flex-wrap items-center gap-x-4 gap-y-2`}>
         {leading}
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-small">
           {view.filesLabel && (
