@@ -6,7 +6,7 @@ import AddDisciplineModal from "../components/AddDisciplineModal";
 import { useRequestLeave } from "../components/DirtyFormsProvider";
 import ErrorNote from "../components/ErrorNote";
 import CheckBottomBar from "../components/check/CheckBottomBar";
-import RefreshErrorBanner from "../components/check/RefreshErrorBanner";
+import CheckHeader from "../components/check/CheckHeader";
 import UnprocessedFilesDialog from "../components/check/UnprocessedFilesDialog";
 import PlanListConfirm, { PlanListConfirmButton, usePlanListConfirm } from "../components/PlanListConfirm";
 import AnalysisWaiting from "../components/result/AnalysisWaiting";
@@ -111,7 +111,7 @@ export default function CheckPage() {
 
   return (
     <div className="space-y-6">
-      <Stepper current={2} />
+      <CheckHeader refreshError={view.refreshError ? input.error : undefined} onRetry={() => void refresh()} />
 
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 space-y-1.5">
@@ -122,13 +122,6 @@ export default function CheckPage() {
         </div>
         <AddDisciplineModal revision={revision} onChanged={refresh} />
       </div>
-
-      {view.refreshError && (
-        // Закріплений угорі: помилку видно з будь-якого місця сторінки, а не лише біля заголовка.
-        <div className="sticky top-2 z-20">
-          <RefreshErrorBanner error={input.error} onRetry={() => void refresh()} />
-        </div>
-      )}
 
       {/* Блоків «Сесія» й «ІНП» у макеті немає: семестр і тижні — у шапці, статус файлу — на кроці 1.
           Лишаємо лише те, що застерігає: попередження опрацювання ІНП і заняття за межами навчальних тижнів. */}
