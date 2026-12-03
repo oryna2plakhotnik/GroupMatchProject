@@ -72,7 +72,7 @@ export async function saveReport(deps: SaveReportDeps): Promise<SaveNote> {
     const week = clampWeek(deps.week, fresh.details?.period.effectiveWeekCount ?? 1);
     const html = await deps.buildHtml(fresh, { week, generatedAt: now });
     deps.download(html, reportFileName(fresh.details?.period.semester ?? "semester", now));
-    return { tone: "ok", text: "Звіт збережено. Файл відкривається без інтернету й без входу в сервіс." };
+    return { tone: "ok", text: "Звіт завантажено" };
   } catch {
     return { tone: "err", text: "Не вдалося сформувати звіт. Спробуйте ще раз." };
   }
