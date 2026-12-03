@@ -36,6 +36,10 @@ def setup(new_session, *, identical: bool):
     return s, ids
 
 
+def labels(data: dict, ids: list[str]) -> list[str]:
+    return [group_of(data, g)["displayName"] for g in ids]
+
+
 def practical_of(data: dict, group: str) -> list[dict]:
     return [x for x in data["lessons"] if x["type"] == "PRACTICE" and group in x["groupIds"]]
 
@@ -193,3 +197,61 @@ def test_merge_changes_the_revision_once(new_session):
     assert decide(s, ids, "MERGE_SAME").status_code == 200
 
     assert revision(s) == before + 1
+
+
+def manual_practice(s, group: str) -> str:
+    math = discipline_id(s.input(), MATH_STATISTICS)
+    body = {
+        "type": "PRACTICE",
+        "groupIds": [group],
+        "day": 3,
+        "startTime": "13:30",
+        "endTime": "14:50",
+        "weeks": [2, 3],
+        "room": None,
+        "teacher": None,
+    }
+    r = s.post(f"/disciplines/{math}/lessons", json=body)
+    assert r.status_code == 201, r.text
+    return r.json()["data"]["lessonId"]
+
+
+def test_manual_lesson_over_a_merged_group_goes_to_both_groups_after_keep_distinct(new_session):
+    s, ids = setup(new_session, identical=False)
+    assert decide(s, ids, "MERGE_SAME").status_code == 200
+    canonical = named(s.input(), "1")[0]["id"]
+    manual_id = manual_practice(s, canonical)
+    assert confirm_group(s, canonical).status_code == 200
+
+    assert decide(s, ids, "KEEP_DISTINCT").status_code == 200
+
+    data = s.input()
+    lesson = next(x for x in data["lessons"] if x["id"] == manual_id)
+    assert sorted(lesson["groupIds"]) == sorted(ids), "студент не вказав, яка саме група: заняття в обох"
+    assert {g["status"] for g in named(data, "1")} == {"UNCHECKED_MISSING_DATA"}, "підтвердити заново"
+    assert all(manual_id in group_of(data, g)["lessonIds"] for g in ids)
+
+
+def test_manual_lesson_stays_in_the_merged_group_while_it_is_merged(new_session):
+    s, ids = setup(new_session, identical=False)
+    assert decide(s, ids, "MERGE_SAME").status_code == 200
+    canonical = named(s.input(), "1")[0]["id"]
+    manual_id = manual_practice(s, canonical)
+
+    data = s.input()
+
+    assert next(x for x in data["lessons"] if x["id"] == manual_id)["groupIds"] == [canonical]
+
+
+def test_rename_of_a_merged_group_survives_the_split_in_both_groups(new_session):
+    s, ids = setup(new_session, identical=False)
+    assert decide(s, ids, "MERGE_SAME").status_code == 200
+    canonical = named(s.input(), "1")[0]["id"]
+    assert s.patch(f"/groups/{canonical}", json={"name": "7"}).status_code == 200
+
+    assert decide(s, ids, "KEEP_DISTINCT").status_code == 200
+
+    data = s.input()
+    assert named(data, "1") == []
+    assert [group_of(data, g)["name"] for g in ids] == ["7", "7"], "назва лишається в усіх колишніх записах"
+    assert labels(data, ids) == ["7 (Розклад 1)", "7 (Розклад 2)"]
