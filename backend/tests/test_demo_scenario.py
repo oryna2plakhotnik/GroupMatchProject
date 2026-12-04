@@ -122,6 +122,15 @@ def test_missing_week_is_only_group_2_of_control_theory(schedules):
         assert schedules[key][1] == []
 
 
+def test_control_theory_group_1_meets_every_week_1_to_14(schedules):
+    snapshot, _ = schedules["normative"]
+    tc_ids = {c["id"] for c in snapshot["courses"] if c["name"] == TC}
+    group_1 = next(g for g in snapshot["groups"] if g["name"] == "1" and g["courseId"] in tc_ids)
+    (practice,) = [x for x in snapshot["lessons"] if group_1["id"] in x["groupRecordIds"]]
+    assert practice["weeks"] == list(range(1, 15))
+    assert (practice["day"], practice["startTime"], practice["endTime"]) == (5, "18:00", "19:20")
+
+
 def test_financial_mathematics_name_matches_only_approximately(inp, schedules):
     assert FM_SCHEDULE in course_names(schedules["professional"][0])
     assert match_kind(FM, FM_SCHEDULE) == "APPROXIMATE"
