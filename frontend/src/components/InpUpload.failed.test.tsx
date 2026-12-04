@@ -4,6 +4,8 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import type { FileDTO } from "../api";
 import InpUpload from "./InpUpload";
+import inpSource from "./InpUpload.tsx?raw";
+import scheduleSource from "./ScheduleUpload.tsx?raw";
 
 // /add: неопрацьований ІНП виглядає так само, як неопрацьований розклад: кнопка завантаження лишається над рядком
 // файлу, помилка — компактна причина в рамці токенів помилки (без великого блоку «Причина»).
@@ -69,5 +71,12 @@ describe("InpUpload: інші стани без змін", () => {
     const html = render(undefined);
     expect(plain(html)).toContain("Завантажити ІНП");
     expect(html).not.toContain("main.pdf");
+  });
+});
+
+describe("помилки завантаження й заміни на /add — компактні в обох картках", () => {
+  it("InpUpload і ScheduleUpload (завантаження та заміна) показують їх через ErrorNote compact", () => {
+    expect(inpSource).toMatch(/<ErrorNote\s+compact/);
+    expect(scheduleSource.match(/<ErrorNote\s+compact/g) ?? []).toHaveLength(2);
   });
 });

@@ -220,7 +220,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
         </p>
       )}
 
-      <ErrorNote error={upload.error} />
+      <ErrorNote compact error={upload.error} />
     </Card>
   );
 }
@@ -342,7 +342,7 @@ export function ReplaceButton({ file, title, revision, busy, onReplaced, onChang
         </p>
       )}
       <div className="basis-full empty:hidden">
-        <ErrorNote error={replace.pending ? null : replace.error} />
+        <ErrorNote compact={tone === "accent"} error={replace.pending ? null : replace.error} />
       </div>
       <ReplaceConfirmDialog
         impact={replace.pending?.impact ?? null}

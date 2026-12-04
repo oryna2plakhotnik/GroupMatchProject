@@ -40,3 +40,27 @@ describe("ErrorNote", () => {
     expect(html).not.toContain("boom");
   });
 });
+
+// /add: помилка завантаження чи заміни файлу — компактна, у стилі причини в рядку файлу (рамка токенів помилки, без заливки).
+describe("ErrorNote compact", () => {
+  const renderCompact = (error: unknown) => renderToStaticMarkup(<ErrorNote error={error} compact />);
+
+  it("без помилки нічого не показує", () => {
+    expect(renderCompact(null)).toBe("");
+  });
+
+  it("role=alert, текст помилки, рамка помилки без заливки", () => {
+    const html = renderCompact(new ApiError("Структуру таблиці не розпізнано.", 422, "FILE_PARSE_FAILED"));
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("Структуру таблиці не розпізнано.");
+    expect(html).toContain("border-err-bd");
+    expect(html).toContain("text-err-fg");
+    expect(html).not.toContain("bg-err-bg");
+  });
+
+  it("деталі лишаються списком без повторів", () => {
+    const detail: ErrorObject["details"][number] = { path: "x", code: "INCONSISTENT_VALUE", message: "Деталь" };
+    const html = renderCompact(new ApiError("Помилка", 422, "VALIDATION_FAILED", [detail, { ...detail, path: "y" }]));
+    expect(html.match(/Деталь/g)).toHaveLength(1);
+  });
+});
