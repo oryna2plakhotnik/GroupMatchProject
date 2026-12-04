@@ -6,13 +6,13 @@ import { fileStatusView } from "../lib/status";
 import { canReplace } from "../lib/replacementImpact";
 import { useReplaceFile } from "../lib/useReplaceFile";
 import { useBusy } from "../lib/useBusy";
-import Alert from "../ui/Alert";
 import { buttonClass } from "../ui/Button";
 import Card from "../ui/Card";
 import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
 import ErrorNote from "./ErrorNote";
 import FileName from "./FileName";
+import FileWarnings from "./FileWarnings";
 import UploadCardHeader from "./UploadCardHeader";
 import ReplaceConfirmDialog from "./ReplaceConfirmDialog";
 import { REPLACE_FOCUS, replaceActionClass } from "./replaceActionStyle";
@@ -139,18 +139,7 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
         </p>
       )}
 
-      {file && file.warnings.length > 0 && (
-        <Alert tone="warn" title="Під час опрацювання є попередження">
-          <ul className="mt-1 list-disc pl-[18px]">
-            {file.warnings.map((w, i) => (
-              <li key={i}>
-                {w.message}
-                {w.location ? ` (${w.location})` : ""}
-              </li>
-            ))}
-          </ul>
-        </Alert>
-      )}
+      {file && <FileWarnings warnings={file.warnings} />}
 
       {!file && (
         // Кнопка притиснута донизу картки: у початковому стані вона вирівнюється з кнопкою розкладів.

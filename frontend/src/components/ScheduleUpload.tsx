@@ -25,6 +25,7 @@ import Chip from "../ui/Chip";
 import Icon from "../ui/Icon";
 import ErrorNote from "./ErrorNote";
 import FileName from "./FileName";
+import FileWarnings from "./FileWarnings";
 import UploadCardHeader from "./UploadCardHeader";
 import ReplaceConfirmDialog from "./ReplaceConfirmDialog";
 import { replaceActionClass } from "./replaceActionStyle";
@@ -274,18 +275,7 @@ function ScheduleRow({ file, name, revision, busy, onReplaced, onChanged }: RowP
         </p>
       )}
 
-      {file.warnings.length > 0 && (
-        <Alert tone="warn" title="Під час опрацювання є попередження">
-          <ul className="mt-1 list-disc pl-[18px]">
-            {file.warnings.map((w, i) => (
-              <li key={i}>
-                {w.message}
-                {w.location ? ` (${w.location})` : ""}
-              </li>
-            ))}
-          </ul>
-        </Alert>
-      )}
+      <FileWarnings warnings={file.warnings} />
     </li>
   );
 }
