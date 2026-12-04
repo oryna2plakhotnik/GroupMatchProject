@@ -63,4 +63,17 @@ describe("ErrorNote compact", () => {
     const html = renderCompact(new ApiError("Помилка", 422, "VALIDATION_FAILED", [detail, { ...detail, path: "y" }]));
     expect(html.match(/Деталь/g)).toHaveLength(1);
   });
+
+  it("з префіксом: «Файл не змінено: …» (невдала заміна зберігає поточні дані)", () => {
+    const html = renderToStaticMarkup(
+      <ErrorNote compact prefix="Файл не змінено" error={new ApiError("Структуру таблиці не розпізнано.", 422, "FILE_PARSE_FAILED")} />,
+    );
+    expect(html).toContain("Файл не змінено: структуру таблиці не розпізнано");
+    expect(html).not.toContain("Структуру таблиці не розпізнано.");
+  });
+
+  it("помилка не з API: «Файл не змінено: не вдалося виконати дію»", () => {
+    const html = renderToStaticMarkup(<ErrorNote compact prefix="Файл не змінено" error={new Error("x")} />);
+    expect(html).toContain("Файл не змінено: не вдалося виконати дію");
+  });
 });

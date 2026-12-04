@@ -171,7 +171,8 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
           </p>
         )}
       </div>
-      <ErrorNote compact error={mutation.error ?? (replace.pending ? null : replace.error)} />
+      <ErrorNote compact error={mutation.error} />
+      <ErrorNote compact prefix="Файл не змінено" error={replace.pending ? null : replace.error} />
       <ReplaceConfirmDialog
         impact={replace.pending?.impact ?? null}
         sourceType="INP"

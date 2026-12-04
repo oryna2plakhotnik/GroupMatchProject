@@ -342,7 +342,7 @@ export function ReplaceButton({ file, title, revision, busy, onReplaced, onChang
         </p>
       )}
       <div className="basis-full empty:hidden">
-        <ErrorNote compact={tone === "accent"} error={replace.pending ? null : replace.error} />
+        <ErrorNote compact={tone === "accent"} prefix="Файл не змінено" error={replace.pending ? null : replace.error} />
       </div>
       <ReplaceConfirmDialog
         impact={replace.pending?.impact ?? null}

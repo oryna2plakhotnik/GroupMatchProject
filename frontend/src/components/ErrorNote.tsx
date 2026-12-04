@@ -1,15 +1,25 @@
 import { ApiError } from "../api";
-import { uniqueByMessage } from "../lib/errorDetails";
+import { prefixedMessage, uniqueByMessage } from "../lib/errorDetails";
 import Alert from "../ui/Alert";
 
 /**
  * Повідомлення про помилку без технічних подробиць: текст і деталі з ErrorObject. `compact` — для карток завантаження
  * на `/add`: рамка токенів помилки без заливки й іконки, як причина в рядку файлу.
  */
-export default function ErrorNote({ error, compact = false }: { error: unknown; compact?: boolean }) {
+export default function ErrorNote({
+  error,
+  compact = false,
+  prefix,
+}: {
+  error: unknown;
+  compact?: boolean;
+  /** Для відмови, після якої дані лишились як були: «Файл не змінено: …». */
+  prefix?: string;
+}) {
   if (!error) return null;
   const apiError = error instanceof ApiError ? error : null;
-  const message = apiError?.message ?? "Не вдалося виконати дію.";
+  const raw = apiError?.message ?? "Не вдалося виконати дію.";
+  const message = prefix ? prefixedMessage(prefix, raw) : raw;
   if (compact) {
     return (
       <div role="alert" className="rounded-ctl border border-err-bd px-2.5 py-1.5 text-xs leading-4 text-err-fg">

@@ -11,3 +11,16 @@ export function uniqueByMessage<T extends { message: string }>(items: readonly T
     return true;
   });
 }
+
+/**
+ * «Префікс: повідомлення» для відмови, після якої дані лишились як були (наприклад, «Файл не змінено: структуру таблиці
+ * не розпізнано»): перша літера повідомлення стає малою (абревіатури на кшталт «ІНП» не чіпаємо), остання крапка
+ * прибирається.
+ */
+export function prefixedMessage(prefix: string, message: string): string {
+  const text = message.trim().replace(/\.$/, "");
+  if (!text) return prefix;
+  const [first = "", second = ""] = text;
+  const lowerFirst = second === second.toLowerCase() ? first.toLowerCase() : first;
+  return `${prefix}: ${lowerFirst}${text.slice(1)}`;
+}

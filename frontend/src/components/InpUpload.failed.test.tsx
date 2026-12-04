@@ -79,4 +79,10 @@ describe("помилки завантаження й заміни на /add — 
     expect(inpSource).toMatch(/<ErrorNote\s+compact/);
     expect(scheduleSource.match(/<ErrorNote\s+compact/g) ?? []).toHaveLength(2);
   });
+
+  it("помилка заміни — з префіксом «Файл не змінено», помилка першого завантаження — без нього", () => {
+    expect(inpSource).toMatch(/<ErrorNote\s+compact\s+prefix=\{?"Файл не змінено"\}?[^>]*replace\.error/);
+    expect(scheduleSource).toMatch(/<ErrorNote[^>]*prefix=\{?"Файл не змінено"\}?[^>]*replace\.error/);
+    expect(scheduleSource).not.toMatch(/<ErrorNote[^>]*prefix[^>]*upload\.error/);
+  });
 });
