@@ -76,4 +76,15 @@ describe("ErrorNote compact", () => {
     const html = renderToStaticMarkup(<ErrorNote compact prefix="Файл не змінено" error={new Error("x")} />);
     expect(html).toContain("Файл не змінено: не вдалося виконати дію");
   });
+
+  it("texts: підпис за кодом помилки замінює серверний текст; інші коди без змін", () => {
+    const texts = { FILE_PARSE_FAILED: "Структуру ІНП не розпізнано." };
+    const html = renderToStaticMarkup(
+      <ErrorNote compact prefix="Файл не змінено" texts={texts} error={new ApiError("Структуру таблиці не розпізнано.", 422, "FILE_PARSE_FAILED")} />,
+    );
+    expect(html).toContain("Файл не змінено: структуру ІНП не розпізнано");
+    expect(html).not.toContain("таблиці");
+    const other = renderToStaticMarkup(<ErrorNote compact texts={texts} error={new ApiError("Інше.", 422, "OTHER")} />);
+    expect(other).toContain("Інше.");
+  });
 });

@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type FileDTO } from "../api";
+import { INP_ERROR_TEXTS, inpErrorMessage } from "../lib/errorDetails";
 import { fileStatusView } from "../lib/status";
 import { canReplace } from "../lib/replacementImpact";
 import { useReplaceFile } from "../lib/useReplaceFile";
@@ -116,7 +117,7 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
             </div>
             {/* Лише конкретна причина: без заливки, як у рядку розкладу. */}
             <p className="rounded-ctl border border-err-bd px-2.5 py-1.5 text-xs leading-4 text-err-fg">
-              {file.error?.message ?? "Файл не вдалося опрацювати."}
+              {file.error ? inpErrorMessage(file.error.code, file.error.message) : "Файл не вдалося опрацювати."}
             </p>
           </div>
         </>
@@ -171,8 +172,8 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
           </p>
         )}
       </div>
-      <ErrorNote compact error={mutation.error} />
-      <ErrorNote compact prefix="Файл не змінено" error={replace.pending ? null : replace.error} />
+      <ErrorNote compact texts={INP_ERROR_TEXTS} error={mutation.error} />
+      <ErrorNote compact prefix="Файл не змінено" texts={INP_ERROR_TEXTS} error={replace.pending ? null : replace.error} />
       <ReplaceConfirmDialog
         impact={replace.pending?.impact ?? null}
         sourceType="INP"

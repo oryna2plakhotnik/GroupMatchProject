@@ -51,7 +51,7 @@ describe("InpUpload: FAILED-ІНП — той самий вигляд, що й F
 
   it("причина — компактно, в рамці помилки, без великого блоку «Причина»", () => {
     expect(plain(html)).not.toContain("Причина");
-    expect(html).toMatch(/<p[^>]*border-err-bd[^>]*>\s*Структуру таблиці не розпізнано\./);
+    expect(html).toMatch(/<p[^>]*border-err-bd[^>]*>\s*Структуру ІНП не розпізнано\./);
   });
 
   it("рядок файлу з тоном помилки (іконка й текст токенами помилки), як у розкладів", () => {
@@ -78,6 +78,12 @@ describe("помилки завантаження й заміни на /add — 
   it("InpUpload і ScheduleUpload (завантаження та заміна) показують їх через ErrorNote compact", () => {
     expect(inpSource).toMatch(/<ErrorNote\s+compact/);
     expect(scheduleSource.match(/<ErrorNote\s+compact/g) ?? []).toHaveLength(2);
+  });
+
+  it("для ІНП код FILE_PARSE_FAILED показується як «Структуру ІНП не розпізнано» (не «таблиці»), текст сервера не розбирається", () => {
+    expect(plain(render(failed))).not.toContain("таблиці");
+    expect(inpSource).toMatch(/inpErrorMessage/);
+    expect(inpSource).toMatch(/<ErrorNote[^>]*texts=\{INP_ERROR_TEXTS\}/);
   });
 
   it("помилка заміни — з префіксом «Файл не змінено», помилка першого завантаження — без нього", () => {

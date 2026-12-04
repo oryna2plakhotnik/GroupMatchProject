@@ -10,15 +10,18 @@ export default function ErrorNote({
   error,
   compact = false,
   prefix,
+  texts,
 }: {
   error: unknown;
   compact?: boolean;
   /** Для відмови, після якої дані лишились як були: «Файл не змінено: …». */
   prefix?: string;
+  /** Підписи за кодом помилки замість серверного тексту (наприклад, для ІНП). */
+  texts?: Readonly<Record<string, string>>;
 }) {
   if (!error) return null;
   const apiError = error instanceof ApiError ? error : null;
-  const raw = apiError?.message ?? "Не вдалося виконати дію.";
+  const raw = (apiError?.code && texts?.[apiError.code]) || apiError?.message || "Не вдалося виконати дію.";
   const message = prefix ? prefixedMessage(prefix, raw) : raw;
   if (compact) {
     return (

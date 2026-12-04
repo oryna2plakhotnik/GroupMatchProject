@@ -24,3 +24,14 @@ export function prefixedMessage(prefix: string, message: string): string {
   const lowerFirst = second === second.toLowerCase() ? first.toLowerCase() : first;
   return `${prefix}: ${lowerFirst}${text.slice(1)}`;
 }
+
+/**
+ * Підписи помилок ІНП за структурованим кодом: серверний текст `FILE_PARSE_FAILED` спільний для ІНП і розкладів
+ * («Структуру таблиці не розпізнано»), а в картці ІНП доречніше назвати документ. Текст сервера не розбирається.
+ */
+export const INP_ERROR_TEXTS: Readonly<Record<string, string>> = {
+  FILE_PARSE_FAILED: "Структуру ІНП не розпізнано.",
+};
+
+export const inpErrorMessage = (code: string | undefined, serverMessage: string): string =>
+  (code && INP_ERROR_TEXTS[code]) || serverMessage;
