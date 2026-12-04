@@ -4,7 +4,6 @@
 
 Результат — огляд дисциплін із поясненнями сумісності, єдиний загальний календар усіх занять усіх знайдених груп та орієнтири для запису. Якщо повністю сумісного рішення немає, сервіс показує перетини й продовжує локальний аналіз інших дисциплін.
 
-
 ## Як перевірити роботу програми
 
 Реєстрації й логіну немає, тестові доступи не потрібні. Дані для перевірки — **знеособлені демо-файли** (ІНП і три розклади, осінь 2026–2027), які вантажаться однією кнопкою.
@@ -88,6 +87,12 @@ npm run dev     # БД (якщо локальна), міграції Alembic, ba
 - Усі команди `npm run …` виконуйте в **Git Bash**. Із PowerShell чи cmd `bash` може запустити WSL, і тоді venv створиться для Linux. Якщо так сталося, видаліть `backend/.venv` і повторіть `npm run setup` з Git Bash.
 - Якщо PowerShell пише `running scripts is disabled on this system`, один раз виконайте `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`.
 - Локальна БД через скрипти не підтримується: **до першого `npm run dev` вкажіть Neon** у `.env`. Значення за замовчуванням (`localhost:5433`) дає помилку «Не знайдено PostgreSQL».
+
+### macOS
+
+- Якщо `npm run dev` після `brew install postgresql@16` пише `initdb: error: invalid locale settings; check LANG and LC_* environment variables`, задайте локаль для запуску: `LC_ALL=en_US.UTF-8 npm run dev`. Кластер у `.pgdata/` створюється один раз, надалі змінна не потрібна.
+- Homebrew створює власний кластер PostgreSQL (`/usr/local/var/postgresql@16` на Intel, `/opt/homebrew/var/postgresql@16` на Apple Silicon). Запускати його (`brew services start …`) не потрібно: `npm run dev` працює з окремим кластером у `.pgdata/` на порту 5433.
+- На Mac з процесором Intel Homebrew більше не збирає готових пакетів, тому `brew install postgresql@16` компілює PostgreSQL і залежності з вихідників, і це може тривати близько години. Швидший варіант — Neon.
 
 ## Реалізований функціонал (фінальний MVP)
 
