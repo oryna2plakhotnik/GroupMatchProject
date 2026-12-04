@@ -1,5 +1,5 @@
 import { ApiError } from "../api";
-import { prefixedMessage, uniqueByMessage } from "../lib/errorDetails";
+import { FILE_UNCHANGED_CODES, prefixedMessage, uniqueByMessage } from "../lib/errorDetails";
 import Alert from "../ui/Alert";
 
 /**
@@ -14,7 +14,7 @@ export default function ErrorNote({
 }: {
   error: unknown;
   compact?: boolean;
-  /** Для відмови, після якої дані лишились як були: «Файл не змінено: …». */
+  /** Для відмови, після якої контракт гарантує незмінність даних: «Файл не змінено: …» (лише для відомих кодів). */
   prefix?: string;
   /** Підписи за кодом помилки замість серверного тексту (наприклад, для ІНП). */
   texts?: Readonly<Record<string, string>>;
@@ -22,8 +22,10 @@ export default function ErrorNote({
   if (!error) return null;
   const apiError = error instanceof ApiError ? error : null;
   const raw = (apiError?.code && texts?.[apiError.code]) || apiError?.message || "Не вдалося виконати дію.";
-  // Префікс лише для відмови сервера: за мережевого збою чи невідомої помилки невідомо, чи змінилися дані.
-  const message = prefix && apiError?.status !== undefined ? prefixedMessage(prefix, raw) : raw;
+  // Префікс лише для кодів, за яких контракт гарантує незмінність файлу; за мережевого збою, 5xx чи невідомої
+  // помилки невідомо, чи змінилися дані.
+  const unchanged = apiError?.status !== undefined && !!apiError.code && FILE_UNCHANGED_CODES.has(apiError.code);
+  const message = prefix && unchanged ? prefixedMessage(prefix, raw) : raw;
   if (compact) {
     return (
       <div role="alert" className="rounded-ctl border border-err-bd px-2.5 py-1.5 text-xs leading-4 text-err-fg">

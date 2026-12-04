@@ -81,6 +81,34 @@ describe("ErrorNote compact", () => {
     expect(prefixed(new Error("x"))).toContain("Не вдалося виконати дію.");
   });
 
+  it("префікс лише для кодів, за яких api.md §PUT /files гарантує незмінність файлу; інші відмови подаються як є", () => {
+    const prefixed = (status: number, code: string) =>
+      renderToStaticMarkup(<ErrorNote compact prefix="Файл не змінено" error={new ApiError("Відмова.", status, code)} />);
+    for (const [status, code] of [
+      [413, "PAYLOAD_TOO_LARGE"],
+      [415, "UNSUPPORTED_FILE_FORMAT"],
+      [422, "PDF_TEXT_LAYER_MISSING"],
+      [422, "FILE_PARSE_FAILED"],
+      [422, "FILE_PERIOD_MISMATCH"],
+      [422, "IMPORT_LIMIT_EXCEEDED"],
+      [422, "VALIDATION_FAILED"],
+      [409, "FILE_GENERATION_CONFLICT"],
+      [409, "REPLACEMENT_CONFIRMATION_REQUIRED"],
+    ] as const) {
+      expect(prefixed(status, code), code).toContain("Файл не змінено: відмова");
+    }
+    for (const [status, code] of [
+      [500, "INTERNAL_ERROR"],
+      [503, "DB_UNAVAILABLE"],
+      [404, "SESSION_NOT_FOUND"],
+      [401, "SESSION_REQUIRED"],
+    ] as const) {
+      const html = prefixed(status, code);
+      expect(html, code).not.toContain("Файл не змінено");
+      expect(html, code).toContain("Відмова.");
+    }
+  });
+
   it("texts: підпис за кодом помилки замінює серверний текст; інші коди без змін", () => {
     const texts = { FILE_PARSE_FAILED: "Структуру ІНП не розпізнано." };
     const html = renderToStaticMarkup(
