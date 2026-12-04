@@ -150,7 +150,7 @@ Feature freeze — **02.12 23:59**. Після нього в `main` потрап
 | --- | --- |
 | `vercel.json` (корінь або `frontend/`) | Команди встановлення і збірки, каталог результату, SPA rewrite |
 | `render.yaml` (бажано) | Web Service backend: корінь, версія Python, build/start, health check, змінні без значень секретів |
-| `frontend/public/demo/` | Копії знеособлених демо-файлів (ІНП PDF і розклад XLSX) |
+| `frontend/public/demo/` | Копії знеособлених демо-файлів (ІНП PDF і три розклади XLSX; склад і випадки — `backend/tests/fixtures/README.md`) |
 | `backend/tests/test_demo_files_match_fixtures.py` | Звіряє SHA-256 демо-файлів із `backend/tests/fixtures/` (§6.2) |
 | `frontend/src/` (StartPage, `api.ts`) | Кнопка «Спробувати на демо-даних»: нова сесія + завантаження демо-файлів наявними функціями API |
 | `docs/demo/final-demo.md` | Сценарій live demo, резервний план, розподіл Q&A |
