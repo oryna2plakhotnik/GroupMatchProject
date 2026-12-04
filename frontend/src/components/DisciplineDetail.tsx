@@ -260,7 +260,10 @@ export default function DisciplineDetail({
             // Лише лекція без груп: це єдиний шлях до повної дисципліни, тож кнопка видима, а не лише в меню «⋯».
             groups.length === 0 &&
             discipline.status === "CONFIRMED" && (
-              <AttendanceButton discipline={discipline} revision={revision} onChanged={onChanged} />
+              <div className="space-y-2">
+                <p className="text-small text-muted">{CONFIRM_LABELS.lectureOnlyHint}</p>
+                <AttendanceButton discipline={discipline} revision={revision} onChanged={onChanged} />
+              </div>
             )
           ))}
 
