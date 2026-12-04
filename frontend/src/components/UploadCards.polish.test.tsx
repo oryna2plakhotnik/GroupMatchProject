@@ -46,7 +46,7 @@ const classesOf = (html: string, re: RegExp): Set<string> => {
 
 describe("акордеони: однакова типографіка", () => {
   const privacy = render(<PrivacyNote />);
-  const guide = render(<DataPrepGuide collapsible />);
+  const guide = render(<DataPrepGuide />);
   const lists = (html: string) => [...html.matchAll(/<ul class="([^"]*)"/g)].map((m) => m[1] ?? "");
 
   it("основний вміст обох — другорядний токен, однаковий розмір і міжрядковий інтервал", () => {

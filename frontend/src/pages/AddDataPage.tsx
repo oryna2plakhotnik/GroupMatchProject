@@ -90,7 +90,7 @@ export default function AddDataPage() {
         </div>
 
         {/* Довідка під основною дією: згорнута за замовчуванням. */}
-        <DataPrepGuide collapsible />
+        <DataPrepGuide />
       </div>
     </div>
   );

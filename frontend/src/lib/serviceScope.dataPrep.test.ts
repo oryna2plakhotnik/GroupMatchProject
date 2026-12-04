@@ -44,6 +44,7 @@ describe("DATA_PREP: збережені вимоги US-01", () => {
     expect(un).toMatch(/прямий імпорт doc/);
     expect(un).toMatch(/інші макети таблиць/);
     expect(un).toMatch(/календарні додатки/);
+    expect(un).toMatch(/автоматичне опрацювання/); // US-01: не підтримується автоматичне опрацювання, а не самі додатки
     expect(un).not.toMatch(/вручну/);
   });
 

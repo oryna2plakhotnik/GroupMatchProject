@@ -26,7 +26,7 @@ const ok: SaveNote = { tone: "ok", text: "HTML-звіт завантажено" 
 const render = (note: SaveNote) => renderToStaticMarkup(<ReportNotice note={note} onDismiss={() => {}} />);
 
 describe("ReportNotice", () => {
-  it("успіх: заголовок, пояснення, зелений тон і кнопка закриття", () => {
+  it("успіх: текст, зелений тон і кнопка закриття", () => {
     const html = render(ok);
     expect(html).toContain("HTML-звіт завантажено");
     expect(html).not.toContain("HTML-файл збережено");

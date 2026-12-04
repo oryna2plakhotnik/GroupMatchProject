@@ -168,7 +168,7 @@ describe("hiddenFilesNotice: «Не опрацьовано ще N файлів»
 
 describe("акордеони: спільні стилі списків", () => {
   const privacy = render(<PrivacyNote />);
-  const guide = render(<DataPrepGuide collapsible />);
+  const guide = render(<DataPrepGuide />);
   const listClasses = (html: string) => [...html.matchAll(/<ul class="([^"]*)"/g)].map((m) => m[1]);
 
   it("усі списки обох акордеонів мають однаковий клас (відступ маркерів і тексту, розмір, колір)", () => {

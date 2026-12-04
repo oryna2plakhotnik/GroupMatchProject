@@ -108,7 +108,7 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
 
       {file && !failed && canReplace(file) && (
         <p className="text-small text-muted">
-          Заміна ІНП може скинути підтвердження та результати аналізу.
+          Заміна ІНП скине підтвердження переліку й очистить результат аналізу. Якщо від файлу залежать ваші правки, перед заміною буде попередження.
         </p>
       )}
 

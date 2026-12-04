@@ -77,6 +77,7 @@ describe("заміна лише для файлів з остаточним ст
 
   it("для опрацьованого ІНП поруч із кнопкою є підказка про скидання підтверджень", () => {
     const html = render(<InpUpload file={file({})} revision={1} onChanged={() => {}} />);
-    expect(html).toContain("скинути підтвердження");
+    expect(html).toContain("скине підтвердження");
+    expect(html).toContain("перед заміною буде попередження");
   });
 });

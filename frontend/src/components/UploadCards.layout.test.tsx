@@ -55,7 +55,7 @@ describe("InpUpload", () => {
     expect(html).toContain('title="inp_sample_autumn_2025_2026_naukma_fi.pdf"');
     expect(html).toMatch(/<span[^>]*shrink-0[^>]*>\.pdf<\/span>/);
     expect(html).toMatch(/>Замінити<span/);
-    expect(html).toContain("Заміна ІНП може скинути підтвердження");
+    expect(html).toContain("Заміна ІНП скине підтвердження");
   });
 });
 

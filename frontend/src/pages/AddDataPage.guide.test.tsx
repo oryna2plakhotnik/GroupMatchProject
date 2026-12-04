@@ -8,7 +8,7 @@ import app from "../App.tsx?raw";
 describe("AddDataPage: довідка «Які файли потрібні»", () => {
   it("підключає той самий DataPrepGuide у згортуваному вигляді", () => {
     expect(addPage).toMatch(/import DataPrepGuide from "..\/components\/DataPrepGuide"/);
-    expect(addPage).toMatch(/<DataPrepGuide\s+collapsible/);
+    expect(addPage).toMatch(/<DataPrepGuide\s*\/>/);
   });
 
   it("не додає маршрутів для вступу", () => {
