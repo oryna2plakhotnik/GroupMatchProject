@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { DisciplineDTO, FileDTO, GroupDTO, LessonDTO, ProvenanceDTO } from "../api";
+import { CONFIRM_LABELS } from "../lib/labels";
 import DisciplineDetail from "./DisciplineDetail";
 
 // Дисципліна з лекцією, але без груп (наприклад, вільного вибору з одним рядком «лекція»): шлях до повноти — «Немає
@@ -65,6 +66,19 @@ describe("Кнопка «Немає планових занять» у карт�
   it("є видимою для підтвердженої дисципліни з лекцією без груп", () => {
     const html = render({});
     expect(noClasses(html)).toEqual(['aria-label="Немає планових занять: Електроніка та цифрова електроніка"']);
+  });
+
+  it("пояснює, що лекцію враховано, а підтвердження даних дисципліни без практичних — це «Немає планових занять»", () => {
+    const html = render({});
+    expect(html).toContain(CONFIRM_LABELS.lectureOnlyHint);
+    expect(CONFIRM_LABELS.lectureOnlyHint).toContain("Лекцію враховано");
+    expect(CONFIRM_LABELS.lectureOnlyHint).toContain("Немає планових занять");
+  });
+
+  it("не показує пояснення, якщо в дисципліни є групи або вона вже позначена", () => {
+    expect(render({ groups: [group("COMPLETE")] })).not.toContain(CONFIRM_LABELS.lectureOnlyHint);
+    expect(render({ groups: [group("UNCHECKED_MISSING_DATA")] })).not.toContain(CONFIRM_LABELS.lectureOnlyHint);
+    expect(render({ discipline: { status: "NO_SCHEDULED_CLASSES" } })).not.toContain(CONFIRM_LABELS.lectureOnlyHint);
   });
 
   it("не з'являється, якщо в дисципліни є підтверджена група (інакше один клік вилучив би її з розрахунку)", () => {

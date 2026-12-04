@@ -12,7 +12,12 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "backend" / "tests" / "fixtures"
 DEMO = ROOT / "frontend" / "public" / "demo"
-DEMO_FILES = ["inp_sample_2025_2026.pdf", "schedule_sample.xlsx"]
+DEMO_FILES = [
+    "demo_inp_autumn_2026_2027.pdf",
+    "demo_schedule_normative.xlsx",
+    "demo_schedule_professional.xlsx",
+    "demo_schedule_free_choice.xlsx",
+]
 
 
 def _sha256(path: Path) -> str:

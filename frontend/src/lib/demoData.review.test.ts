@@ -77,8 +77,8 @@ describe("fetchStatic: перевірка вмісту", () => {
     );
     try {
       const { fetchStatic } = await import("./demoData");
-      await expect(fetchStatic("/demo/inp_sample_2025_2026.pdf")).rejects.toThrow("демо-файл");
-      await expect(fetchStatic("/demo/schedule_sample.xlsx")).rejects.toThrow("демо-файл");
+      await expect(fetchStatic("/demo/demo_inp_autumn_2026_2027.pdf")).rejects.toThrow("демо-файл");
+      await expect(fetchStatic("/demo/demo_schedule_normative.xlsx")).rejects.toThrow("демо-файл");
     } finally {
       vi.unstubAllGlobals();
     }
@@ -88,10 +88,10 @@ describe("fetchStatic: перевірка вмісту", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("<!doctype html>", { status: 200 })));
     try {
       const { fetchStatic } = await import("./demoData");
-      await expect(fetchStatic("/demo/schedule_sample.xlsx")).rejects.toThrow("демо-файл");
+      await expect(fetchStatic("/demo/demo_schedule_normative.xlsx")).rejects.toThrow("демо-файл");
       vi.stubGlobal("fetch", vi.fn(async () => new Response("PK\u0003\u0004rest", { status: 200 })));
-      const file = await fetchStatic("/demo/schedule_sample.xlsx");
-      expect(file.name).toBe("schedule_sample.xlsx");
+      const file = await fetchStatic("/demo/demo_schedule_normative.xlsx");
+      expect(file.name).toBe("demo_schedule_normative.xlsx");
     } finally {
       vi.unstubAllGlobals();
     }
@@ -101,8 +101,8 @@ describe("fetchStatic: перевірка вмісту", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("%PDF-1.4 body", { status: 200 })));
     try {
       const { fetchStatic } = await import("./demoData");
-      const file = await fetchStatic("/demo/inp_sample_2025_2026.pdf");
-      expect(file.name).toBe("inp_sample_2025_2026.pdf");
+      const file = await fetchStatic("/demo/demo_inp_autumn_2026_2027.pdf");
+      expect(file.name).toBe("demo_inp_autumn_2026_2027.pdf");
     } finally {
       vi.unstubAllGlobals();
     }
