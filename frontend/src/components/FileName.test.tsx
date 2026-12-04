@@ -2,8 +2,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import FileName from "./FileName";
 
-// Назва файлу в рядку: обрізається з трикрапкою, розширення не втрачається, повна назва доступна
-// (title для миші, текст у DOM для читачів екрана, на вузькому екрані — без обрізання).
+// Назва файлу в рядку: не обрізається (ревʼю PR #222, п.4: `title` недоступний з клавіатури й тачу), довга назва
+// переноситься на кілька рядків, розширення не відривається від кінця й не стискається; title лишається для миші.
 
 const NAME = "schedule_faculty_of_informatics_autumn_2025.xlsx";
 
@@ -14,13 +14,13 @@ describe("FileName", () => {
     expect(html).toContain(`title="${NAME}"`);
   });
 
-  it("основна частина обрізається, розширення винесено в окремий елемент, що не стискається", () => {
-    expect(html).toMatch(/<span[^>]*sm:truncate[^>]*>schedule_faculty_of_informatics_autumn_2025<\/span>/);
+  it("основна частина переноситься, розширення винесено в окремий елемент, що не стискається", () => {
+    expect(html).toMatch(/<span[^>]*overflow-wrap:anywhere[^>]*>schedule_faculty_of_informatics_autumn_2025<\/span>/);
     expect(html).toMatch(/<span[^>]*shrink-0[^>]*>\.xlsx<\/span>/);
   });
 
-  it("на мобільних назва не обрізається: клас truncate діє лише від sm", () => {
-    expect(html).not.toMatch(/class="[^"]*(?<!sm:)\btruncate\b/);
+  it("назва ніде не обрізається трикрапкою (ні на мобільних, ні від sm)", () => {
+    expect(html).not.toMatch(/truncate/);
   });
 
   it("повний текст назви є в DOM без вставок, що ламають читання", () => {
