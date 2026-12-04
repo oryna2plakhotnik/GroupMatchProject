@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { placeListbox, type ListboxPlacement } from "../lib/listboxPlacement";
+import { eventFromInside, placeListbox, type ListboxPlacement } from "../lib/listboxPlacement";
 
 export interface ListboxOption {
   value: string;
@@ -44,7 +44,7 @@ export default function ListboxPopup({ id, label, options, selected, active, opt
     if (!anchor) return;
     const update = (e?: Event) => {
       // Прокрутка самого списку (у т. ч. scrollIntoView) не пересуває поле: перерахунок не потрібен.
-      if (e?.target && list.current?.contains(e.target as Node)) return;
+      if (e && eventFromInside(list.current, e.target)) return;
       const field = anchor.current;
       const popup = list.current;
       if (!field || !popup) return;

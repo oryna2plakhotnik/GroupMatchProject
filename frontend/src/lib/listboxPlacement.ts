@@ -29,3 +29,12 @@ export function placeListbox(anchor: AnchorRect, viewportHeight: number, content
     ? { side: "up", bottom: viewportHeight - anchor.top + GAP, left: anchor.left, width: anchor.width, maxHeight }
     : { side: "down", top: anchor.bottom + GAP, left: anchor.left, width: anchor.width, maxHeight };
 }
+
+/**
+ * Чи подія (scroll, resize) прийшла зсередини списку. `target` події `resize` — `window`, а `Node.contains(window)`
+ * кидає TypeError, тож не-вузли відсіюються за `nodeType` (без глобального `Node`, щоб працювало й поза браузером).
+ */
+export function eventFromInside(list: { contains(node: never): boolean } | null, target: unknown): boolean {
+  if (!list || !target || typeof (target as { nodeType?: unknown }).nodeType !== "number") return false;
+  return list.contains(target as never);
+}

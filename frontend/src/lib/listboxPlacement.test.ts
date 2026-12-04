@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeListbox } from "./listboxPlacement";
+import { eventFromInside, placeListbox } from "./listboxPlacement";
 
 // Список «Початок»/«День» у модальному вікні не повинен обрізатися його прокруткою: він виводиться поверх вікна
 // (position: fixed від поля), а місце знаходить placeListbox: нижче поля, а якщо там тісно — вище.
@@ -32,5 +32,30 @@ describe("placeListbox", () => {
   it("але ніколи не більша за висоту вікна з відступами (поле впритул до краю низького вікна)", () => {
     const p = placeListbox({ top: 20, bottom: 60, left: 0, width: 150 }, 80, 500);
     expect(p.maxHeight).toBeLessThanOrEqual(80 - 2 * 8);
+  });
+});
+
+// Ревʼю PR #222: `Node.contains(window)` кидає TypeError, а подія `resize` має `target === window`.
+describe("eventFromInside", () => {
+  const node = { nodeType: 1 };
+  const list = { contains: (n: unknown) => n === node };
+
+  it("подія з вузла всередині списку — так; з іншого вузла — ні", () => {
+    expect(eventFromInside(list, node)).toBe(true);
+    expect(eventFromInside(list, { nodeType: 9 })).toBe(false); // document
+  });
+
+  it("window (target події resize) не є вузлом: `contains` не викликається, відповідь — ні", () => {
+    const strict = {
+      contains: () => {
+        throw new TypeError("parameter 1 is not of type 'Node'");
+      },
+    };
+    expect(eventFromInside(strict, {})).toBe(false);
+    expect(eventFromInside(strict, null)).toBe(false);
+  });
+
+  it("список ще не змонтовано — ні", () => {
+    expect(eventFromInside(null, node)).toBe(false);
   });
 });
