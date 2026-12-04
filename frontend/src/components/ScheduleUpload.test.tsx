@@ -33,6 +33,8 @@ const warned = (id: string): FileDTO =>
     warnings: [{ code: "MISSING_FIELD", message: "Увага.", recordIds: [], location: null }],
   });
 
+const plain = (h: string) => h.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+
 function render(files: FileDTO[], inpReady = true): string {
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
@@ -44,28 +46,28 @@ function render(files: FileDTO[], inpReady = true): string {
 }
 
 describe("ScheduleUpload: FAILED-файл", () => {
-  it("має видиму кнопку «Замінити файл», а не лише «Замінити»", () => {
+  it("має видиму кнопку «Замінити» з доступною назвою «Замінити файл: …» (WCAG 2.5.3: назва містить видимий текст)", () => {
     const html = render([failed("1")]);
-    expect(html).toMatch(/>Замінити файл<input/);
+    expect(html).toMatch(/>Замінити<input/);
+    expect(html).toContain('aria-label="Замінити файл: Розклад 1.xlsx"');
   });
 
   it("за готового ІНП веде посилання на /check по ручне додавання груп і занять", () => {
     const html = render([failed("1")], true);
-    expect(html).toContain("додайте групи й заняття вручну");
+    expect(plain(html)).toContain("Відсутні групи й заняття можна додати вручну");
     expect(html).toContain('href="/check"');
   });
 
   it("поки ІНП не опрацьовано, пояснює те саме без посилання", () => {
     const html = render([failed("1")], false);
-    expect(html).toContain("додайте групи й заняття вручну");
+    expect(plain(html)).toContain("Відсутні групи й заняття можна додати вручну");
     expect(html).toContain("коли ІНП буде опрацьовано");
     expect(html).not.toContain('href="/check"');
   });
 
   it("посилання на ручне додавання є лише біля FAILED", () => {
     const html = render([file({ id: "1" })]);
-    expect(html).not.toContain("додайте групи й заняття вручну");
-    expect(html).not.toMatch(/>Замінити файл<input/);
+    expect(plain(html)).not.toContain("Відсутні групи й заняття можна додати вручну");
   });
 });
 
@@ -83,18 +85,18 @@ describe("ScheduleUpload: згорнутий перелік", () => {
   it("рахує сховані файли з помилкою й з попередженнями окремо", () => {
     // Перші два видно; серед схованих: 1 FAILED і 2 із попередженнями.
     const html = render([file({ id: "1" }), file({ id: "2" }), failed("3"), warned("4"), warned("5")]);
-    expect(html).toContain("не опрацьовано — 1");
-    expect(html).toContain("з попередженнями — 2");
+    expect(html).toContain("Не опрацьовано ще 1 файл.");
+    expect(html).toContain("Опрацьовано з попередженнями ще 2 файли.");
   });
 
   it("не показує сповістки, коли сховані файли без помилок і попереджень", () => {
     const html = render([file({ id: "1" }), file({ id: "2" }), file({ id: "3" }), file({ id: "4" })]);
-    expect(html).not.toContain("Серед схованих файлів");
+    expect(html).not.toContain("Розгорніть список");
   });
 
   it("не згортає перелік із трьох файлів", () => {
     const html = render([file({ id: "1" }), file({ id: "2" }), failed("3")]);
     expect(html).not.toContain("Переглянути всі файли");
-    expect(html).not.toContain("Серед схованих файлів");
+    expect(html).not.toContain("Розгорніть список");
   });
 });

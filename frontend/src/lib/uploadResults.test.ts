@@ -39,14 +39,14 @@ describe("uploadResultLines", () => {
     const [line] = uploadResultLines(["c1"], ["копія.xlsx"], [present("c1", "f3")], [failed], {});
     expect(line.text).toContain("Файл 1 із вашого завантаження (копія.xlsx): Цей файл уже додано.");
     expect(line.text).toContain("«Розклад 3.xlsx»");
-    expect(line.text).toContain("Замінити файл");
+    expect(line.text).toContain("кнопкою «Замінити»");
   });
 
   it("повтор наявного опрацьованого файлу — без підказки про заміну", () => {
     const ok = file("f2", "Розклад 2.xlsx", "PROCESSED");
     const [line] = uploadResultLines(["c1"], ["a.xlsx"], [present("c1", "f2")], [ok], { f2: "перший.xlsx" });
     expect(line.text).toContain("«Розклад 2 (перший.xlsx)»");
-    expect(line.text).not.toContain("Замінити файл");
+    expect(line.text).not.toContain("кнопкою «Замінити»");
   });
 
   it("два однакові файли в одному запиті: другий указує на щойно створений, зокрема FAILED", () => {
@@ -60,7 +60,7 @@ describe("uploadResultLines", () => {
     );
     expect(lines[1].text).toContain("Файл 2 із вашого завантаження (a-копія.xlsx): Цей файл уже додано.");
     expect(lines[1].text).toContain("«Розклад 4 (a.xlsx)»");
-    expect(lines[1].text).toContain("Замінити файл");
+    expect(lines[1].text).toContain("кнопкою «Замінити»");
   });
 
   it("файл без результату від сервера не зникає мовчки", () => {

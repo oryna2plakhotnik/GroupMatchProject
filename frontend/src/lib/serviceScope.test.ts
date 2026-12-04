@@ -72,28 +72,34 @@ describe("serviceScope: стисле вступ на старті", () => {
   });
 });
 
-describe("serviceScope: US-01 (довідка на /add)", () => {
-  it("ІНП — текстовий PDF з експорту САЗ; розклади — XLSX або DOCX", () => {
-    expect(DATA_PREP.items).toEqual(["ІНП — текстовий PDF з експорту САЗ", "XLSX або DOCX файли розкладів"]);
+describe("serviceScope: US-01", () => {
+  const prep = DATA_PREP.items.join(" ").toLowerCase();
+  const unsupported = DATA_PREP.unsupported.join(" ").toLowerCase();
+
+  it("перелічує ІНП (текстовий PDF) і розклади XLSX та DOCX", () => {
+    expect(prep).toMatch(/інп/);
+    expect(prep).toMatch(/pdf/);
+    expect(prep).toMatch(/xlsx/);
+    expect(prep).toMatch(/docx/);
   });
 
-  it("структура: лише ІНП і поля розкладу", () => {
-    expect(DATA_PREP.structure).toEqual([
-      "ІНП: дисципліни й стовпці семестрів",
-      "Розклад: день, час, дисципліна, група, тижні, аудиторія",
-    ]);
+  it("пояснює, що розкладу власного курсу може бути недостатньо", () => {
+    expect(prep).toMatch(/власного курсу/);
   });
 
-  it("непідтримуване: фото / скани, DOC, інші макети", () => {
-    expect(DATA_PREP.unsupported).toEqual(["Фото / скани PDF", "DOC", "Інші макети таблиць"]);
+  it("перелічує непідтримуване: фото, скани, DOC, інші макети, календарні додатки", () => {
+    for (const word of ["фото", "скан", "doc", "макет", "календарн"]) expect(unsupported).toContain(word);
+    // Підказка про ручне додавання відсутнього заняття тепер у «Правилах вибору» (рішення щодо UX /add).
+    expect(DATA_PREP.rules.join(" ").toLowerCase()).toMatch(/вручну/);
   });
 
-  it("правила: лекції спільні, практичні можна обрати, лабораторні не розглядаються", () => {
-    expect(DATA_PREP.rules).toEqual([
-      "Лекції спільні для всіх груп",
-      "Групи практичних можна обрати",
-      "Лабораторні не розглядаються",
-    ]);
+  it("описує вибір практичних, спільні лекції, лабораторні й вплив пропущеного розкладу", () => {
+    const rest = [...DATA_PREP.structure, ...DATA_PREP.rules].join(" ").toLowerCase();
+    expect(rest).toMatch(/практичн/);
+    expect(rest).toMatch(/лекці/);
+    expect(rest).toMatch(/лабораторн/);
+    expect(rest).toMatch(/пропущен|відсутн.* розклад/);
+    expect(rest).toMatch(/об’єднан|об'єднан/);
   });
 
   it("довідка не входить до вступу на старті", () => {

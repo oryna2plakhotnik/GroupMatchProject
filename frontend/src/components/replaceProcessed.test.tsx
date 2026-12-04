@@ -36,9 +36,10 @@ const render = (ui: ReactElement, client = new QueryClient()) =>
   );
 
 describe("заміна опрацьованого ІНП", () => {
-  it.each(["PROCESSED", "PROCESSED_WITH_WARNINGS"] as const)("%s: є «Завантажити новий ІНП»", (status) => {
+  it.each(["PROCESSED", "PROCESSED_WITH_WARNINGS"] as const)("%s: є «Замінити» з доступною назвою «Замінити файл ІНП»", (status) => {
     const html = render(<InpUpload file={file({ status })} revision={1} onChanged={() => {}} />);
-    expect(html).toContain("Завантажити новий ІНП");
+    expect(html).toContain(">Замінити<span");
+    expect(html).toContain("файл ІНП");
   });
 
   it("під час мутації вибір нового файлу aria-disabled", () => {
@@ -50,31 +51,33 @@ describe("заміна опрацьованого ІНП", () => {
 describe("заміна опрацьованого розкладу", () => {
   const schedule = (status: FileDTO["status"]) => file({ id: "s1", filename: "Розклад.xlsx", sourceType: "SCHEDULE", format: "XLSX", status });
 
-  it.each(["PROCESSED", "PROCESSED_WITH_WARNINGS"] as const)("%s: є «Завантажити новий файл»", (status) => {
+  it.each(["PROCESSED", "PROCESSED_WITH_WARNINGS"] as const)("%s: є «Замінити» з доступною назвою про цей файл", (status) => {
     const html = render(<ScheduleUpload files={[schedule(status)]} revision={1} inpReady onChanged={() => {}} />);
-    expect(html).toContain("Завантажити новий файл");
+    expect(html).toMatch(/>Замінити<input/);
+    expect(html).toContain('aria-label="Замінити файл: Розклад.xlsx"');
   });
 
-  it("підпис «Замінити файл» лишається лише для FAILED", () => {
+  it("старий підпис «Завантажити новий файл» більше не показується", () => {
     const html = render(<ScheduleUpload files={[schedule("PROCESSED")]} revision={1} inpReady onChanged={() => {}} />);
-    expect(html).not.toMatch(/>Замінити файл<input/);
+    expect(html).not.toContain("Завантажити новий файл");
   });
 });
 
 describe("заміна лише для файлів з остаточним станом", () => {
   it("ІНП у стані PROCESSING не має кнопки заміни", () => {
     const html = render(<InpUpload file={file({ status: "PROCESSING" as FileDTO["status"] })} revision={1} onChanged={() => {}} />);
-    expect(html).not.toContain("Завантажити новий ІНП");
+    expect(html).not.toMatch(/>Замінити</);
   });
 
   it("розклад у стані PROCESSING не має кнопки заміни", () => {
     const processing = file({ id: "s1", filename: "Р.xlsx", sourceType: "SCHEDULE", format: "XLSX", status: "PROCESSING" as FileDTO["status"] });
     const html = render(<ScheduleUpload files={[processing]} revision={1} inpReady onChanged={() => {}} />);
-    expect(html).not.toContain("Завантажити новий файл");
+    expect(html).not.toMatch(/>Замінити</);
   });
 
   it("для опрацьованого ІНП поруч із кнопкою є підказка про скидання підтверджень", () => {
     const html = render(<InpUpload file={file({})} revision={1} onChanged={() => {}} />);
     expect(html).toContain("скине підтвердження");
+    expect(html).toContain("перед заміною буде попередження");
   });
 });
