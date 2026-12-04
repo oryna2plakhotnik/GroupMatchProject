@@ -3,13 +3,20 @@ import { api, sessionStore, type FileUploadItem, type Semester } from "../api";
 // «Спробувати на демо-даних» (епік 7, 7.3): нова сесія й завантаження знеособлених демо-файлів звичайним API.
 // Бізнес-логіки немає: зіставлення, підтвердження й аналіз студент виконує сам. Секрет сесії нікуди не виводиться.
 
-/** Семестр демо-файлів: розклад і ІНП-зразок — весна 2025–2026 (`backend/tests/fixtures/README.md`). */
-export const DEMO_SEMESTER: Semester = "SPRING";
+/** Семестр демо-файлів: ІНП і три розклади — осінь 2026–2027 (`backend/tests/fixtures/README.md`). */
+export const DEMO_SEMESTER: Semester = "AUTUMN";
 
-/** Копії фікстур у `frontend/public/demo/`; збіг перевіряє `backend/tests/test_demo_files_match_fixtures.py`. */
+/**
+ * Копії фікстур у `frontend/public/demo/`; збіг перевіряє `backend/tests/test_demo_files_match_fixtures.py`.
+ * Розклади: нормативні, професійно-орієнтовані, вільного вибору.
+ */
 export const DEMO_FILES = {
-  inp: "/demo/inp_sample_2025_2026.pdf",
-  schedule: "/demo/schedule_sample.xlsx",
+  inp: "/demo/demo_inp_autumn_2026_2027.pdf",
+  schedules: [
+    "/demo/demo_schedule_normative.xlsx",
+    "/demo/demo_schedule_professional.xlsx",
+    "/demo/demo_schedule_free_choice.xlsx",
+  ],
 };
 
 export interface DemoDeps {
@@ -64,11 +71,12 @@ const defaultDeps: DemoDeps = {
 
 /**
  * Файли беруться до створення сесії: недоступний демо-файл не залишає порожньої сесії. Далі — `POST /sessions`,
- * `POST /files` (ІНП), `POST /files` (розклад) з актуальною ревізією вхідних даних.
+ * `POST /files` (ІНП), `POST /files` (усі розклади разом) з актуальною ревізією вхідних даних.
  */
 export async function startDemo(deps: DemoDeps = defaultDeps): Promise<void> {
   const inp = await deps.fetchFile(DEMO_FILES.inp);
-  const schedule = await deps.fetchFile(DEMO_FILES.schedule);
+  const schedules: File[] = [];
+  for (const url of DEMO_FILES.schedules) schedules.push(await deps.fetchFile(url));
 
   const previous = deps.currentSession?.() ?? null;
   const session = await deps.createSession(DEMO_SEMESTER);
@@ -77,7 +85,7 @@ export async function startDemo(deps: DemoDeps = defaultDeps): Promise<void> {
   try {
     const inpResult = await deps.uploadInp(inp, session.meta.inputRevision);
     assertNotFailed(inpResult.data.items);
-    const scheduleResult = await deps.uploadSchedules([schedule], inpResult.meta.inputRevision);
+    const scheduleResult = await deps.uploadSchedules(schedules, inpResult.meta.inputRevision);
     assertNotFailed(scheduleResult.response.data.items);
   } catch (error) {
     // Без цього браузер лишився б із порожньою сесією, а сторінка старту повела б на /check і сховала б помилку.
