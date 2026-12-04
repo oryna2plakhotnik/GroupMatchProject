@@ -68,6 +68,12 @@ export const dataCompleteView = (complete: boolean): StatusView =>
     ? { tone: "ok", icon: "check-circle", label: "Дані повні" }
     : { tone: "warn", icon: "alert", label: "Дані неповні" };
 
+/** Чип даних спільних лекцій; «не перевірено» — нейтральний, як неперевірена група. */
+export const lecturesDataView = (state: "COMPLETE" | "INCOMPLETE" | "UNCHECKED"): StatusView =>
+  state === "UNCHECKED"
+    ? { tone: "neu", icon: "dashed", label: "Дані лекцій: не перевірено" }
+    : scopedDataCompleteView("лекцій", state === "COMPLETE");
+
 /** Чип повноти з назвою предмета («Дані дисципліни: повні», «Дані лекцій: неповні»): однакові чипи поруч розрізняються. */
 export const scopedDataCompleteView = (scope: string, complete: boolean): StatusView => ({
   ...dataCompleteView(complete),

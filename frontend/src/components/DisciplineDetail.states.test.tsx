@@ -104,9 +104,19 @@ describe("DisciplineDetail: спільні лекції", () => {
   // Фрагмент блоку лекцій: від його заголовка до таблиці, щоб не плутати з чипами шапки й груп.
   const lecturesHeader = (h: string) => h.slice(h.indexOf("Спільні лекції"), h.indexOf("<table"));
 
-  it("чип «Дані лекцій: повні» біля лекцій, коли всі розміщені в календарі", () => {
-    expect(lecturesHeader(html)).toContain("Дані лекцій: повні");
+  it("чип «Дані лекцій: не перевірено» біля лекцій, доки розклад не підтверджено (група неперевірена)", () => {
+    expect(lecturesHeader(html)).toContain("Дані лекцій: не перевірено");
+    expect(lecturesHeader(html)).not.toContain("Дані лекцій: повні");
     expect(lecturesHeader(html)).not.toContain("неповні");
+  });
+
+  it("чип «Дані лекцій: повні» з'являється після підтвердження розкладу (група підтверджена), коли лекції повні", () => {
+    const confirmed = render({
+      groups: [group("g1", "1", ["p1", "lec"], "COMPLETE")],
+      lessons: [lesson("p1"), lecture],
+    });
+    expect(lecturesHeader(confirmed)).toContain("Дані лекцій: повні");
+    expect(lecturesHeader(confirmed)).not.toContain("не перевірено");
   });
 
   it("чип «Дані лекцій: неповні» біля лекцій, коли в одній немає дня чи часу", () => {
@@ -149,7 +159,7 @@ describe("DisciplineDetail: спільні лекції", () => {
       groupIds: [],
       calendarPlacement: { status: "UNPLACED", reasons: ["UNRESOLVED_DUPLICATE"] },
     });
-    const h = render({ groups: [g1], lessons: [lesson("p1"), duplicate] });
+    const h = render({ groups: [group("g1", "1", ["p1"], "COMPLETE")], lessons: [lesson("p1"), duplicate] });
     expect(lecturesHeader(h)).toContain("Дані лекцій: повні");
     expect(h).not.toContain("Дані спільної лекції неповні");
   });
