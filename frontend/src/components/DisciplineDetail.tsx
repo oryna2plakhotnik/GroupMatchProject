@@ -253,10 +253,14 @@ export default function DisciplineDetail({
           (noScheduledClasses ? (
             // Повернення регулярних занять — видима дія, а не пункт меню.
             <AttendanceButton discipline={discipline} revision={revision} onChanged={onChanged} />
+          ) : !canDeclare ? (
+            // Пункт меню заблоковано, бо є підтверджені групи: пояснюємо, як дійти до дії, а не залишаємо глухий кут.
+            <p className="text-small text-muted">{CONFIRM_LABELS.noClassesHidden}</p>
           ) : (
-            !canDeclare && (
-              // Пункт меню заблоковано, бо є підтверджені групи: пояснюємо, як дійти до дії, а не залишаємо глухий кут.
-              <p className="text-small text-muted">{CONFIRM_LABELS.noClassesHidden}</p>
+            // Лише лекція без груп: це єдиний шлях до повної дисципліни, тож кнопка видима, а не лише в меню «⋯».
+            groups.length === 0 &&
+            discipline.status === "CONFIRMED" && (
+              <AttendanceButton discipline={discipline} revision={revision} onChanged={onChanged} />
             )
           ))}
 
