@@ -76,3 +76,46 @@ npm run db:up
 ## 7. Перед демо
 
 За хвилину до показу відкрийте `/api/v1/health`: Neon-гілка «засинає» після простою.
+
+## 8. Як переконатися, що дані збережені в БД
+
+Виконайте запити в Neon SQL Editor (гілка `dev`) або через `psql` (для локальної БД — `psql -h localhost -p 5433 -U groupmatch groupmatch`):
+
+```sql
+-- сесії: семестр, ревізія входу, строк дії
+SELECT left(id::text, 8) AS session, semester, week_count, input_revision, expires_at
+FROM sessions ORDER BY created_at DESC LIMIT 5;
+
+-- ручні групи й заняття (workspaces.changes)
+SELECT left(session_id::text, 8) AS session,
+       jsonb_array_length(changes->'manualGroups') AS manual_groups,
+       jsonb_array_length(changes->'manualLessons') AS manual_lessons,
+       updated_at
+FROM workspaces ORDER BY updated_at DESC LIMIT 5;
+
+-- імпортовані файли: статус і джерело
+SELECT left(session_id::text, 8) AS session, source_type, filename, status, generation
+FROM source_files ORDER BY created_at DESC LIMIT 10;
+
+-- поточний результат аналізу (один на сесію)
+SELECT left(session_id::text, 8) AS session, input_revision, execution_status, coverage, outcome,
+       classification_complete, calculated_at
+FROM analysis_results ORDER BY updated_at DESC LIMIT 5;
+```
+
+Після завантаження ІНП у `source_files` має бути рядок `INP` зі статусом `PROCESSED` або `PROCESSED_WITH_WARNINGS` (ім'я файла — нейтральне «ІНП.pdf»); `input_revision` у `sessions` зростає з кожною зміною даних, а після змін `analysis_results` очищується до повторного запуску. Після перезапуску backend ті самі рядки лишаються. Повний `id` сесії є секретом доступу, тому запити показують лише його початок: не вставляйте повні ідентифікатори в чати, PR чи логи.
+
+## 9. Перевірка health і міграцій
+
+```bash
+curl -i http://localhost:8000/api/v1/health
+# 200 {"status":"ok","database":"ok"}
+# БД недоступна → 503 {"error":{"code":"DATABASE_UNAVAILABLE","message":"База даних тимчасово недоступна.","details":[]}}
+```
+
+Міграції застосовано (локальна БД):
+
+```bash
+psql -h localhost -p 5433 -U groupmatch groupmatch -c "SELECT version_num FROM alembic_version"
+# version_num = 0004
+```
