@@ -100,6 +100,7 @@ export default function TimeCombobox({ id, value, options, onType, onPick, listL
           active={active}
           optionId={optionId}
           onPick={pick}
+          anchor={root}
           tabular
         />
       )}

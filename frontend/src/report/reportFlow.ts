@@ -74,7 +74,7 @@ export async function saveReport(deps: SaveReportDeps): Promise<SaveNote> {
     const week = clampWeek(deps.week, fresh.details?.period.effectiveWeekCount ?? 1);
     const html = await deps.buildHtml(fresh, { week, generatedAt: now });
     deps.download(html, reportFileName(fresh.details?.period.semester ?? "semester", now));
-    return { tone: "ok", title: "Звіт завантажено", text: "HTML-файл збережено на ваш пристрій." };
+    return { tone: "ok", text: "HTML-звіт завантажено" };
   } catch {
     return { tone: "err", text: "Не вдалося сформувати звіт. Спробуйте ще раз." };
   }

@@ -217,6 +217,15 @@ describe("runErrorView (§6.1)", () => {
     expect(runErrorView({ status: 409, code: "INPUT_NOT_READY" }).action).toBe("SHOW_ISSUES");
   });
 
+  it("INPUT_NOT_READY пояснює, чого бракує: хоча б одна дисципліна з підтвердженою групою та заняттями", () => {
+    // Зауважень у списку може не бути (наприклад, усі дисципліни без планових занять), тож «усуньте зауваження» не годиться.
+    const { message } = runErrorView({ status: 409, code: "INPUT_NOT_READY" });
+    expect(message).toMatch(/хоча б одна/);
+    expect(message).toMatch(/групою та заняттями/);
+    expect(message).toMatch(/без планових занять/);
+    expect(message).not.toMatch(/зауваження/);
+  });
+
   it("INPUT_INCOMPLETE пропонує частковий аналіз", () => {
     expect(runErrorView({ status: 409, code: "INPUT_INCOMPLETE" }).action).toBe("OFFER_PARTIAL");
   });

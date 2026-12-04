@@ -1,26 +1,27 @@
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type FileDTO } from "../api";
+import { INP_ERROR_TEXTS, inpErrorMessage } from "../lib/errorDetails";
 import { fileStatusView } from "../lib/status";
 import { canReplace } from "../lib/replacementImpact";
 import { useReplaceFile } from "../lib/useReplaceFile";
 import { useBusy } from "../lib/useBusy";
-import Alert from "../ui/Alert";
 import { buttonClass } from "../ui/Button";
 import Card from "../ui/Card";
 import Icon from "../ui/Icon";
 import StatusChip from "../ui/StatusChip";
 import ErrorNote from "./ErrorNote";
+import FileName from "./FileName";
+import FileWarnings from "./FileWarnings";
+import UploadCardHeader from "./UploadCardHeader";
 import ReplaceConfirmDialog from "./ReplaceConfirmDialog";
+import { REPLACE_FOCUS, replaceActionClass } from "./replaceActionStyle";
 
 interface Props {
   file: FileDTO | undefined;
   revision: number;
   onChanged: () => void;
 }
-
-const PICKER_FOCUS =
-  "focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent";
 
 /**
  * Додавання ІНП і заміна файлу, який не вдалося опрацювати (US-04, US-05.1).
@@ -55,11 +56,18 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
   }, [busy]);
 
   const failed = file?.status === "FAILED";
+  // Видима дія одна — «Замінити» (і для FAILED, і для опрацьованого; опрацьований — з підтвердженням втрати правок).
+  // Доступна назва уточнює, який файл.
+  const replaceLabel = (
+    <>
+      Замінити<span className="sr-only"> файл ІНП</span>
+    </>
+  );
 
   const picker = (className: string, label: ReactNode) => (
     <label
       aria-disabled={busy || undefined}
-      className={`${className} ${PICKER_FOCUS} ${busy ? "pointer-events-none aria-disabled:text-muted" : "cursor-pointer"}`}
+      className={`${className} ${REPLACE_FOCUS} ${busy ? "pointer-events-none aria-disabled:text-muted" : "cursor-pointer"}`}
     >
       {processing && <Icon name="spinner" />}
       {processing ? "Обробляємо…" : label}
@@ -82,67 +90,67 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
   );
 
   return (
-    <Card className="space-y-4">
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-h3">1. Ваш ІНП (PDF)</h2>
-          {file && <StatusChip view={fileStatusView(file.status)} />}
-        </div>
-        <p className="text-small text-muted">Файл індивідуального навчального плану із САЗ.</p>
-      </div>
+    <Card className="flex flex-col space-y-3.5">
+      <UploadCardHeader
+        title="1. Ваш ІНП"
+        badge={file && <StatusChip view={fileStatusView(file.status)} />}
+        description="PDF з експорту САЗ"
+      />
 
-      {file && (
-        <div className="flex min-h-11 items-center justify-between gap-3 rounded-ctl border border-line bg-soft px-4 py-2">
-          <span className="flex min-w-0 items-center gap-2.5">
-            <Icon name="file" size={20} className="shrink-0 text-accent" />
-            <span className="min-w-0 break-words text-xs font-semibold">{shownName ?? file.filename}</span>
-          </span>
-          {canReplace(file) && picker(
-            "inline-flex items-center gap-1.5 rounded text-xs font-semibold text-accent hover:underline",
-            // FAILED — виправлення ("Замінити"); опрацьований ІНП можна замінити новим (з підтвердженням втрати правок).
-            failed ? (
-              <>
-                Замінити<span className="sr-only"> файл ІНП</span>
-              </>
-            ) : (
-              "Завантажити новий ІНП"
-            ),
+      {file && failed && (
+        // Неопрацьований ІНП — як неопрацьований розклад: кнопка завантаження лишається над рядком файлу.
+        <>
+          {picker(
+            `${buttonClass({ variant: "tonal", block: true })} h-11`,
+            <>
+              <Icon name="upload" size={18} />
+              Завантажити ІНП
+            </>,
           )}
+          <div className="space-y-2 rounded-ctl border border-line bg-soft px-3 py-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <Icon name={fileStatusView(file.status).icon} size={18} className="text-err-fg" />
+              <div className="min-w-32 flex-1">
+                <FileName name={shownName ?? file.filename} className="text-xs font-semibold" />
+              </div>
+              {canReplace(file) && picker(replaceActionClass("accent", false), replaceLabel)}
+            </div>
+            {/* Лише конкретна причина: без заливки, як у рядку розкладу. */}
+            <p className="rounded-ctl border border-err-bd px-2.5 py-1.5 text-xs leading-4 text-err-fg">
+              {file.error ? inpErrorMessage(file.error.code, file.error.message) : "Файл не вдалося опрацювати."}
+            </p>
+          </div>
+        </>
+      )}
+
+      {file && !failed && (
+        <div className="flex min-h-11 items-center justify-between gap-3 rounded-ctl border border-line bg-soft px-4 py-2">
+          <span className="flex min-w-0 flex-1 items-center gap-2.5">
+            <Icon name="file" size={20} className="shrink-0 text-accent" />
+            <FileName name={shownName ?? file.filename} className="text-xs font-semibold" />
+          </span>
+          {canReplace(file) && picker(replaceActionClass("accent", false), replaceLabel)}
         </div>
       )}
 
       {file && !failed && canReplace(file) && (
         <p className="text-small text-muted">
-          Заміна ІНП скине підтвердження переліку дисциплін і груп зачеплених дисциплін, а поточний результат аналізу
-          очиститься. Якщо від цього файлу залежать ваші правки, перед заміною буде попередження.
+          Заміна ІНП скине підтвердження переліку й очистить результат аналізу. Якщо від файлу залежать ваші правки, перед заміною буде попередження.
         </p>
       )}
 
-      {file?.error && (
-        <Alert tone="err" title="Причина">
-          {file.error.message} Замініть файл текстовим PDF ІНП з САЗ.
-        </Alert>
-      )}
-
-      {file && file.warnings.length > 0 && (
-        <Alert tone="warn" title="Під час опрацювання є попередження">
-          <ul className="mt-1 list-disc pl-[18px]">
-            {file.warnings.map((w, i) => (
-              <li key={i}>
-                {w.message}
-                {w.location ? ` (${w.location})` : ""}
-              </li>
-            ))}
-          </ul>
-        </Alert>
-      )}
+      {file && <FileWarnings warnings={file.warnings} />}
 
       {!file && (
-        <div className="space-y-2">
-          {picker(`${buttonClass({ variant: "tonal", block: true })} h-11`, "Завантажити ІНП")}
-          <p className="text-small text-muted">
-            Лише текстовий PDF з експорту САЗ. Скани й фото не підтримуються.
-          </p>
+        // Кнопка притиснута донизу картки: у початковому стані вона вирівнюється з кнопкою розкладів.
+        <div className="!mt-auto pt-3.5">
+          {picker(
+            `${buttonClass({ variant: "tonal", block: true })} h-11`,
+            <>
+              <Icon name="upload" size={18} />
+              Завантажити ІНП
+            </>,
+          )}
         </div>
       )}
       {/* Порожня область стану не повинна додавати проміжок у колонці картки. */}
@@ -153,7 +161,8 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
           </p>
         )}
       </div>
-      <ErrorNote error={mutation.error ?? (replace.pending ? null : replace.error)} />
+      <ErrorNote compact texts={INP_ERROR_TEXTS} error={mutation.error} />
+      <ErrorNote compact prefix="Файл не змінено" texts={INP_ERROR_TEXTS} error={replace.pending ? null : replace.error} />
       <ReplaceConfirmDialog
         impact={replace.pending?.impact ?? null}
         sourceType="INP"

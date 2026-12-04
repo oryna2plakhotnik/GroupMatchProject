@@ -21,3 +21,16 @@ export function lessonsCountLabel(n: number): string {
   const few = last >= 1 && last <= 4 && !(lastTwo >= 11 && lastTwo <= 14);
   return `${n} ${few ? "заняття" : "занять"}`;
 }
+
+export type LecturesDataState = "COMPLETE" | "INCOMPLETE" | "UNCHECKED";
+
+/**
+ * Стан даних спільних лекцій для чипа в деталях дисципліни. «Повні» — лише після підтвердження розкладу (як «Дані повні»
+ * в практичних груп): підтвердження групи включає спільні лекції, тож вони перевірені, коли підтверджено хоча б одну
+ * групу. Неповні лекції видно одразу. Без груп підтвердження немає, тож «повні» не заявляється.
+ */
+export function lecturesDataState(lecturesComplete: boolean, groups: readonly { status: string }[]): LecturesDataState {
+  if (!lecturesComplete) return "INCOMPLETE";
+  if (groups.some((g) => g.status === "COMPLETE")) return "COMPLETE";
+  return "UNCHECKED";
+}

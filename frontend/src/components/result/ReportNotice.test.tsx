@@ -5,7 +5,7 @@ import type { SaveNote } from "../../report/reportFlow";
 import ReportNotice from "./ReportNotice";
 
 // Повідомлення про завантаження звіту — окремий банер над індикатором (макет Stitch «Крок 4 · Варіант 2»):
-// «Звіт завантажено» + «HTML-файл збережено на ваш пристрій.», із кнопкою закриття.
+// «HTML-звіт завантажено», із кнопкою закриття; лежить у потоці під індикатором (не перекриває шапку).
 
 // Дерево елементів без DOM: знаходить обробник кнопки «Закрити повідомлення» (компонент без хуків).
 function findDismiss(node: ReactNode): (() => void) | null {
@@ -22,14 +22,14 @@ function findDismiss(node: ReactNode): (() => void) | null {
   return findDismiss(props.children);
 }
 
-const ok: SaveNote = { tone: "ok", title: "Звіт завантажено", text: "HTML-файл збережено на ваш пристрій." };
+const ok: SaveNote = { tone: "ok", text: "HTML-звіт завантажено" };
 const render = (note: SaveNote) => renderToStaticMarkup(<ReportNotice note={note} onDismiss={() => {}} />);
 
 describe("ReportNotice", () => {
-  it("успіх: заголовок, пояснення, зелений тон і кнопка закриття", () => {
+  it("успіх: текст, зелений тон і кнопка закриття", () => {
     const html = render(ok);
-    expect(html).toContain("Звіт завантажено");
-    expect(html).toContain("HTML-файл збережено на ваш пристрій.");
+    expect(html).toContain("HTML-звіт завантажено");
+    expect(html).not.toContain("HTML-файл збережено");
     expect(html).toContain("border-ok-bd");
     expect(html).toContain('aria-label="Закрити повідомлення"');
   });
@@ -56,17 +56,12 @@ describe("ReportNotice", () => {
     expect(html).toContain("border-err-bd");
   });
 
-  // Макет Stitch «Крок 4 · Варіант 2»: компактний банер, заголовок і пояснення в одному рядку.
-  it("заголовок і пояснення в одному рядку (без блокових абзаців) дрібним шрифтом", () => {
-    const html = render(ok);
+  // Банер з заголовком (попередження/помилка) лишає заголовок і текст в одному рядку, дрібним шрифтом.
+  it("заголовок і текст в одному рядку (без блокових абзаців)", () => {
+    const html = render({ tone: "warn", title: "Увага", text: "Пояснення." });
     // Не `<p`: цей префікс збігся б із `<path` в іконці.
     expect(html).not.toMatch(/<p[ >]/);
-    expect(html.indexOf("Звіт завантажено")).toBeLessThan(html.indexOf("HTML-файл збережено"));
-  });
-
-  it("банер лежить поверх відступу (absolute), тож не зсуває решту сторінки", () => {
-    const cls = render(ok).match(/^<div[^>]*class="([^"]*)"/)?.[1] ?? "";
-    expect(cls).toContain("absolute");
+    expect(html.indexOf("Увага")).toBeLessThan(html.indexOf("Пояснення."));
   });
 
   it("кнопка × викликає onDismiss", () => {

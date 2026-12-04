@@ -182,7 +182,12 @@ export function runErrorView({ status, code }: { status?: number; code?: string 
     case "PLAN_LIST_NOT_CONFIRMED":
       return { action: "STAY", message: "Спершу підтвердіть перелік дисциплін ІНП." };
     case "INPUT_NOT_READY":
-      return { action: "SHOW_ISSUES", message: "Дані ще не готові до аналізу. Усуньте зауваження зі списку." };
+      return {
+        action: "SHOW_ISSUES",
+        // Зауважень у списку може не бути (наприклад, усі дисципліни без планових занять): називаємо, чого бракує.
+        message:
+          "Для аналізу потрібна хоча б одна підтверджена дисципліна з повною групою та заняттями. Дисципліни без планових занять самі аналізу не дають.",
+      };
     case "INPUT_INCOMPLETE":
       return { action: "OFFER_PARTIAL", message: "Дані неповні. Можна запустити частковий аналіз перевіреної частини." };
     case "ANALYSIS_IN_PROGRESS":

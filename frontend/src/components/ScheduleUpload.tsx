@@ -5,11 +5,15 @@ import { api, type FileDTO } from "../api";
 import {
   FILE_NAME_NOT_STORED_NOTE,
   MAX_FILES_PER_REQUEST,
+  filesWord,
+  hiddenFilesNotice,
   namesByFileId,
+  scheduleRowLabels,
   scheduleTitle,
   tooManyFilesMessage,
 } from "../lib/scheduleFiles";
-import { uploadResultLines, type UploadResultLine } from "../lib/uploadResults";
+import { linesNeedingAttention, uploadResultLines, uploadSummary, type UploadResultLine } from "../lib/uploadResults";
+import UploadAttention from "./UploadAttention";
 import { fileStatusView } from "../lib/status";
 import { useBusy } from "../lib/useBusy";
 import { canReplace } from "../lib/replacementImpact";
@@ -19,9 +23,12 @@ import { buttonClass } from "../ui/Button";
 import Card from "../ui/Card";
 import Chip from "../ui/Chip";
 import Icon from "../ui/Icon";
-import StatusChip from "../ui/StatusChip";
 import ErrorNote from "./ErrorNote";
+import FileName from "./FileName";
+import FileWarnings from "./FileWarnings";
+import UploadCardHeader from "./UploadCardHeader";
 import ReplaceConfirmDialog from "./ReplaceConfirmDialog";
+import { replaceActionClass } from "./replaceActionStyle";
 
 /** Перелік довший за це число згортається до перших `COLLAPSED_SHOWN` файлів (макет: «Переглянути всі файли (ще 3)»). */
 const COLLAPSE_AFTER = 3;
@@ -30,14 +37,6 @@ const COLLAPSED_SHOWN = 2;
 const ACCEPT =
   ".xlsx,.docx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet," +
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-
-/** Українське слово «файл» після числа (1 файл, 2–4 файли, 5+ файлів). */
-function filesWord(n: number): string {
-  const last = n % 10;
-  if (n % 100 >= 11 && n % 100 <= 14) return "файлів";
-  if (last === 1) return "файл";
-  return last >= 2 && last <= 4 ? "файли" : "файлів";
-}
 
 interface Props {
   files: FileDTO[];
@@ -60,16 +59,22 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
   const [ignored, setIgnored] = useState(false);
   const [names, setNames] = useState<Record<string, string>>({});
   const [results, setResults] = useState<UploadResultLine[]>([]);
+  // Лише для допоміжних технологій: що саме додано (картки файлів не є живою областю).
+  const [summary, setSummary] = useState<string | null>(null);
 
   const upload = useMutation({
     mutationFn: (chosen: File[]) => api.uploadSchedules(chosen, revision),
-    onMutate: () => setResults([]),
+    onMutate: () => {
+      setResults([]);
+      setSummary(null);
+    },
     onSuccess: ({ response, clientFileIds }, chosen) => {
       const chosenNames = chosen.map((f) => f.name);
       const items = response.data.items;
       const known = { ...names, ...namesByFileId(clientFileIds, chosenNames, items) };
       setNames(known);
       setResults(uploadResultLines(clientFileIds, chosenNames, items, schedules, known));
+      setSummary(uploadSummary(items));
     },
     onSettled: onChanged,
   });
@@ -90,79 +95,83 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
   const hiddenFiles = schedules.slice(visible.length);
   const hiddenFailedCount = hiddenFiles.filter((f) => f.status === "FAILED").length;
   const hiddenWarnedCount = hiddenFiles.filter((f) => f.status !== "FAILED" && f.warnings.length > 0).length;
+  const hasFailed = schedules.some((f) => f.status === "FAILED");
+  const hiddenNotice = hiddenFilesNotice(hiddenFailedCount, hiddenWarnedCount);
   const nameUnknown = schedules.some((f) => !names[f.id]);
+  // Рядок про створений файл дублює його картку; окремо лишаються повтори й невідомі результати (§6.5).
+  const attention = linesNeedingAttention(results);
 
   // Після успішної заміни підказки останнього результату («замініть його…») вже неактуальні.
   const onReplaced = (fileId: string, name: string) => {
     setNames((prev) => ({ ...prev, [fileId]: name }));
     setResults([]);
+    setSummary(null);
   };
 
   return (
-    <Card className="space-y-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-h3">2. Розклади факультетів</h2>
-        {schedules.length > 0 && (
-          <Chip tone="neu">
-            {schedules.length} {filesWord(schedules.length)}
-          </Chip>
-        )}
-      </div>
-      <p id="schedule-upload-hint" className="text-small text-muted">
-        XLSX або DOCX (до {MAX_FILES_PER_REQUEST} за раз)
-      </p>
+    <Card className="flex flex-col space-y-3.5">
+      <UploadCardHeader
+        title="2. Розклади факультетів"
+        badge={
+          schedules.length > 0 && (
+            <Chip tone="neu">
+              {schedules.length} {filesWord(schedules.length)}
+            </Chip>
+          )
+        }
+        description={`XLSX або DOCX (до ${MAX_FILES_PER_REQUEST} за раз)`}
+        descriptionId="schedule-upload-hint"
+      />
 
-      <label
-        aria-disabled={busy || undefined}
-        className={`${buttonClass({ variant: "tonal", block: true })} h-11 ${
-          busy ? "pointer-events-none" : "cursor-pointer"
-        } focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
-      >
-        {upload.isPending ? <Icon name="spinner" /> : <Icon name="upload" size={18} />}
-        {upload.isPending ? "Обробляємо…" : schedules.length > 0 ? "Додати ще розклад" : "Додати розклад"}
-        <input
-          type="file"
-          multiple
-          accept={ACCEPT}
-          aria-describedby="schedule-upload-hint schedule-upload-limit"
-          className="sr-only"
-          onChange={(e) => {
-            const chosen = Array.from(e.target.files ?? []);
-            // Поле скидається без перемонтування й без `disabled`: фокус лишається на кнопці (WCAG 2.4.3),
-            // а ті самі файли можна вибрати знову. Ім'я поля — видимий текст кнопки (WCAG 2.5.3).
-            e.target.value = "";
-            if (chosen.length === 0) return;
-            if (busy) {
-              setIgnored(true);
-              return;
-            }
-            // Вибір одразу запускає завантаження; завелику кількість файлів перевіряємо тут, до відправки.
-            const message = tooManyFilesMessage(chosen.length);
-            setLimitMessage(message);
-            if (!message) upload.mutate(chosen);
-          }}
-        />
-      </label>
-      <div role="status" id="schedule-upload-limit">
+      {/* Початковий стан: кнопка притиснута донизу картки й вирівнюється з кнопкою ІНП. */}
+      <div className={schedules.length === 0 ? "!mt-auto pt-3.5" : undefined}>
+        <label
+          aria-disabled={busy || undefined}
+          className={`${buttonClass({ variant: "tonal", block: true })} h-11 ${
+            busy ? "pointer-events-none aria-disabled:text-muted" : "cursor-pointer"
+          } focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
+        >
+          {upload.isPending ? <Icon name="spinner" /> : <Icon name="upload" size={18} />}
+          {upload.isPending ? "Обробляємо…" : schedules.length > 0 ? "Додати розклади" : "Завантажити розклади"}
+          <input
+            type="file"
+            multiple
+            accept={ACCEPT}
+            aria-describedby="schedule-upload-hint schedule-upload-limit"
+            className="sr-only"
+            onChange={(e) => {
+              const chosen = Array.from(e.target.files ?? []);
+              // Поле скидається без перемонтування й без `disabled`: фокус лишається на кнопці (WCAG 2.4.3),
+              // а ті самі файли можна вибрати знову. Ім'я поля — видимий текст кнопки (WCAG 2.5.3).
+              e.target.value = "";
+              if (chosen.length === 0) return;
+              if (busy) {
+                setIgnored(true);
+                return;
+              }
+              // Вибір одразу запускає завантаження; завелику кількість файлів перевіряємо тут, до відправки.
+              const message = tooManyFilesMessage(chosen.length);
+              setLimitMessage(message);
+              if (!message) upload.mutate(chosen);
+            }}
+          />
+        </label>
+      </div>
+      <div role="status" id="schedule-upload-limit" className="empty:!mt-0 has-[>.sr-only:only-child]:!mt-0">
         {limitMessage && <Alert tone="warn">{limitMessage}</Alert>}
         {ignored && busy ? (
           <p className="text-small text-muted">
             Зачекайте, поки завершиться обробка: вибрані файли не додано, виберіть їх ще раз.
           </p>
         ) : (
-          busy && <p className="text-small text-muted">Зачекайте, поки завершиться інша дія з даними.</p>
+          // Лише для допоміжних технологій: видимий рядок змінював би висоту картки (і сусідньої) на час обробки.
+          // Візуально стан видно з неактивної кнопки.
+          busy && <p className="sr-only">Зачекайте, поки завершиться інша дія з даними.</p>
         )}
       </div>
-      <div role="status">
-        {results.length > 0 && (
-          <Alert tone="info" title="Результат завантаження">
-            <ul className="mt-1 space-y-1">
-              {results.map((r) => (
-                <li key={r.key}>{r.text}</li>
-              ))}
-            </ul>
-          </Alert>
-        )}
+      <div role="status" className="empty:!mt-0 has-[>.sr-only:only-child]:!mt-0">
+        {summary && <p className="sr-only">{summary}</p>}
+        {attention.length > 0 && <UploadAttention lines={attention} />}
       </div>
 
       {schedules.length > 0 && (
@@ -173,7 +182,6 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
               file={file}
               name={names[file.id]}
               revision={revision}
-              inpReady={inpReady}
               busy={busy}
               onReplaced={onReplaced}
               onChanged={onChanged}
@@ -181,18 +189,7 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
           ))}
         </ul>
       )}
-      {hiddenFailedCount + hiddenWarnedCount > 0 && (
-        <Alert tone="warn">
-          Серед схованих файлів:{" "}
-          {[
-            hiddenFailedCount > 0 && `не опрацьовано — ${hiddenFailedCount}`,
-            hiddenWarnedCount > 0 && `з попередженнями — ${hiddenWarnedCount}`,
-          ]
-            .filter(Boolean)
-            .join(", ")}
-          . Розгорніть список, щоб переглянути причини.
-        </Alert>
-      )}
+      {hiddenNotice && <Alert tone="warn">{hiddenNotice}</Alert>}
       {nameUnknown && <p className="text-small text-muted">{FILE_NAME_NOT_STORED_NOTE}</p>}
       {collapsible && (
         <button
@@ -207,94 +204,78 @@ export default function ScheduleUpload({ files, revision, inpReady, onChanged }:
         </button>
       )}
 
-      <ErrorNote error={upload.error} />
+      {hasFailed && (
+        // Одна спільна порада замість повтору в кожному повідомленні; перехід на /check — за чинних умов (ІНП опрацьовано).
+        <p className="text-small text-muted">
+          {inpReady ? (
+            <>
+              Відсутні групи й заняття можна додати вручну під час{" "}
+              <Link to="/check" className="font-semibold underline">
+                перевірки даних
+              </Link>
+              .
+            </>
+          ) : (
+            "Відсутні групи й заняття можна додати вручну під час перевірки даних, коли ІНП буде опрацьовано."
+          )}
+        </p>
+      )}
+
+      <ErrorNote compact error={upload.error} />
     </Card>
   );
 }
+
+/** Колір тексту стану в рядку файлу: стан передається ще й іконкою та підписом, не лише кольором. */
+const STATUS_TEXT: Record<string, string> = { ok: "text-ok-fg", warn: "text-warn-fg", err: "text-err-fg" };
 
 interface RowProps {
   file: FileDTO;
   name: string | undefined;
   revision: number;
-  inpReady: boolean;
   /** Триває інше завантаження чи заміна: ревізія ось-ось зміниться, тож заміна чекає (рев'ю PR #152). */
   busy: boolean;
   onReplaced: (fileId: string, name: string) => void;
   onChanged: () => void;
 }
 
-function ScheduleRow({ file, name, revision, inpReady, busy, onReplaced, onChanged }: RowProps) {
+function ScheduleRow({ file, name, revision, busy, onReplaced, onChanged }: RowProps) {
   const title = scheduleTitle(file.filename, name);
   const failed = file.status === "FAILED";
   // «Не опрацьовано» — червоне (помилка), «Опрацьовано з попередженнями» — жовте: кольори не повинні зливатися.
   const statusView = fileStatusView(file.status);
+  const { name: shownName, slot } = scheduleRowLabels(file.filename, name);
+  const statusText = STATUS_TEXT[statusView.tone] ?? "text-muted";
   return (
-    <li className="space-y-2 rounded-ctl border border-line bg-soft px-3.5 py-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-        <span className="flex min-w-0 items-center gap-2.5">
-          <Icon name="file" size={18} className="shrink-0 text-accent" />
-          <span className="min-w-0 break-words text-xs font-semibold">{title}</span>
-        </span>
-        <StatusChip view={statusView} />
+    <li className="space-y-2 rounded-ctl border border-line bg-soft px-3 py-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <Icon name={statusView.icon} size={18} className={statusText} />
+        <div className="min-w-32 flex-1">
+          <FileName name={shownName} className="text-xs font-semibold" />
+          <p className={`text-xs ${statusText}`}>{slot ? `${slot} · ${statusView.label}` : statusView.label}</p>
+        </div>
+        {/* «Замінити» завжди в основному рядку: однакове розташування для успішних і невдалих імпортів. */}
+        {canReplace(file) && (
+          <ReplaceButton
+            file={file}
+            title={title}
+            revision={revision}
+            busy={busy}
+            onReplaced={onReplaced}
+            onChanged={onChanged}
+            tone="accent"
+          />
+        )}
       </div>
 
       {failed && (
-        // Повідомлення й «Замінити» в одному рядку; стан очікування й помилка заміни переносяться під нього (basis-full).
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-ctl border border-err-bd bg-err-bg px-2.5 py-2 text-small text-err-fg">
-          <span className="flex min-w-0 flex-1 items-start gap-2">
-            <Icon name="x-circle" size={16} className="mt-0.5" />
-            {file.error?.message ?? "Файл не вдалося опрацювати."}
-          </span>
-          <ReplaceButton
-            file={file}
-            title={title}
-            revision={revision}
-            busy={busy}
-            onReplaced={onReplaced}
-            onChanged={onChanged}
-          />
-          <p className="basis-full">
-            {inpReady ? (
-              <>
-                Або додайте групи й заняття вручну на кроці{" "}
-                <Link to="/check" className="font-semibold underline">
-                  перевірки даних
-                </Link>
-                .
-              </>
-            ) : (
-              "Або додайте групи й заняття вручну на кроці перевірки даних, коли ІНП буде опрацьовано."
-            )}
-          </p>
-        </div>
+        // Лише конкретна причина: без заливки (рамка й текст токенами помилки), іконка помилки — біля назви.
+        <p className="rounded-ctl border border-err-bd px-2.5 py-1.5 text-xs leading-4 text-err-fg">
+          {file.error?.message ?? "Файл не вдалося опрацювати."}
+        </p>
       )}
 
-      {!failed && canReplace(file) && (
-        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
-          <ReplaceButton
-            file={file}
-            title={title}
-            revision={revision}
-            busy={busy}
-            onReplaced={onReplaced}
-            onChanged={onChanged}
-            processed
-          />
-        </div>
-      )}
-
-      {file.warnings.length > 0 && (
-        <Alert tone="warn" title="Під час опрацювання є попередження">
-          <ul className="mt-1 list-disc pl-[18px]">
-            {file.warnings.map((w, i) => (
-              <li key={i}>
-                {w.message}
-                {w.location ? ` (${w.location})` : ""}
-              </li>
-            ))}
-          </ul>
-        </Alert>
-      )}
+      <FileWarnings warnings={file.warnings} />
     </li>
   );
 }
@@ -306,15 +287,15 @@ interface ReplaceProps {
   busy: boolean;
   onReplaced: (fileId: string, name: string) => void;
   onChanged: () => void;
-  /** Опрацьований файл: підпис «Завантажити новий файл» і нейтральний колір (для FAILED — «Замінити файл», червоний). */
-  processed?: boolean;
+  /** Колір дії: `accent` (лавандовий) на /add; `err` (за замовчуванням) — у діалозі неопрацьованих файлів на червоному тлі. */
+  tone?: "accent" | "err";
 }
 
 /**
  * Заміна розкладу (PUT /files/{id}); сервер не перевіряє, що це «той самий» розклад (§6.5). Для опрацьованого файлу,
  * від якого залежать правки, сервер вимагає підтвердження втрати (8.4): діалог показує наслідки, повтор — лише за явною дією.
  */
-export function ReplaceButton({ file, title, revision, busy, onReplaced, onChanged, processed = false }: ReplaceProps) {
+export function ReplaceButton({ file, title, revision, busy, onReplaced, onChanged, tone = "err" }: ReplaceProps) {
   const replace = useReplaceFile({
     file,
     revision,
@@ -328,17 +309,13 @@ export function ReplaceButton({ file, title, revision, busy, onReplaced, onChang
     <>
       <label
         aria-disabled={busy || undefined}
-        className={`inline-flex min-h-6 shrink-0 items-center rounded text-xs font-semibold underline ${
-          replace.isPending || busy ? "text-muted" : processed ? "text-accent" : "text-err-fg"
-        } ${
-          replace.isPending || busy ? "pointer-events-none" : "cursor-pointer"
-        } focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}
+        className={replaceActionClass(tone, replace.isPending || busy)}
       >
-        {replace.isPending ? "Обробляємо…" : processed ? "Завантажити новий файл" : "Замінити файл"}
+        {replace.isPending ? "Обробляємо…" : "Замінити"}
         <input
           type="file"
           accept={ACCEPT}
-          aria-label={`${processed ? "Завантажити новий файл" : "Замінити файл"}: ${title}`}
+          aria-label={`Замінити файл: ${title}`}
           className="sr-only"
           aria-describedby={waiting ? waitingId : undefined}
           onChange={(e) => {
@@ -355,7 +332,7 @@ export function ReplaceButton({ file, title, revision, busy, onReplaced, onChang
         </p>
       )}
       <div className="basis-full empty:hidden">
-        <ErrorNote error={replace.pending ? null : replace.error} />
+        <ErrorNote compact={tone === "accent"} prefix="Файл не змінено" error={replace.pending ? null : replace.error} />
       </div>
       <ReplaceConfirmDialog
         impact={replace.pending?.impact ?? null}

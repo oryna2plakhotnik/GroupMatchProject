@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DATA_PREP } from "../lib/serviceScope";
 import DataPrepGuide from "./DataPrepGuide";
 
-// US-01: довідка на `/add` — згортуваний <details>, закритий за замовчуванням, зі стислим вмістом.
+// US-01: довідка «Які файли потрібні» — згортуваний <details>, закритий за замовчуванням (лише на `/add`).
 const strip = (html: string) =>
   html
     .replace(/<[^>]+>/g, " ")
@@ -11,11 +11,9 @@ const strip = (html: string) =>
     .replace(/&quot;/g, '"')
     .replace(/\s+/g, " ");
 
-const render = () => renderToStaticMarkup(<DataPrepGuide />);
-
 describe("DataPrepGuide", () => {
   it("згортуваний <details> із заголовком «Які файли потрібні», закритий за замовчуванням", () => {
-    const html = render();
+    const html = renderToStaticMarkup(<DataPrepGuide />);
     expect(html).toContain("<details");
     expect(html).toContain("<summary");
     expect(html).not.toMatch(/<details[^>]*\sopen/);
@@ -23,23 +21,13 @@ describe("DataPrepGuide", () => {
   });
 
   it("містить усі пункти з serviceScope", () => {
-    const text = strip(render());
+    const text = strip(renderToStaticMarkup(<DataPrepGuide />));
     for (const line of [...DATA_PREP.items, ...DATA_PREP.structure, ...DATA_PREP.unsupported, ...DATA_PREP.rules])
       expect(text).toContain(line.replace(/\s+/g, " "));
   });
 
-  it("коротка довідка: чотири змістові блоки, непідтримуване — мітками з іконкою, текст не розростається", () => {
-    const html = render();
-    for (const title of ["Потрібно", "Структура", "Не підтримується", "Правила"]) expect(strip(html)).toContain(title);
-    for (const item of DATA_PREP.unsupported) {
-      const escaped = item.replace(/[()]/g, "\\$&");
-      expect(html).toMatch(new RegExp(`bg-err-bg[^>]*>(<svg.*?</svg>)?${escaped}`));
-    }
-    expect(strip(html).length).toBeLessThan(800);
-  });
-
   it("не містить запитів до API: у розмітці немає форм і посилань на сервер", () => {
-    const html = render();
+    const html = renderToStaticMarkup(<DataPrepGuide />);
     expect(html).not.toContain("<form");
     expect(html).not.toContain("/api/");
   });

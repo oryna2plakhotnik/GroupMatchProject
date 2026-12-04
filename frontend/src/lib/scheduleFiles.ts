@@ -23,6 +23,12 @@ export function scheduleTitle(filename: string, chosenName?: string | null): str
   return `${filename.replace(SERVER_EXTENSION, "")} (${chosenName})`;
 }
 
+/** Підписи компактного рядка: назва (вибрана, поки відома, інакше з сервера) і окремо «Розклад N» (лише за відомої назви). */
+export function scheduleRowLabels(filename: string, chosenName?: string | null): { name: string; slot: string | null } {
+  if (!chosenName) return { name: filename, slot: null };
+  return { name: chosenName, slot: filename.replace(SERVER_EXTENSION, "") };
+}
+
 export function tooManyFilesMessage(count: number): string | null {
   if (count <= MAX_FILES_PER_REQUEST) return null;
   return (
@@ -60,4 +66,23 @@ export function namesByFileId<T extends UploadItemLike>(
     if (item.outcome === "CREATED" && item.file) result[item.file.id] = names[position];
   }
   return result;
+}
+
+/** Українське слово «файл» після числа (1 файл, 2–4 файли, 5+ файлів). */
+export function filesWord(n: number): string {
+  const last = n % 10;
+  if (n % 100 >= 11 && n % 100 <= 14) return "файлів";
+  if (last === 1) return "файл";
+  return last >= 2 && last <= 4 ? "файли" : "файлів";
+}
+
+/** Попередження про проблемні файли у згорнутій частині переліку; `null`, якщо таких немає. */
+export function hiddenFilesNotice(failed: number, warned: number): string | null {
+  if (failed + warned === 0) return null;
+  const sentences = [
+    failed > 0 && `Не опрацьовано ще ${failed} ${filesWord(failed)}.`,
+    warned > 0 && `Опрацьовано з попередженнями ще ${warned} ${filesWord(warned)}.`,
+    "Розгорніть список, щоб переглянути причини.",
+  ];
+  return sentences.filter(Boolean).join(" ");
 }
