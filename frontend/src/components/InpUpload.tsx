@@ -55,6 +55,13 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
   }, [busy]);
 
   const failed = file?.status === "FAILED";
+  // Видима дія одна — «Замінити» (і для FAILED, і для опрацьованого; опрацьований — з підтвердженням втрати правок).
+  // Доступна назва уточнює, який файл.
+  const replaceLabel = (
+    <>
+      Замінити<span className="sr-only"> файл ІНП</span>
+    </>
+  );
 
   const picker = (className: string, label: ReactNode) => (
     <label
@@ -89,20 +96,39 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
         description="PDF з експорту САЗ"
       />
 
-      {file && (
+      {file && failed && (
+        // Неопрацьований ІНП — як неопрацьований розклад: кнопка завантаження лишається над рядком файлу.
+        <>
+          {picker(
+            `${buttonClass({ variant: "tonal", block: true })} h-11`,
+            <>
+              <Icon name="upload" size={18} />
+              Завантажити ІНП
+            </>,
+          )}
+          <div className="space-y-2 rounded-ctl border border-line bg-soft px-3 py-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <Icon name={fileStatusView(file.status).icon} size={18} className="text-err-fg" />
+              <div className="min-w-32 flex-1">
+                <FileName name={shownName ?? file.filename} className="text-xs font-semibold" />
+              </div>
+              {canReplace(file) && picker(replaceActionClass("accent", false), replaceLabel)}
+            </div>
+            {/* Лише конкретна причина: без заливки, як у рядку розкладу. */}
+            <p className="rounded-ctl border border-err-bd px-2.5 py-1.5 text-xs leading-4 text-err-fg">
+              {file.error?.message ?? "Файл не вдалося опрацювати."}
+            </p>
+          </div>
+        </>
+      )}
+
+      {file && !failed && (
         <div className="flex min-h-11 items-center justify-between gap-3 rounded-ctl border border-line bg-soft px-4 py-2">
           <span className="flex min-w-0 flex-1 items-center gap-2.5">
             <Icon name="file" size={20} className="shrink-0 text-accent" />
             <FileName name={shownName ?? file.filename} className="text-xs font-semibold" />
           </span>
-          {canReplace(file) && picker(
-            replaceActionClass("accent", false),
-            // Видима дія одна — «Замінити» (і для FAILED, і для опрацьованого; опрацьований — з підтвердженням
-            // втрати правок). Доступна назва уточнює, який файл.
-            <>
-              Замінити<span className="sr-only"> файл ІНП</span>
-            </>,
-          )}
+          {canReplace(file) && picker(replaceActionClass("accent", false), replaceLabel)}
         </div>
       )}
 
@@ -110,12 +136,6 @@ export default function InpUpload({ file, revision, onChanged }: Props) {
         <p className="text-small text-muted">
           Заміна ІНП скине підтвердження переліку й очистить результат аналізу. Якщо від файлу залежать ваші правки, перед заміною буде попередження.
         </p>
-      )}
-
-      {file?.error && (
-        <Alert tone="err" title="Причина">
-          {file.error.message} Замініть файл текстовим PDF ІНП з САЗ.
-        </Alert>
       )}
 
       {file && file.warnings.length > 0 && (
