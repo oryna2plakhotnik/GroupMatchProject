@@ -112,6 +112,7 @@ export default function Dropdown({ id, value, options, onChange, listLabel, disa
           active={active}
           optionId={optionId}
           onPick={pick}
+          anchor={root}
         />
       )}
     </div>
