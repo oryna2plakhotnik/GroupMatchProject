@@ -73,6 +73,25 @@ describe("startDemo", () => {
     expect(serialized).not.toContain("SECRET-ID");
   });
 
+  it("передає розклади в порядку DEMO_FILES: нормативні, професійно-орієнтовані, вільного вибору", async () => {
+    const { deps } = makeDeps();
+    await startDemo(deps);
+    const files = (deps.uploadSchedules as ReturnType<typeof vi.fn>).mock.calls[0][0] as File[];
+    expect(files.map((f) => f.name)).toEqual(DEMO_FILES.schedules.map((url) => url.split("/").pop()));
+  });
+
+  it("недоступний другий розклад: сесію не створено, завантаження не починалося", async () => {
+    const { deps } = makeDeps();
+    deps.fetchFile = vi.fn(async (url: string) => {
+      if (url === DEMO_FILES.schedules[1]) throw new Error("Не вдалося завантажити демо-файл.");
+      return new File([new Uint8Array([1])], url.split("/").pop() ?? "f");
+    });
+    await expect(startDemo(deps)).rejects.toThrow("демо-файл");
+    expect(deps.createSession).not.toHaveBeenCalled();
+    expect(deps.uploadInp).not.toHaveBeenCalled();
+    expect(deps.uploadSchedules).not.toHaveBeenCalled();
+  });
+
   it("помилка завантаження розкладу піднімається нагору: успіх не імітується", async () => {
     const { deps } = makeDeps({
       uploadSchedules: vi.fn(async () => {

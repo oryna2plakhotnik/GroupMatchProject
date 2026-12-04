@@ -1,27 +1,37 @@
 """Демо-набір кнопки «Спробувати на демо-даних»: один ІНП (осінь 2026–2027) і три розклади (Епік 7, 7.3).
 
 Файли `demo_*` — знеособлені, згенеровані одноразовим скриптом (`fixtures/README.md`). Тест без БД: розбирає їх
-справжніми парсерами, зіставляє назви справжнім `match_kind`, будує знімок так, як це робить сервіс після підтвердження
-студента, і запускає ядро аналізу. Він фіксує, які випадки демо показує: відсутній тиждень, неточна назва, дисципліна,
-якої немає в розкладах (Генеративний ШІ), лише лекція, рівно дві накладки в календарі — одна неминуча (єдині групи
-Практики й Фін. математики) і одна, якої можна уникнути, — єдина сумісна група, незалежні альтернативи,
+справжніми парсерами, будує знімок справжніми `build_effective_input` і `build_snapshot` після підтверджень студента
+(зіставлення й групи) і запускає ядро аналізу. Він фіксує, які випадки демо показує: відсутній тиждень, неточна назва,
+дисципліна, якої немає в розкладах (Генеративний ШІ), лише лекція, рівно дві накладки в календарі — одна неминуча
+(єдині групи Практики й Фін. математики) і одна, якої можна уникнути, — єдина сумісна група, незалежні альтернативи,
 часткове покриття.
 Кожна дисципліна розкладена в один день: лекція, потім практичні груп.
 """
 
 import itertools
+import json
+import random
+import re
 import uuid
+import zipfile
+from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import pdfplumber
 import pytest
 from analysis_examples import NeverExpires
 
 from app.domain.analysis import analyze
-from app.domain.analysis.model import AnalysisSnapshot, DisciplineSnapshot, GroupSnapshot, LessonSnapshot
+from app.domain.analysis.model import AnalysisResult, AnalysisSnapshot
+from app.domain.effective import SourceFile, build_effective_input
 from app.domain.matching import match_kind
 from app.parsers.inp import parse_inp
 from app.parsers.schedule_xlsx import parse_schedule_xlsx
+from app.schemas.workspace import WorkspaceChanges
+from app.services.analysis import build_snapshot
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 INP = "demo_inp_autumn_2026_2027.pdf"
@@ -61,7 +71,7 @@ def course_names(snapshot: dict[str, Any]) -> set[str]:
 
 
 def lessons_of(snapshot: dict[str, Any], course: str, kind: str | None = None) -> list[dict[str, Any]]:
-    course_id = next(c["id"] for c in snapshot["courses"] if c["name"].split(",")[0] == course)
+    course_id = next(c["id"] for c in snapshot["courses"] if c["name"] == course)
     return [x for x in snapshot["lessons"] if x["courseId"] == course_id and kind in (None, x["type"])]
 
 
@@ -83,7 +93,9 @@ def test_inp_has_seven_autumn_disciplines_of_all_three_types(inp):
 def test_inp_has_other_semesters_like_a_real_plan(inp):
     semesters = {d["semester"] for d in inp["disciplines"]}
     assert {"AUTUMN", "SPRING", "SUMMER"} <= semesters
-    assert 11 <= len(inp["disciplines"]) <= 14
+    assert len(inp["disciplines"]) == 11
+    by_semester = Counter(d["semester"] for d in inp["disciplines"])
+    assert (by_semester["AUTUMN"], by_semester["SPRING"], by_semester["SUMMER"]) == (7, 3, 1)
 
 
 # --- Розклади: структура ----------------------------------------------------------------------------------------
@@ -96,7 +108,7 @@ def test_every_schedule_is_autumn_2026_and_parses_without_unresolved_records(sch
 
 
 def test_schedules_are_split_by_discipline_type(schedules):
-    assert {c.split(",")[0] for c in course_names(schedules["normative"][0])} == {TC, TS, PR}
+    assert course_names(schedules["normative"][0]) == {TC, TS, PR}
     assert course_names(schedules["professional"][0]) == {FM_SCHEDULE, LX}
     assert course_names(schedules["free_choice"][0]) == {EL}
 
@@ -106,6 +118,18 @@ def test_no_real_teacher_names_only_placeholders(schedules):
         teachers = {x["teacher"] for x in snapshot["lessons"]}
         assert all(t is None or t.startswith("[ВИКЛАДАЧ ") for t in teachers), (key, teachers)
         assert all("[ВИКЛАДАЧ" not in c["name"] for c in snapshot["courses"]), key
+
+
+def test_demo_files_carry_no_personal_data_or_author_metadata():
+    """Скрипта генерації в репозиторії немає: перегенерація файлів не має принести ПІБ чи автора."""
+    with pdfplumber.open(FIXTURES / INP) as pdf:
+        text = "\n".join(page.extract_text() or "" for page in pdf.pages)
+        metadata = pdf.metadata
+    assert "[ПІБ СТУДЕНТА]" in text and "[ДАТА]" in text
+    assert not metadata["Author"] and not metadata["Creator"] and not metadata["Producer"]
+    for name in SCHEDULES.values():
+        core = zipfile.ZipFile(FIXTURES / name).read("docProps/core.xml").decode()
+        assert "creator" not in core and "lastModifiedBy" not in core, name
 
 
 # --- Випадки демо -----------------------------------------------------------------------------------------------
@@ -133,23 +157,22 @@ def test_control_theory_group_1_meets_every_week_1_to_14(schedules):
     assert (practice["day"], practice["startTime"], practice["endTime"]) == (3, "11:40", "13:00")
 
 
-def test_financial_mathematics_name_matches_only_approximately(inp, schedules):
+def test_financial_mathematics_name_matches_only_approximately(schedules):
     assert FM_SCHEDULE in course_names(schedules["professional"][0])
     assert match_kind(FM, FM_SCHEDULE) == "APPROXIMATE"
 
 
 def test_generative_ai_is_in_no_schedule(schedules):
-    courses = [n.split(",")[0] for _, (snap, _) in schedules.items() for n in course_names(snap)]
+    courses = [n for _, (snap, _) in schedules.items() for n in course_names(snap)]
     assert [c for c in courses if match_kind(AI, c)] == []
 
 
-def test_all_other_names_match_exactly_once(schedules):
-    courses = [n.split(",")[0] for _, (snap, _) in schedules.items() for n in course_names(snap)]
-    for name in AUTUMN_INP - {FM, AI}:
-        assert [c for c in courses if match_kind(name, c) == "EXACT"], name
-    # Жодної випадкової схожості: кожна дисципліна, крім Gen AI, має рівно одного кандидата
+def test_every_discipline_except_generative_ai_has_exactly_one_candidate_and_only_finmath_is_approximate(schedules):
+    courses = [n for _, (snap, _) in schedules.items() for n in course_names(snap)]
     for name in AUTUMN_INP - {AI}:
-        assert len([c for c in courses if match_kind(name, c)]) == 1, name
+        candidates = [c for c in courses if match_kind(name, c)]
+        assert len(candidates) == 1, name  # жодної випадкової схожості
+        assert match_kind(name, candidates[0]) == ("APPROXIMATE" if name == FM else "EXACT"), name
 
 
 def test_electronics_has_only_a_lecture(schedules):
@@ -161,7 +184,7 @@ def test_electronics_has_only_a_lecture(schedules):
 
 def test_pre_diploma_practice_has_a_single_group_with_one_tuesday_practice(schedules):
     snapshot, _ = schedules["normative"]
-    pr_id = next(c["id"] for c in snapshot["courses"] if c["name"].split(",")[0] == PR)
+    pr_id = next(c["id"] for c in snapshot["courses"] if c["name"] == PR)
     assert [g["name"] for g in snapshot["groups"] if g["courseId"] == pr_id] == ["1"]
     (practice,) = lessons_of(snapshot, PR)
     assert (practice["day"], practice["startTime"], practice["endTime"]) == (2, "11:40", "13:00")
@@ -180,7 +203,7 @@ def test_every_discipline_has_its_lecture_before_its_practices_in_the_week(sched
 
 def test_latex_has_a_friday_lecture_and_a_single_practice_group_after_it(schedules):
     snapshot, _ = schedules["professional"]
-    lx_id = next(c["id"] for c in snapshot["courses"] if c["name"].split(",")[0] == LX)
+    lx_id = next(c["id"] for c in snapshot["courses"] if c["name"] == LX)
     assert [g["name"] for g in snapshot["groups"] if g["courseId"] == lx_id] == ["1"]
     (lecture,) = lessons_of(snapshot, LX, "LECTURE")
     assert (lecture["day"], lecture["startTime"], lecture["endTime"]) == (5, "11:40", "13:00")
@@ -226,74 +249,68 @@ def test_control_theory_is_on_wednesday(schedules):
 # --- Аналіз демо ------------------------------------------------------------------------------------------------
 
 
-def _known(lesson: dict[str, Any]) -> bool:
-    return None not in (lesson["day"], lesson["startTime"], lesson["endTime"], lesson["weeks"])
+UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 
-def build(inp, schedules):
-    """Знімок так, як його збирає сервіс після підтверджень студента: зіставлення, статуси груп і дисциплін."""
-    ids = {}
+def reseed_ids(seed: int, *payloads: dict[str, Any]) -> list[dict[str, Any]]:
+    """Підміняє всі UUID знімків детермінованими, але з іншим порядком: у життєвому циклі їх видає парсер випадково.
+    Один генератор на всі знімки, щоб id різних файлів не збіглися."""
+    rng = random.Random(seed)
+    ids: dict[str, str] = {}
 
-    def uid(*parts: str) -> str:
-        return ids.setdefault(parts, str(uuid.uuid4()))
+    def new_id(match: re.Match[str]) -> str:
+        return ids.setdefault(match.group(), str(uuid.UUID(int=rng.getrandbits(128), version=4)))
 
-    disciplines, groups, lessons = [], [], []
-    names: dict[str, str] = {}
-    courses = [(key, c) for key, (s, _) in schedules.items() for c in s["courses"]]
-    for name in sorted(autumn(inp)):
-        did = uid("discipline", name)
-        names[did] = name
-        found = [(k, c) for k, c in courses if match_kind(name, c["name"].split(",")[0])]
-        if not found:
-            disciplines.append(DisciplineSnapshot(did, "NOT_FOUND_IN_SCHEDULE", False))
-            continue
-        ((key, course),) = found
-        snap = schedules[key][0]
-        course_lessons = [x for x in snap["lessons"] if x["courseId"] == course["id"]]
-        course_groups = [g for g in snap["groups"] if g["courseId"] == course["id"]]
-        lectures = [x for x in course_lessons if x["type"] == "LECTURE"]
-        group_status = {}
-        for g in course_groups:
-            practice = [x for x in course_lessons if x["type"] == "PRACTICE" and g["id"] in x["groupRecordIds"]]
-            group_status[g["id"]] = "COMPLETE" if all(map(_known, practice + lectures)) else "UNCHECKED_MISSING_DATA"
-        disciplines.append(
-            DisciplineSnapshot(
-                did, "CONFIRMED", bool(group_status) and set(group_status.values()) == {"COMPLETE"}
-            )
-        )
-        for x in course_lessons:
-            lessons.append(
-                LessonSnapshot(
-                    uid("lesson", x["id"]),
-                    did,
-                    x["type"],
-                    tuple(uid("group", gid) for gid in x["groupRecordIds"]),
-                    x["day"],
-                    x["startTime"],
-                    x["endTime"],
-                    tuple(x["weeks"]) if x["weeks"] is not None else None,
-                    "PLACEABLE" if _known(x) else "UNPLACED",
-                )
-            )
-        for g in course_groups:
-            own = [
-                uid("lesson", x["id"])
-                for x in course_lessons
-                if x["type"] == "PRACTICE" and g["id"] in x["groupRecordIds"]
-            ]
-            shared = [uid("lesson", x["id"]) for x in lectures]
-            groups.append(GroupSnapshot(uid("group", g["id"]), did, group_status[g["id"]], tuple(own + shared)))
-            names[uid("group", g["id"])] = f"{name}#{g['name']}"
-    return AnalysisSnapshot(tuple(disciplines), tuple(groups), tuple(lessons)), names
+    return [json.loads(UUID_RE.sub(new_id, json.dumps(p, ensure_ascii=False))) for p in payloads]
+
+
+@dataclass(frozen=True)
+class Analysed:
+    result: AnalysisResult
+    names: dict[str, str]  # id дисципліни → назва, id групи → «назва#група»
+    snapshot: AnalysisSnapshot
+
+
+def analyse(inp_payload: dict[str, Any], schedule_payloads: list[dict[str, Any]]) -> Analysed:
+    """Справжній конвеєр без БД: ефективний набір → підтвердження студента (зіставлення, групи) → знімок → ядро."""
+    files = [SourceFile("inp", 1, "INP", "PROCESSED", inp_payload, 1)] + [
+        SourceFile(f"schedule-{n}", 1, "SCHEDULE", "PROCESSED", payload, n)
+        for n, payload in enumerate(schedule_payloads, start=1)
+    ]
+    first = build_effective_input("AUTUMN", 14, files, WorkspaceChanges(plan_list_confirmed=True))
+    mappings = [
+        {"disciplineId": c.discipline_id, "courseRecordIds": list(c.course_record_ids)}
+        for c in first.mapping_candidates
+    ]
+    unconfirmed = build_effective_input(
+        "AUTUMN",
+        14,
+        files,
+        WorkspaceChanges(plan_list_confirmed=True, mappings=mappings),  # type: ignore[arg-type]
+    )
+    effective = build_effective_input(
+        "AUTUMN",
+        14,
+        files,
+        WorkspaceChanges(
+            plan_list_confirmed=True,
+            mappings=mappings,  # type: ignore[arg-type]
+            confirmed_group_ids=[g.id for g in unconfirmed.groups],
+        ),
+    )
+    names = {d.id: d.name for d in effective.disciplines}
+    names.update({g.id: f"{names[g.discipline_id]}#{g.name}" for g in effective.groups})
+    snapshot = build_snapshot(effective)
+    return Analysed(analyze(snapshot, "VERIFIED_SUBSET", NeverExpires()), names, snapshot)
 
 
 @pytest.fixture(scope="module")
 def result(inp, schedules):
-    snapshot, names = build(inp, schedules)
-    return analyze(snapshot, "VERIFIED_SUBSET", NeverExpires()), names, snapshot  # type: ignore[arg-type]
+    run = analyse(inp, [payload for payload, _ in schedules.values()])
+    return run.result, run.names, run.snapshot
 
 
-def group_compat(result, names) -> dict[str, str]:
+def group_compat(result: AnalysisResult, names: dict[str, str]) -> dict[str, str]:
     return {names[g.group_id]: g.compatibility for g in result.group_categories}
 
 
@@ -329,7 +346,7 @@ def test_the_inevitable_overlap_is_the_only_groups_practices_and_proven_for_the_
 
 def test_theory_of_systems_has_three_groups_one_of_them_covered_by_the_latex_lecture(schedules):
     snapshot, _ = schedules["normative"]
-    ts_id = next(c["id"] for c in snapshot["courses"] if c["name"].split(",")[0] == TS)
+    ts_id = next(c["id"] for c in snapshot["courses"] if c["name"] == TS)
     assert sorted(g["name"] for g in snapshot["groups"] if g["courseId"] == ts_id) == ["1", "2", "3"]
     slots = sorted((x["day"], x["startTime"], x["endTime"]) for x in lessons_of(snapshot, TS, "PRACTICE"))
     assert slots == [(5, "10:00", "11:20"), (5, "11:40", "13:00"), (5, "15:00", "16:20")]
@@ -382,3 +399,41 @@ def test_electronics_is_unverified_and_generative_ai_is_not_counted(result):
     ai = next(d for d in snapshot.disciplines if names[d.id] == AI)
     assert ai.status == "NOT_FOUND_IN_SCHEDULE"
     assert not [x for x in snapshot.lessons if x.discipline_id == ai.id]
+
+
+# --- Стабільність до порядку UUID ----------------------------------------------------------------------------------
+
+
+def outcome_of(run: Analysed) -> dict[str, Any]:
+    """Усе, що бачить студент, без самих id: категорії, допустимість груп, перетини за назвами дисциплін."""
+    res, names, snapshot = run.result, run.names, run.snapshot
+    by_id = {x.id: x for x in snapshot.lessons}
+    disciplines = [(names[d.discipline_id], d.category, d.qualification) for d in res.discipline_analysis]
+    groups = [(names[g.group_id], g.compatibility) for g in res.group_categories]
+    overlaps = [
+        (
+            sorted((names[by_id[i].discipline_id], by_id[i].type) for i in o.lesson_ids),
+            o.is_inevitable,
+            o.proof_scope,
+            (o.day, o.overlap_start_time, o.overlap_end_time),
+            list(o.weeks),
+        )
+        for o in res.calendar_overlaps
+    ]
+    return {
+        "outcome": (res.outcome, res.coverage),
+        "disciplines": sorted(disciplines, key=repr),
+        "groups": sorted(groups),
+        "overlaps": sorted(overlaps, key=repr),
+        "guide": len(res.registration_guide),
+    }
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_result_does_not_depend_on_the_order_of_uuids(seed, inp, schedules, result):
+    """Для симетричної накладки ядро обирає опорний контекст за мінімальним id (`local.py`), тож демо розкладене
+    так, щоб категорії від UUID не залежали. Тест різно впорядковує id й вимагає однакового результату."""
+    baseline = outcome_of(Analysed(result[0], result[1], result[2]))
+    inp_payload, *schedule_payloads = reseed_ids(seed, inp, *(payload for payload, _ in schedules.values()))
+    run = analyse(inp_payload, schedule_payloads)
+    assert outcome_of(run) == baseline
