@@ -23,7 +23,8 @@ export function placeListbox(anchor: AnchorRect, viewportHeight: number, content
   const above = anchor.top - GAP - MARGIN;
   const up = contentHeight > below && above > below;
   const room = up ? above : below;
-  const maxHeight = Math.max(MIN_HEIGHT, Math.min(contentHeight, room));
+  // Не нижче за кілька пунктів, але й не вище за вікно з відступами (поле може стояти впритул до краю низького вікна).
+  const maxHeight = Math.min(viewportHeight - 2 * MARGIN, Math.max(MIN_HEIGHT, Math.min(contentHeight, room)));
   return up
     ? { side: "up", bottom: viewportHeight - anchor.top + GAP, left: anchor.left, width: anchor.width, maxHeight }
     : { side: "down", top: anchor.bottom + GAP, left: anchor.left, width: anchor.width, maxHeight };

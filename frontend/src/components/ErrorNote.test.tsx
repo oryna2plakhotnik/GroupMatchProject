@@ -72,9 +72,13 @@ describe("ErrorNote compact", () => {
     expect(html).not.toContain("Структуру таблиці не розпізнано.");
   });
 
-  it("помилка не з API: «Файл не змінено: не вдалося виконати дію»", () => {
-    const html = renderToStaticMarkup(<ErrorNote compact prefix="Файл не змінено" error={new Error("x")} />);
-    expect(html).toContain("Файл не змінено: не вдалося виконати дію");
+  it("префікс лише для відмови сервера (є HTTP-статус): за мережевого збою чи невідомої помилки результат заміни невідомий", () => {
+    const prefixed = (error: unknown) =>
+      renderToStaticMarkup(<ErrorNote compact prefix="Файл не змінено" error={error} />);
+    expect(prefixed(new ApiError("Відмова.", 422, "FILE_PARSE_FAILED"))).toContain("Файл не змінено: відмова");
+    expect(prefixed(new ApiError("Сервер недоступний.", undefined, "NETWORK_ERROR"))).not.toContain("Файл не змінено");
+    expect(prefixed(new Error("x"))).not.toContain("Файл не змінено");
+    expect(prefixed(new Error("x"))).toContain("Не вдалося виконати дію.");
   });
 
   it("texts: підпис за кодом помилки замінює серверний текст; інші коди без змін", () => {

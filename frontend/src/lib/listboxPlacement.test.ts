@@ -25,7 +25,12 @@ describe("placeListbox", () => {
   });
 
   it("мінімальна висота не нижча за один-два пункти", () => {
-    const p = placeListbox({ top: 20, bottom: 60, left: 0, width: 150 }, 80, 500);
+    const p = placeListbox({ top: 20, bottom: 60, left: 0, width: 150 }, 200, 500);
     expect(p.maxHeight).toBeGreaterThanOrEqual(80);
+  });
+
+  it("але ніколи не більша за висоту вікна з відступами (поле впритул до краю низького вікна)", () => {
+    const p = placeListbox({ top: 20, bottom: 60, left: 0, width: 150 }, 80, 500);
+    expect(p.maxHeight).toBeLessThanOrEqual(80 - 2 * 8);
   });
 });

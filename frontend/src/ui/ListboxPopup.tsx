@@ -42,10 +42,15 @@ export default function ListboxPopup({ id, label, options, selected, active, opt
 
   useBrowserLayoutEffect(() => {
     if (!anchor) return;
-    const update = () => {
+    const update = (e?: Event) => {
+      // Прокрутка самого списку (у т. ч. scrollIntoView) не пересуває поле: перерахунок не потрібен.
+      if (e?.target && list.current?.contains(e.target as Node)) return;
       const field = anchor.current;
       const popup = list.current;
-      if (field && popup) setPlacement(placeListbox(field.getBoundingClientRect(), window.innerHeight, popup.scrollHeight));
+      if (!field || !popup) return;
+      const next = placeListbox(field.getBoundingClientRect(), window.innerHeight, popup.scrollHeight);
+      // Те саме місце — без нового стану, щоб прокрутка сторінки не викликала зайвих рендерів.
+      setPlacement((prev) => (prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
     };
     update();
     // Прокрутка вмісту вікна чи сторінки й зміна розміру пересувають поле: список іде за ним.

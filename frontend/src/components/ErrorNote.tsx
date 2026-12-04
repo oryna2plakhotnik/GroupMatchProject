@@ -22,7 +22,8 @@ export default function ErrorNote({
   if (!error) return null;
   const apiError = error instanceof ApiError ? error : null;
   const raw = (apiError?.code && texts?.[apiError.code]) || apiError?.message || "Не вдалося виконати дію.";
-  const message = prefix ? prefixedMessage(prefix, raw) : raw;
+  // Префікс лише для відмови сервера: за мережевого збою чи невідомої помилки невідомо, чи змінилися дані.
+  const message = prefix && apiError?.status !== undefined ? prefixedMessage(prefix, raw) : raw;
   if (compact) {
     return (
       <div role="alert" className="rounded-ctl border border-err-bd px-2.5 py-1.5 text-xs leading-4 text-err-fg">
